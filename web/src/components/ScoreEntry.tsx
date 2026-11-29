@@ -92,6 +92,7 @@ export function ScoreEntry({
   return (
     <form
       className="flex flex-col gap-4"
+      autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
         setTried(true);
@@ -119,6 +120,11 @@ export function ScoreEntry({
                 className="tnum h-14 w-full rounded-lg border border-border bg-surface text-center font-display text-3xl font-bold outline-none transition focus:border-text"
                 inputMode="numeric"
                 pattern="[0-9]*"
+                // The browser's list of past entries covers the boxes with old scores.
+                autoComplete="off"
+                // Typing replaces a score already there (a correction) instead of
+                // running into the two-digit limit and appearing to do nothing.
+                onFocus={(e) => e.currentTarget.select()}
                 enterKeyHint={t === 1 && g === rules.bestOf - 1 ? 'done' : 'next'}
                 autoFocus={t === 0 && g === 0}
                 value={v}
