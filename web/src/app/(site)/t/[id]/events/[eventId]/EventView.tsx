@@ -220,7 +220,7 @@ export function EventView({ params }: { params: Promise<{ id: string; eventId: s
             {state === 'not_started' && all.length > 0 && <Badge>Schedule built</Badge>}
             {onCourt.length > 0 && <Badge tone="live">{onCourt.length} on court</Badge>}
           </div>
-          <h2 className="mt-2 text-4xl sm:text-5xl">{event.name}</h2>
+          <h2 className="mt-2 text-3xl sm:text-5xl">{event.name}</h2>
           <p className="text-muted">
             {describeDivision(event)} · {formatSummary(event)}
           </p>
@@ -273,7 +273,8 @@ export function EventView({ params }: { params: Promise<{ id: string; eventId: s
         <FinalizeDivision tournament={data.tournament} event={event} matches={all} onChanged={reload} />
       )}
 
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      {/* Players on phones skip the numbers: standings and matches come straight after the title. */}
+      <dl className={`grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 ${isDirector ? '' : 'max-sm:hidden'}`}>
         <Tile label="Teams" value={teams.length} />
         <Tile
           label="Played"

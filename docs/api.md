@@ -144,7 +144,7 @@ Every court call queues a text per player in `notifications` ("Court 4 now: Davi
 
 ## Scores
 
-Any finished score is accepted (11–10, 15–14 and 14–11 all count, because formats vary: win by 2, hard caps, timed games). Rejected: ties, negative or implausible numbers, too few games for the best-of, and games after the match was already won. Events can set `point_cap`/`playoff_point_cap`. Screens show a confirmation ("Davis/Lee win 11–9 against Park/Cho") with a warning for scores unusual under the event's rules (see `web/src/lib/scoring.ts`).
+Any finished score is accepted (11–10, 15–14 and 14–11 all count, because formats vary: win by 2, hard caps, timed games). Rejected: ties, negative or implausible numbers, too few games for the best-of, and games after the match was already won. Events can set `point_cap`/`playoff_point_cap`. Screens show a confirm step: the winner's row (green) above the loser's, each with their game scores, and the player taps the winner to save; tapping the loser says the scores look swapped and offers to swap them. Scores unusual under the event's rules get a warning (see `web/src/lib/scoring.ts`).
 
 ## Registration and payment
 

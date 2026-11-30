@@ -128,9 +128,12 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
       );
     });
   const showDemoBar = isDemoMode && (staff.account || t.is_demo);
+  // Past the Overview, phones get a one-line header so standings, scores and tools show without scrolling.
+  const compact = pathname !== base;
+  const label = compact ? 'max-sm:sr-only' : '';
 
   return (
-    <div className="mb-8">
+    <div className={compact ? 'mb-4 sm:mb-8' : 'mb-8'}>
       {showDemoBar && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-called-soft px-4 py-2.5">
           <p className="text-sm">
@@ -174,7 +177,7 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
           <Announcement tournament={t} editable={!!staff.data} onChanged={tournament.reload} />
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${compact ? 'max-sm:hidden' : ''}`}>
         <Badge tone={statusTone[t.status]}>{t.simple && t.status === 'registration' ? 'Upcoming' : statusText[t.status]}</Badge>
         {t.status === 'live' && !t.auto_assign && <Badge tone="called">Paused</Badge>}
         <span className="text-muted">
@@ -183,25 +186,30 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
         </span>
         {t.stream_url && <WatchChip url={t.stream_url} label="Watch live" />}
       </div>
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-5xl sm:text-6xl">{t.name}</h1>
-        <div className="flex gap-2">
-          {staff.data && !t.announcement && <AnnounceButton tournament={t} onChanged={tournament.reload} />}
+      <div
+        className={`flex justify-between gap-3 ${
+          compact ? 'items-center max-sm:flex-nowrap sm:mt-2 sm:flex-wrap sm:items-end' : 'mt-2 flex-wrap items-end'
+        }`}
+      >
+        <h1 className={compact ? 'min-w-0 text-2xl max-sm:truncate sm:text-6xl' : 'text-5xl sm:text-6xl'}>{t.name}</h1>
+        <div className="flex shrink-0 gap-2">
+          {staff.data && !t.announcement && <AnnounceButton tournament={t} onChanged={tournament.reload} labelClass={label} />}
           {!staff.data && t.contact_email && !t.is_demo && (
             <a
               href={`mailto:${t.contact_email}?subject=${encodeURIComponent(`Question about ${t.name}`)}`}
+              title="Contact"
               className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border px-4 text-sm font-medium transition hover:border-text"
             >
-              <Icon name="message" /> Contact
+              <Icon name="message" /> <span className={label}>Contact</span>
             </a>
           )}
-          <Button size="sm" onClick={() => setSharing(true)}>
-            <Icon name="share" /> Share
+          <Button size="sm" onClick={() => setSharing(true)} title="Share">
+            <Icon name="share" /> <span className={label}>Share</span>
           </Button>
         </div>
       </div>
       <ShareDialog open={sharing} onClose={() => setSharing(false)} tournament={t} events={events} />
-      <nav className="mt-6 flex gap-6 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none]">
+      <nav className={`${compact ? 'mt-2 sm:mt-6' : 'mt-6'} flex gap-6 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none]`}>
         {tabs.map((tab) => (
           <Link
             key={tab.href}

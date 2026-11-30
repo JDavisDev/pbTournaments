@@ -29,6 +29,8 @@ export function MatchSteps({
   const steps = simple || !textingAvailable
     ? STEPS.map((s, i) => (i === 1 ? { ...s, hint: 'Stay nearby. Your court shows here and on the court board when you’re up.' } : s))
     : STEPS;
+  // Phones show just the step they're on (the last one once all are done), so the court and score box come sooner.
+  const phoneStep = Math.min(current, steps.length - 1);
   return (
     <ol className={`grid gap-2 ${simple ? 'md:grid-cols-3' : 'md:grid-cols-4'}`} aria-label="Your match day">
       {steps.map((s, i) => {
@@ -40,7 +42,7 @@ export function MatchSteps({
             aria-current={state === 'now' ? 'step' : undefined}
             className={`flex items-start gap-3 rounded-2xl p-3 md:flex-col md:gap-2 ${
               state === 'now' ? 'bg-accent text-accent-text' : state === 'done' ? 'bg-live-soft' : 'bg-surface-2'
-            } ${state === 'later' ? 'max-md:hidden' : ''}`}
+            } ${i !== phoneStep ? 'max-md:hidden' : ''}`}
           >
             <span
               className={`grid h-9 w-9 shrink-0 place-items-center rounded-full font-display text-xl font-bold ${

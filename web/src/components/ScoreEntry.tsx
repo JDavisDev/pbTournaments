@@ -1,9 +1,11 @@
 'use client';
 
-// Score entry in two steps: type the games, then confirm "Team A win 11–9
-// against Team B". Unusual scores get a warning on the confirm step.
+// Score entry in two steps: type the games, then tap the winner to confirm
+// (winner's row green, loser's below). Tapping the loser points out the scores
+// are likely in the wrong boxes. Unusual scores get a warning on the confirm step.
 import { useState } from 'react';
 import { checkScore, describeRules, winnerScoreline, type ScoringRules } from '@/lib/scoring';
+import { Icon } from './Icon';
 import { Button, ErrorText } from './ui';
 
 export function ScoreEntry({
@@ -31,6 +33,8 @@ export function ScoreEntry({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // They tapped the losing team on the confirm step.
+  const [mismatch, setMismatch] = useState(false);
 
   const rows = scores[0].map((a, g) => [a, scores[1][g]] as [string, string]);
   const check = checkScore(rows, rules);
@@ -40,14 +44,59 @@ export function ScoreEntry({
     setScores((s) => s.map((row, t) => (t === team ? row.map((v, g) => (g === game ? value.replace(/\D/g, '').slice(0, 2) : v)) : row)));
 
   if (step === 'confirm' && check.winner) {
-    const winner = teams[check.winner - 1];
-    const loser = teams[2 - check.winner];
+    const w = check.winner - 1;
+    const winner = teams[w];
+    const loser = teams[1 - w];
+    const save = async () => {
+      setBusy(true);
+      setSaveError(null);
+      try {
+        await onSubmit(check.games);
+      } catch (e) {
+        setSaveError((e as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    };
+    // One row per team, winner first: their own score in each game.
+    const row = (t: number, won: boolean) => (
+      <button
+        type="button"
+        disabled={busy}
+        aria-label={won ? `${confirmLabel}: ${winner} won ${winnerScoreline(check)}` : `${loser} won?`}
+        onClick={() => (won ? save() : setMismatch(true))}
+        className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition active:scale-[0.99] disabled:opacity-70 ${
+          won ? 'border-live bg-live-soft' : 'border-border bg-surface hover:border-muted'
+        }`}
+      >
+        <span className="min-w-0 flex-1">
+          <span
+            className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tracking-widest uppercase ${
+              won ? 'bg-live text-white' : 'bg-surface-2 text-muted'
+            }`}
+          >
+            {won && <Icon name="check" className="h-3.5 w-3.5" />}
+            {won ? (busy ? 'Saving…' : 'Won') : 'Lost'}
+          </span>
+          <span className="block font-display text-xl leading-tight font-bold break-words uppercase">{teams[t]}</span>
+        </span>
+        {check.games.map((g, i) => (
+          <span
+            key={i}
+            className={`tnum w-12 shrink-0 text-center font-display leading-none font-extrabold ${
+              won ? 'text-5xl text-live' : 'text-4xl text-muted'
+            } ${g[t] > g[1 - t] ? '' : 'opacity-60'}`}
+          >
+            {g[t]}
+          </span>
+        ))}
+      </button>
+    );
     return (
       <div className="flex flex-col gap-4">
-        <div className="rounded-xl bg-surface-2 px-4 py-5 text-center">
-          <p className="font-display text-2xl font-bold uppercase">{winner} win</p>
-          <p className="tnum my-1 font-display text-7xl leading-none font-extrabold">{winnerScoreline(check)}</p>
-          <p className="text-muted">against {loser}</p>
+        <div className="text-center">
+          <p className="font-display text-2xl font-bold uppercase">Tap the winner to confirm</p>
+          {check.games.length > 1 && <p className="text-sm text-muted">Games {check.games.map((_, i) => i + 1).join(', ')}, left to right</p>}
         </div>
         {check.warnings.length > 0 && (
           <div role="alert" className="rounded-xl border border-called/50 bg-called-soft px-4 py-3 text-sm">
@@ -60,31 +109,41 @@ export function ScoreEntry({
             <p className="mt-1 text-muted">{describeRules(rules)}.</p>
           </div>
         )}
-        <ErrorText>{saveError}</ErrorText>
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="button" className="h-12" onClick={() => setStep('enter')} disabled={busy}>
-            Back
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            className="h-12"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setSaveError(null);
-              try {
-                await onSubmit(check.games);
-              } catch (e) {
-                setSaveError((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {busy ? 'Saving…' : confirmLabel}
-          </Button>
+        <div className="flex flex-col gap-2">
+          {row(w, true)}
+          {row(1 - w, false)}
         </div>
+        {/* Tapping the other team usually means the scores went in the wrong boxes. */}
+        {mismatch && (
+          <div role="alert" className="flex flex-col gap-3 rounded-xl border border-called/50 bg-called-soft px-4 py-3">
+            <p>
+              <span className="font-semibold text-called">The scores say {winner} won.</span> If {loser} won, the scores are in the wrong
+              boxes.
+            </p>
+            <Button
+              type="button"
+              className="self-start"
+              onClick={() => {
+                setScores(([a, b]) => [b, a]);
+                setMismatch(false);
+              }}
+            >
+              Swap the scores
+            </Button>
+          </div>
+        )}
+        <ErrorText>{saveError}</ErrorText>
+        <Button
+          type="button"
+          className="h-12"
+          onClick={() => {
+            setMismatch(false);
+            setStep('enter');
+          }}
+          disabled={busy}
+        >
+          Go back and edit
+        </Button>
       </div>
     );
   }

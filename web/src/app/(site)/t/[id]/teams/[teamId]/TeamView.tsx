@@ -105,7 +105,7 @@ export function TeamView({ params }: { params: Promise<{ id: string; teamId: str
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-4xl">{team.name}</h2>
+        <h2 className="text-3xl sm:text-4xl">{team.name}</h2>
         <p className="text-muted">
           <Link href={`/t/${id}/events/${event.id}`} className="hover:underline">
             {event.name}

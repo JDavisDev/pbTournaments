@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Bracket } from '@/components/Bracket';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { courtState, type CourtState } from '@/components/desk/CourtCard';
 import { MatchTags } from '@/components/MatchTag';
@@ -26,12 +27,14 @@ async function load(id: string) {
 type Data = Awaited<ReturnType<typeof load>>;
 
 /** One screen in the rotation. */
-type Slide = { key: string; kind: 'courts' } | { key: string; kind: 'standings' | 'schedule'; event: TournamentEvent };
+type Slide = { key: string; kind: 'courts' } | { key: string; kind: 'standings' | 'bracket' | 'schedule'; event: TournamentEvent };
 
 /**
  * The screens the director chose (tournaments.tv_settings), in order: the
  * court board, then standings and schedule one division at a time. A
- * division shows once it has started and has something to show.
+ * division shows once it has started and has something to show. Its standings
+ * screen is the pool standings until pool play is finalized, then the live
+ * bracket (a bracket-only division: the bracket from the start).
  */
 function slidesOf({ tournament, events, standings, matches }: Data): Slide[] {
   const settings = tvSettings(tournament.tv_settings);
@@ -43,7 +46,10 @@ function slidesOf({ tournament, events, standings, matches }: Data): Slide[] {
     if (screen === 'courts') slides.push({ key: 'courts', kind: 'courts' });
     if (screen === 'standings') {
       for (const e of chosen) {
-        if (standings.some((r) => r.event_id === e.id)) slides.push({ key: `standings-${e.id}`, kind: 'standings', event: e });
+        const mine = matches.filter((m) => m.event_id === e.id);
+        const poolsDone = !!e.pools_finalized_at || !mine.some((m) => m.stage === 'pool');
+        if (poolsDone && mine.some((m) => m.stage === 'bracket')) slides.push({ key: `bracket-${e.id}`, kind: 'bracket', event: e });
+        else if (standings.some((r) => r.event_id === e.id)) slides.push({ key: `standings-${e.id}`, kind: 'standings', event: e });
       }
     }
     if (screen === 'schedule') {
@@ -182,7 +188,7 @@ export function TvBoard({ params }: { params: Promise<{ id: string }> }) {
           <h1 className="truncate text-5xl">{slide.kind === 'courts' ? t.name : slide.event.name}</h1>
           {slide.kind !== 'courts' && (
             <p className="text-2xl text-muted">
-              {slide.kind === 'standings' ? 'Standings' : 'Schedule'} · {t.name}
+              {slide.kind === 'standings' ? 'Standings' : slide.kind === 'bracket' ? 'Bracket' : 'Schedule'} · {t.name}
             </p>
           )}
         </div>
@@ -200,6 +206,8 @@ export function TvBoard({ params }: { params: Promise<{ id: string }> }) {
 
       {slide.kind === 'courts' ? (
         <CourtsScreen courts={data.courts} queue={data.queue} matches={data.matches} now={now} />
+      ) : slide.kind === 'bracket' ? (
+        <BracketScreen key={slide.key} matches={data.matches.filter((m) => m.event_id === slide.event.id && m.stage === 'bracket')} />
       ) : slide.kind === 'standings' ? (
         <StandingsScreen key={slide.key} event={slide.event} rows={data.standings.filter((r) => r.event_id === slide.event.id)} />
       ) : (
@@ -353,6 +361,38 @@ function StandingsScreen({ event, rows }: { event: TournamentEvent; rows: Standi
         );
       })}
       {advance > 0 && <p className="text-[1.25em] text-muted tv:col-span-full">Highlighted: the top {advance} in each pool go to the bracket.</p>}
+    </div>
+  );
+}
+
+/**
+ * A division's bracket, the same one as on its page, scaled to fill the
+ * screen: shrunk to fit a big draw, enlarged (up to a limit) for a small one.
+ * Matches on court are outlined in green with their court.
+ */
+function BracketScreen({ matches }: { matches: MatchDetails[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const outer = box.current;
+    const el = inner.current;
+    if (!outer || !el) return;
+    const fit = () => {
+      el.style.transform = 'none';
+      const scale = Math.min(outer.clientWidth / el.offsetWidth, outer.clientHeight / el.offsetHeight, 2.5);
+      el.style.transform = `scale(${scale})`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(outer);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [matches]);
+  return (
+    <div ref={box} className="flex min-h-0 flex-1 justify-center overflow-hidden">
+      <div ref={inner} className="w-max shrink-0 origin-top self-start">
+        <Bracket matches={matches} />
+      </div>
     </div>
   );
 }

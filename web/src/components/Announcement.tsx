@@ -104,12 +104,21 @@ export function Announcement({
 }
 
 /** Directors, with no announcement up: a small button that writes one in a dialog. */
-export function AnnounceButton({ tournament: t, onChanged }: { tournament: Tournament; onChanged?: () => void }) {
+export function AnnounceButton({
+  tournament: t,
+  onChanged,
+  labelClass = '',
+}: {
+  tournament: Tournament;
+  onChanged?: () => void;
+  /** e.g. "max-sm:sr-only" for an icon-only button on phones. */
+  labelClass?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>
-        <Icon name="megaphone" /> Announce
+      <Button size="sm" onClick={() => setOpen(true)} title="Announce">
+        <Icon name="megaphone" /> <span className={labelClass}>Announce</span>
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} title="Post an announcement">
         <AnnouncementEditor tournament={t} onDone={(changed) => (setOpen(false), changed && onChanged?.())} />
