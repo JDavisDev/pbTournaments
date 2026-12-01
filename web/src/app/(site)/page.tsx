@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { LogoStacked } from '@/components/Logo';
 import { Badge, Button, Card, Empty, ErrorText, LinkButton, Spinner } from '@/components/ui';
@@ -21,6 +22,8 @@ export default function Home() {
   const live = useLoad(getLiveTournaments, []);
   const create = useAction();
   const router = useRouter();
+  // Set once the tournament is made: Setup can take a moment to open, and another click would make a second one.
+  const [opening, setOpening] = useState(false);
 
   // One organization or none (the account gets its own), or a demo site: straight to Setup.
   const direct = isDemoMode || (session && orgs.data && orgs.data.length <= 1);
@@ -32,6 +35,7 @@ export default function Home() {
       setViewMode('admin');
       // Basic: standalone (no organization); its Setup can't take payments anyway.
       const t = await newTournament(isDemoMode || simple ? null : (orgs.data?.[0]?.id ?? null), simple);
+      setOpening(true);
       router.push(`/t/${t.id}/setup`);
     });
 
@@ -50,8 +54,8 @@ export default function Home() {
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
           {direct ? (
-            <Button variant="primary" disabled={create.busy || session === undefined} onClick={() => start(false)}>
-              {create.busy ? 'Creating…' : 'Create Tournament'}
+            <Button variant="primary" disabled={create.busy || opening || session === undefined} onClick={() => start(false)}>
+              {create.busy || opening ? 'Creating…' : 'Create Tournament'}
             </Button>
           ) : (
             <LinkButton
@@ -68,7 +72,7 @@ export default function Home() {
           {directBasic ? (
             <button
               type="button"
-              disabled={create.busy || session === undefined}
+              disabled={create.busy || opening || session === undefined}
               onClick={() => start(true)}
               className="font-medium text-text underline underline-offset-4 hover:text-brand"
             >

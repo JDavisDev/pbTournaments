@@ -198,7 +198,10 @@ function MakeItReal({ plan, pending }: { plan: SharedPlan; pending: Create | nul
   const create = useAction();
   const router = useRouter();
   const resumed = useRef(false);
-  const [unfinished, setUnfinished] = useState<{ id: string; problem: string } | null>(null);
+  // One tournament per click: set from the click until it fails, and kept once
+  // one is made (Setup can take a moment to open; another click mustn't make a second).
+  const making = useRef(false);
+  const [made, setMade] = useState<{ id: string; problem: string | null } | null>(null);
 
   const organization = isDemoMode ? null : (orgId ?? orgs.data?.[0]?.id ?? null);
   const make = (kind: Create) => {
@@ -209,16 +212,24 @@ function MakeItReal({ plan, pending }: { plan: SharedPlan; pending: Create | nul
       router.push(`/profile?mode=login&next=${encodeURIComponent('/planner')}`);
       return;
     }
-    setUnfinished(null);
+    if (making.current) return;
+    making.current = true;
     create.run(async () => {
-      if (!session) await auth.signInAsGuest();
-      setViewMode('admin');
-      const { tournament, problem } = await createTournamentFromPlan(plan, kind === 'basic' ? null : organization, kind === 'basic');
-      // Made, but not all of the plan carried over: say so, and link to it rather than making another.
-      if (problem) setUnfinished({ id: tournament.id, problem });
-      else router.push(`/t/${tournament.id}/setup`);
+      try {
+        if (!session) await auth.signInAsGuest();
+        setViewMode('admin');
+        const { tournament, problem } = await createTournamentFromPlan(plan, kind === 'basic' ? null : organization, kind === 'basic');
+        setMade({ id: tournament.id, problem });
+        // Made, but not all of the plan carried over: say so and link to it (below) rather than opening Setup.
+        if (!problem) router.push(`/t/${tournament.id}/setup`);
+      } catch (e) {
+        // Nothing was left behind, so they can try again.
+        making.current = false;
+        throw e;
+      }
     });
   };
+  const locked = create.busy || !!made || session === undefined;
 
   // Back from signing in: finish what they started, once.
   useEffect(() => {
@@ -247,22 +258,24 @@ function MakeItReal({ plan, pending }: { plan: SharedPlan; pending: Create | nul
           </Select>
         </Field>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="primary" disabled={create.busy || session === undefined} onClick={() => make('full')}>
-          {create.busy ? 'Creating…' : 'Create tournament from this plan'}
-        </Button>
-        <Button variant="ghost" disabled={create.busy || session === undefined} onClick={() => make('basic')}>
-          Or a free Basic tournament
-        </Button>
-      </div>
+      {!made?.problem && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" disabled={locked} onClick={() => make('full')}>
+            {made ? 'Opening Setup…' : create.busy ? 'Creating…' : 'Create tournament from this plan'}
+          </Button>
+          <Button variant="ghost" disabled={locked} onClick={() => make('basic')}>
+            Or a free Basic tournament
+          </Button>
+        </div>
+      )}
       {!session && session !== undefined && !isDemoMode && (
         <p className="text-sm text-muted">You’ll sign in or make an account first. Your plan is kept in this browser.</p>
       )}
       <ErrorText>{create.error}</ErrorText>
-      {unfinished && (
+      {made?.problem && (
         <p className="text-sm text-late" role="alert">
-          Your tournament was made, but not all of the plan carried over ({unfinished.problem}).{' '}
-          <Link href={`/t/${unfinished.id}/setup`} className="font-medium underline">
+          Your tournament was made, but not all of the plan carried over ({made.problem}).{' '}
+          <Link href={`/t/${made.id}/setup`} className="font-medium underline">
             Finish it in Setup
           </Link>
           .

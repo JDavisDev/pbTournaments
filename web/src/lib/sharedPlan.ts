@@ -3,7 +3,7 @@
 // co-organizer) and in this browser, and becomes a real tournament with
 // createTournamentFromPlan.
 import { type Draft, formatOf, minutesOf, teamsOf } from './planDraft';
-import { copyEvent, getEvents, newTournament, saveEvent, setCourtCount, updateTournament } from './api';
+import { copyEvent, deleteTournament, getEvents, newTournament, saveEvent, setCourtCount, updateTournament } from './api';
 import { fromZonedInput } from './format';
 import type { BracketType, EventFormat, PoolPlay, Tournament } from './types';
 
@@ -193,9 +193,10 @@ const ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America
  * for Setup. Needs a signed-in account. The divisions keep the new
  * tournament's default kind and skill level (Setup sets them).
  *
- * Not all at once: if a step fails after the tournament is made, it comes back
- * with `problem` so the director can finish in Setup instead of starting a
- * second one.
+ * Several steps, not one: if a step fails after the tournament is made, the
+ * half-made draft is deleted and the error thrown, so trying again doesn't
+ * leave an extra tournament behind. If it can't be deleted, it comes back with
+ * `problem` so the director finishes that one in Setup instead.
  */
 export async function createTournamentFromPlan(
   plan: SharedPlan,
@@ -232,7 +233,13 @@ export async function createTournamentFromPlan(
     }
     return { tournament: t, problem: null };
   } catch (e) {
-    return { tournament: t, problem: (e as Error).message };
+    const problem = (e as Error).message;
+    try {
+      await deleteTournament(t.id);
+    } catch {
+      return { tournament: t, problem };
+    }
+    throw new Error(`The tournament couldn’t be made: ${problem}`);
   }
 }
 

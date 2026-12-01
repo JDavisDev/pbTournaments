@@ -146,16 +146,16 @@ export function DivisionTable({
                     />
                   </td>
                   <td className="px-2 py-2">
-                    <Input type="number" min={5} className="h-10 w-20" aria-label={`${name} pool match minutes`} value={d.poolMinutes} disabled={f.format === 'single_elim'} onChange={(ev) => set({ poolMinutes: ev.target.value })} />
+                    <Input type="number" min={5} max={180} className="h-10 w-20" aria-label={`${name} pool match minutes`} value={d.poolMinutes} disabled={f.format === 'single_elim'} onChange={(ev) => set({ poolMinutes: ev.target.value })} />
                   </td>
                   <td className="px-2 py-2">
-                    <Input type="number" min={5} className="h-10 w-20" aria-label={`${name} bracket match minutes`} value={d.bracketMinutes} disabled={f.format === 'round_robin'} onChange={(ev) => set({ bracketMinutes: ev.target.value })} />
+                    <Input type="number" min={5} max={180} className="h-10 w-20" aria-label={`${name} bracket match minutes`} value={d.bracketMinutes} disabled={f.format === 'round_robin'} onChange={(ev) => set({ bracketMinutes: ev.target.value })} />
                   </td>
                   <td className="px-2 py-2">
-                    <Input type="number" min={5} className="h-10 w-20" aria-label={`${name} gold match minutes`} value={medals.gold ? d.goldMinutes : ''} placeholder="—" disabled={!medals.gold} onChange={(ev) => set({ goldMinutes: ev.target.value })} />
+                    <Input type="number" min={5} max={180} className="h-10 w-20" aria-label={`${name} gold match minutes`} value={medals.gold ? d.goldMinutes : ''} placeholder="—" disabled={!medals.gold} onChange={(ev) => set({ goldMinutes: ev.target.value })} />
                   </td>
                   <td className="px-2 py-2">
-                    <Input type="number" min={5} className="h-10 w-20" aria-label={`${name} bronze match minutes`} value={medals.bronze ? d.bronzeMinutes : ''} placeholder="—" disabled={!medals.bronze} onChange={(ev) => set({ bronzeMinutes: ev.target.value })} />
+                    <Input type="number" min={5} max={180} className="h-10 w-20" aria-label={`${name} bronze match minutes`} value={medals.bronze ? d.bronzeMinutes : ''} placeholder="—" disabled={!medals.bronze} onChange={(ev) => set({ bronzeMinutes: ev.target.value })} />
                   </td>
                   <td className="px-2 py-2 text-right">{p.matches}</td>
                   <td className="px-2 py-2">

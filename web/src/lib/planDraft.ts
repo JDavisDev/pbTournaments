@@ -32,10 +32,11 @@ export interface Draft {
 export function formatOf(d: Draft) {
   const hasPools = d.format !== 'single_elim';
   const swiss = hasPools && d.poolPlay === 'swiss';
-  // Swiss rounds play as one group.
-  const pools = hasPools && !swiss ? Math.max(1, Math.floor(Number(d.pools)) || 1) : 1;
-  const size = Math.max(2, Math.floor(Number(d.bracketSize)) || 2);
-  const rounds = Math.floor(Number(d.maxRounds));
+  // Swiss rounds play as one group. Pools are lettered A–Z.
+  const pools = hasPools && !swiss ? Math.min(26, Math.max(1, Math.floor(Number(d.pools)) || 1)) : 1;
+  // Sizes a division can save (and a typo can't overflow).
+  const size = Math.min(512, Math.max(2, Math.floor(Number(d.bracketSize)) || 2));
+  const rounds = Math.min(99, Math.floor(Number(d.maxRounds)));
   return {
     format: d.format,
     pool_play: hasPools ? d.poolPlay : ('round_robin' as PoolPlay),
@@ -60,15 +61,18 @@ export function medalMatches(f: Format) {
   };
 }
 
-export const teamsOf = (d: Draft) => Math.max(0, Number(d.teams) || 0);
+export const teamsOf = (d: Draft) => Math.min(9999, Math.max(0, Math.floor(Number(d.teams)) || 0));
 
-/** Match lengths as saved and planned: at least 5 minutes, with defaults for blanks. */
+/** Whole minutes from 5 to 180 (what a division can save), with a default for blanks. */
+const matchMinutes = (value: string, fallback: number) => Math.min(180, Math.max(5, Math.round(Number(value)) || fallback));
+
+/** Match lengths as saved and planned. */
 export function minutesOf(d: Draft) {
   return {
-    pool: Math.max(5, Number(d.poolMinutes) || 15),
-    bracket: Math.max(5, Number(d.bracketMinutes) || 20),
-    gold: Math.max(5, Number(d.goldMinutes) || 20),
-    bronze: Math.max(5, Number(d.bronzeMinutes) || 20),
+    pool: matchMinutes(d.poolMinutes, 15),
+    bracket: matchMinutes(d.bracketMinutes, 20),
+    gold: matchMinutes(d.goldMinutes, 20),
+    bronze: matchMinutes(d.bronzeMinutes, 20),
   };
 }
 
