@@ -45,6 +45,10 @@ export function PhoneMenu() {
             <Icon name="calendar" className="h-5 w-5" />
             Find a tournament
           </Link>
+          <Link href="/planner" className={menuItem} onClick={close}>
+            <Icon name="clock" className="h-5 w-5" />
+            Tournament planner
+          </Link>
           <Link href="/pricing" className={menuItem} onClick={close}>
             <Icon name="sliders" className="h-5 w-5" />
             Pricing

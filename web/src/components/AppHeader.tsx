@@ -40,6 +40,9 @@ export function AppHeader() {
           <Link href="/tournaments" className="hidden h-11 items-center rounded-full px-3 font-medium text-muted hover:text-text md:inline-flex">
             Tournaments
           </Link>
+          <Link href="/planner" className="hidden h-11 items-center rounded-full px-3 font-medium text-muted hover:text-text lg:inline-flex">
+            Planner
+          </Link>
           <Link href="/pricing" className="hidden h-11 items-center rounded-full px-3 font-medium text-muted hover:text-text sm:inline-flex">
             Pricing
           </Link>

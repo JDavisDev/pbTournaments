@@ -296,15 +296,30 @@ export function planDay(divisions: PlanDivision[], settings: PlanSettings): Plan
   const poolsEnd = new Map<string, number>();
   const poolsLeft = new Map<string, number>();
   for (const n of pending) if (n.stage === 'pool') poolsLeft.set(n.divisionId, (poolsLeft.get(n.divisionId) ?? 0) + 1);
+  // Swiss: each division's rounds, and when a round ends once all of it is scheduled.
+  const roundKey = (divisionId: string, round: number) => `${divisionId}:${round}`;
+  const roundNodes = new Map<string, Node[]>();
+  for (const n of all) {
+    if (n.stage !== 'pool' || n.round === undefined) continue;
+    const key = roundKey(n.divisionId, n.round);
+    roundNodes.set(key, [...(roundNodes.get(key) ?? []), n]);
+  }
+  const roundEnd = new Map<string, number>();
 
   /** When a slot's team is ready, or null if that's not known yet. */
   const sourceReady = (s: Source, n: Node): number | null => {
     const d = division.get(n.divisionId)!;
     if ('team' in s) return teamFree.get(s.team) ?? d.start;
     if ('afterRound' in s) {
-      const before = all.filter((x) => x.divisionId === d.id && x.stage === 'pool' && x.round === s.afterRound);
+      const key = roundKey(d.id, s.afterRound);
+      const known = roundEnd.get(key);
+      if (known !== undefined) return known;
+      const before = roundNodes.get(key) ?? [];
       if (before.some((x) => !scheduled.has(x.id))) return null;
-      return Math.max(d.start, ...before.map((x) => scheduled.get(x.id)!.end));
+      // Scheduled matches don't move, so once the whole round is on, its end is final.
+      const end = Math.max(d.start, ...before.map((x) => scheduled.get(x.id)!.end));
+      roundEnd.set(key, end);
+      return end;
     }
     if ('seed' in s) {
       if (!n.afterPools) return d.start;

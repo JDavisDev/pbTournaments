@@ -13,10 +13,13 @@ export default function SiteLayout({ children }: LayoutProps<'/'>) {
           <p>
             {BRAND.name} © {BRAND.since} {BRAND.owner}. All rights reserved.
           </p>
-          <nav className="flex gap-5">
+          <nav className="flex flex-wrap gap-x-5 gap-y-2">
             <HelpButton link />
             <Link href="/docs" className="hover:text-text hover:underline">
               Guides
+            </Link>
+            <Link href="/planner" className="hover:text-text hover:underline">
+              Tournament Planner
             </Link>
             <Link href="/terms" className="hover:text-text hover:underline">
               Terms of Service

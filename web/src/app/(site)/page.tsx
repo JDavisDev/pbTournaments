@@ -90,6 +90,13 @@ export default function Home() {
             Advertise your tournament with us for no cost.
           </Link>
         </p>
+        <p className="mt-2 text-muted">
+          Still planning?{' '}
+          <Link href="/planner" className="font-medium text-text underline underline-offset-4 hover:text-brand">
+            Try the free Tournament Planner:
+          </Link>{' '}
+          see how many courts you need and when each division finishes. No account needed.
+        </p>
         <ErrorText>{create.error}</ErrorText>
       </section>
       {liveNow.length > 0 && (
