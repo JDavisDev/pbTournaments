@@ -154,7 +154,7 @@ describe('standalone Basic tournaments', () => {
 });
 
 describe('cleaning up Basic tournaments', () => {
-  it('deletes only ones started over 14 days ago and never finished', async () => {
+  it('archives only ones started over 14 days ago and never finished; deletes none', async () => {
     // Each made by its own owner, who stays signed in while it's filled in.
     const started = async () => {
       const { event, t } = await simpleTournament();
@@ -173,9 +173,21 @@ describe('cleaning up Basic tournaments', () => {
     await db.query(`update public.matches set status = 'completed' where event_id = $1`, [played]);
     await db.query(`update public.tournaments set status = 'complete' where id = $1`, [c.id]);
 
-    await db.query('select private.clean_up_demo_tournaments()');
-    const left = (await rows(db, 'select id from public.tournaments')).map((r) => r.id);
-    expect(left).not.toContain(a.id);
-    expect(left).toEqual(expect.arrayContaining([b.id, c.id, d.id, draft.id]));
+    expect(await one(db, 'select private.clean_up_demo_tournaments() as n')).toEqual({ n: 1 });
+    const archived = async () =>
+      (await rows(db, 'select id from public.tournaments where archived_at is not null')).map((r) => r.id);
+    expect(await archived()).toEqual([a.id]);
+    expect((await rows(db, 'select id from public.tournaments')).map((r) => r.id)).toEqual(
+      expect.arrayContaining([a.id, b.id, c.id, d.id, draft.id]),
+    );
+    expect(await one(db, 'select note from private.archive_log where tournament_id = $1', [a.id])).toEqual({
+      note: 'the daily clean-up (Basic, abandoned during play)',
+    });
+
+    // Restored by a platform admin: left alone after that.
+    await db.query(`update public.tournaments set archived_at = null where id = $1`, [a.id]);
+    await db.query(`insert into private.archive_log (tournament_id, archived) values ($1, false)`, [a.id]);
+    expect(await one(db, 'select private.clean_up_demo_tournaments() as n')).toEqual({ n: 0 });
+    expect(await archived()).toEqual([]);
   });
 });

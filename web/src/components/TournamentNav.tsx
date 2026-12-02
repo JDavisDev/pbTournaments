@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { use, useState } from 'react';
 import { getEvents, getMyTeams, getTournament } from '@/lib/api';
-import { formatDate, registrationOpen, venueLine } from '@/lib/format';
+import { formatDate, registrationOpen, tournamentStatusText, tournamentStatusTone, venueLine } from '@/lib/format';
 import { auth } from '@/lib/auth';
 import { useAction, useLiveTournament, useLoad, useNow, useSession, useStaffAccess } from '@/lib/hooks';
 import { isBackendConfigured, isDemoMode } from '@/lib/config';
@@ -18,8 +18,6 @@ import { WatchChip } from './StreamEmbed';
 import { Badge, Button, Modal } from './ui';
 import { usesCheckin } from '@/lib/types';
 
-const statusTone = { draft: 'neutral', registration: 'called', live: 'live', complete: 'info', cancelled: 'late' } as const;
-const statusText = { draft: 'Draft', registration: 'Registration', live: 'Live', complete: 'Complete', cancelled: 'Cancelled' };
 
 type Tab = { href: string; label: string };
 /** A page in the More sheet: used less often than the tabs. */
@@ -52,8 +50,10 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
   const [t, events] = tournament.data;
   const base = `/t/${id}`;
   const draft = t.status === 'draft';
-  // Cancelled: archived. Managers see the players (and refunds), settings, messages and money.
-  const cancelled = t.status === 'cancelled';
+  // Cancelled, or archived by Courtside: closed to registration and play, hidden from the public.
+  // Managers see the players (and refunds), settings, messages and money.
+  const archived = !!t.archived_at;
+  const cancelled = t.status === 'cancelled' || archived;
   // The court desk is for play: it shows once a director starts a division.
   const playing = events.some((e) => e.started_at) && t.status !== 'complete' && !cancelled;
   const desk = playing ? [{ href: `${base}/desk`, label: 'Court desk' }] : [];
@@ -171,6 +171,13 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
           )}
         </div>
       )}
+      {/* Only its managers can see an archived tournament at all. */}
+      {archived && (
+        <p role="status" className="mb-6 rounded-2xl bg-surface-2 px-4 py-3 text-sm">
+          <span className="font-semibold">Archived by Courtside.</span> Hidden from players and the public, and closed to registration
+          and play. Everything is kept for your records, and you can still send refunds. Ask us if you need it restored.
+        </p>
+      )}
       {/* On every page of the tournament; directors post one with Announce. */}
       {t.announcement && (
         <div className="mb-6">
@@ -178,8 +185,11 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
       <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${compact ? 'max-sm:hidden' : ''}`}>
-        <Badge tone={statusTone[t.status]}>{t.simple && t.status === 'registration' ? 'Upcoming' : statusText[t.status]}</Badge>
-        {t.status === 'live' && !t.auto_assign && <Badge tone="called">Paused</Badge>}
+        <Badge tone={tournamentStatusTone[t.status]}>
+          {t.simple && t.status === 'registration' ? 'Upcoming' : tournamentStatusText[t.status]}
+        </Badge>
+        {archived && <Badge>Archived</Badge>}
+        {t.status === 'live' && !t.auto_assign && !archived && <Badge tone="called">Paused</Badge>}
         <span className="text-muted">
           {formatDate(t.starts_on)}
           {venueLine(t) && ` · ${venueLine(t)}`}

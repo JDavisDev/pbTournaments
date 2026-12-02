@@ -120,7 +120,7 @@ const ops: Record<string, Op> = {
   getOrganizationTournaments: (tx, id: string) =>
     all(tx, 'select * from public.tournaments where organization_id = $1 order by starts_on desc', [id]),
   getLiveTournaments: (tx) =>
-    all(tx, `select * from public.tournaments where status in ('registration', 'live') order by starts_on limit 50`),
+    all(tx, `select * from public.tournaments where status in ('registration', 'live') and archived_at is null order by starts_on limit 50`),
 
   createOrganization: (tx, name: string, slug: string) =>
     one(tx, 'select * from public.create_organization($1, $2)', [name, slug]),
@@ -139,6 +139,15 @@ const ops: Record<string, Op> = {
     one(tx, 'select * from public.cancel_tournament($1, $2)', [id, announcement]),
   deleteTournament: (tx, id: string) => tx.query('select public.delete_tournament($1)', [id]).then(() => null),
   getTournamentRemoval: async (tx, id: string) => (await one<{ r: unknown }>(tx, 'select public.tournament_removal($1) as r', [id])).r,
+  isPlatformAdmin: async (tx) => (await one<{ v: boolean }>(tx, 'select public.is_platform_admin() as v')).v,
+  getAdminTournaments: (tx, query: string, archived: boolean | null = null) =>
+    all(tx, 'select * from public.admin_tournaments($1, $2)', [query.trim() || null, archived]),
+  adminArchiveTournament: (tx, id: string, archive: boolean) =>
+    tx.query('select public.admin_archive_tournament($1, $2)', [id, archive]).then(() => null),
+  adminDeleteTournament: (tx, id: string, name: string) =>
+    tx.query('select public.admin_delete_tournament($1, $2)', [id, name]).then(() => null),
+  getArchivedTournament: async (tx, id: string) =>
+    (await one<{ t: unknown }>(tx, 'select public.archived_tournament($1) as t', [id])).t,
   getRefundsDue: (tx, id: string) => all(tx, 'select * from public.refunds_due($1)', [id]),
   getCancelledTournament: async (tx, id: string) =>
     (await one<{ r: unknown }>(tx, 'select public.cancelled_tournament($1) as r', [id])).r,

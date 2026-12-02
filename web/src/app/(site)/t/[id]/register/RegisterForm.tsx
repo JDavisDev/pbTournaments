@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { DivisionGroups } from '@/components/DivisionGroups';
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Spinner } from '@/components/ui';
@@ -29,6 +29,13 @@ interface Choice {
   partner_email: string;
   /** Pay the partner's entry too. */
   pay_for_partner: boolean;
+}
+
+/** A discount code that checked out: what it takes off `price`, the total it was checked against. */
+interface Discount {
+  code: string;
+  cents: number;
+  price: number;
 }
 
 const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -89,10 +96,17 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
   const submit = useAction();
   const now = useNow(60_000);
   const [code, setCode] = useState('');
-  const [discount, setDiscount] = useState<{ code: string; cents: number } | null>(null);
-  const codeCheck = useAction();
+  const [discount, setDiscount] = useState<Discount | null>(null);
   const [waiverOk, setWaiverOk] = useState(false);
   const [termsOk, setTermsOk] = useState(false);
+  // On the way to checkout (or the done page): the button stays off, so a second tap can't start a second registration.
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    // Back from Stripe with the browser's Back button: the page comes back as it was left.
+    const onShow = (e: PageTransitionEvent) => e.persisted && setLeaving(false);
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
 
   if (data.error === 'not-configured') return <ConnectNotice />;
   if (data.error) return <Empty>{data.error}</Empty>;
@@ -139,7 +153,9 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
   const price =
     (coveredPicks.length > 0 ? count * fees.event : entryCost(t, paidPicks.map(([eventId]) => includable(eventId)), now)) +
     partnersTotal;
-  const total = Math.max(0, price - (discount?.cents ?? 0));
+  // A code counts for the total it was checked against; DiscountCode checks it again when the total changes.
+  const applied = discount && discount.price === price ? discount : null;
+  const total = Math.max(0, price - (applied?.cents ?? 0));
   const needsWaiver = !!t.waiver_text?.trim();
   // A started division has its schedule: players can't join it; a director adds an alternate.
   const problems = Object.fromEntries(
@@ -190,7 +206,7 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
               dupr_singles: optionalNumber(facts.dupr_singles),
               self_rating: optionalNumber(facts.self_rating),
               dupr_id: facts.dupr_id.trim() || null,
-              discount_code: discount?.code ?? (code.trim() || null),
+              discount_code: applied?.code ?? (code.trim() || null),
               waiver_accepted: needsWaiver ? waiverOk : undefined,
               terms_accepted: termsOk,
               answers: Object.entries(answers).map(([question_id, answer]) => ({ question_id, answer })),
@@ -204,10 +220,12 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
           // Next time they only choose events.
           if (!director && session && !isGuest(session)) await saveProfile({ ...me, ...facts }).catch(() => null);
           if (reg.status === 'paid' || reg.status === 'waitlisted') {
+            setLeaving(true);
             router.push(`/t/${id}/register/done?r=${reg.registration_id}`);
             return;
           }
           await goToCheckout('/api/checkout', { registrationId: reg.registration_id });
+          setLeaving(true);
         });
       }}
     >
@@ -506,32 +524,15 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
       )}
 
       {count > 0 && (
-        <Card className="flex flex-col gap-2 p-5">
-          <Field label="Discount code" hint="Optional">
-            <div className="flex gap-2">
-              <Input
-                className="min-w-0 flex-1 font-mono uppercase"
-                value={code}
-                onChange={(e) => (setCode(e.target.value), setDiscount(null))}
-              />
-              <Button
-                type="button"
-                disabled={!code.trim() || codeCheck.busy}
-                onClick={() =>
-                  codeCheck.run(async () => {
-                    const r = await checkDiscountCode(id, code.trim(), price);
-                    if (r.problem) throw new Error(r.problem);
-                    setDiscount({ code: r.code!, cents: r.cents });
-                  })
-                }
-              >
-                Apply
-              </Button>
-            </div>
-          </Field>
-          {discount && <p className="text-live">{discount.code}: {formatMoney(discount.cents)} off.</p>}
-          <ErrorText>{codeCheck.error}</ErrorText>
-        </Card>
+        <DiscountCode
+          tournamentId={id}
+          price={price}
+          code={code}
+          onCode={setCode}
+          discount={discount}
+          applied={applied}
+          onDiscount={setDiscount}
+        />
       )}
 
       {needsWaiver && (
@@ -638,10 +639,12 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
           variant="primary"
           type="submit"
           className="h-14 w-full text-base"
-          disabled={submit.busy || picks.length === 0 || (needsWaiver && !waiverOk) || (!director && !termsOk)}
+          disabled={submit.busy || leaving || picks.length === 0 || (needsWaiver && !waiverOk) || (!director && !termsOk)}
         >
-          {submit.busy
-            ? 'Starting checkout…'
+          {submit.busy || leaving
+            ? total === 0 || count === 0
+              ? 'Registering…'
+              : 'Starting checkout…'
             : picks.length === 0
               ? 'Choose an event'
               : count === 0 && coveredPicks.length === 0
@@ -652,5 +655,70 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * The discount code box. A percentage code is worth more or less as events
+ * are added or removed, so when the total changes the code is checked again
+ * and the amount off follows it.
+ */
+function DiscountCode({
+  tournamentId,
+  price,
+  code,
+  onCode,
+  discount,
+  applied,
+  onDiscount,
+}: {
+  tournamentId: string;
+  price: number;
+  code: string;
+  onCode: (code: string) => void;
+  discount: Discount | null;
+  /** `discount`, while it's for this price. */
+  applied: Discount | null;
+  onDiscount: (discount: Discount | null) => void;
+}) {
+  const check = useAction();
+  useEffect(() => {
+    if (!discount || discount.price === price) return;
+    let current = true;
+    checkDiscountCode(tournamentId, discount.code, price)
+      .then((r) => current && onDiscount(r.problem ? null : { code: r.code!, cents: r.cents, price }))
+      .catch(() => current && onDiscount(null));
+    return () => {
+      current = false;
+    };
+  }, [tournamentId, discount, price, onDiscount]);
+
+  return (
+    <Card className="flex flex-col gap-2 p-5">
+      <Field label="Discount code" hint="Optional">
+        <div className="flex gap-2">
+          <Input className="min-w-0 flex-1 font-mono uppercase" value={code} onChange={(e) => (onCode(e.target.value), onDiscount(null))} />
+          <Button
+            type="button"
+            disabled={!code.trim() || check.busy}
+            onClick={() =>
+              check.run(async () => {
+                const r = await checkDiscountCode(tournamentId, code.trim(), price);
+                if (r.problem) throw new Error(r.problem);
+                onDiscount({ code: r.code!, cents: r.cents, price });
+              })
+            }
+          >
+            Apply
+          </Button>
+        </div>
+      </Field>
+      {applied && (
+        <p className="text-live">
+          {applied.code}: {formatMoney(applied.cents)} off.
+        </p>
+      )}
+      <ErrorText>{check.error}</ErrorText>
+    </Card>
   );
 }

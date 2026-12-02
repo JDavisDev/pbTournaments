@@ -15,11 +15,11 @@ import { useMyTeam } from '@/components/MatchDay';
 import { Button, Empty, Input, LinkButton, Select, Spinner } from '@/components/ui';
 import { ScoreDialog, type ScoreTarget } from '@/components/desk/ScoreDialog';
 import { RefundsDue } from '@/components/RefundsDue';
-import { getCancelledTournament, getCourtBoard, getEvents, getMatches, getQueue, getTeams, getTournament } from '@/lib/api';
+import { getArchivedTournament, getCancelledTournament, getCourtBoard, getEvents, getMatches, getQueue, getTeams, getTournament } from '@/lib/api';
 import { describeDivision } from '@/lib/eligibility';
 import { StreamEmbed, WatchChip } from '@/components/StreamEmbed';
 import { formatDate, formatTime, isPlayable, priceSummary, registrationOpen, venueLine } from '@/lib/format';
-import type { CancelledTournament } from '@/lib/types';
+import type { ArchivedTournament, CancelledTournament } from '@/lib/types';
 import { useLiveTournament, useLoad, useNow, useStaffAccess } from '@/lib/hooks';
 import { rulesOf } from '@/lib/scoring';
 import { imageUrl } from '@/lib/image';
@@ -47,12 +47,19 @@ export function Overview({ params }: { params: Promise<{ id: string }> }) {
   const [myTeamId, setMyTeam] = useMyTeam(id);
   const [playAs, setPlayAs] = useState('');
   const router = useRouter();
-  // Hidden from the public once cancelled: its link shows the announcement instead.
-  const cancelled = useLoad(() => (error && error !== 'not-configured' ? getCancelledTournament(id) : Promise.resolve(null)), [id, !!error]);
+  // Hidden from the public once cancelled or archived: its link says which instead.
+  const hidden = useLoad(
+    async () =>
+      error && error !== 'not-configured'
+        ? { cancelled: await getCancelledTournament(id), archived: await getArchivedTournament(id) }
+        : null,
+    [id, !!error],
+  );
 
   if (error === 'not-configured') return <ConnectNotice />;
-  if (error && cancelled.data === undefined && !cancelled.error) return <Spinner />;
-  if (error && cancelled.data) return <CancelledNotice tournament={cancelled.data} />;
+  if (error && hidden.data === undefined && !hidden.error) return <Spinner />;
+  if (error && hidden.data?.cancelled) return <CancelledNotice tournament={hidden.data.cancelled} />;
+  if (error && hidden.data?.archived) return <ArchivedNotice tournament={hidden.data.archived} />;
   if (error) return <Empty>{error}</Empty>;
   if (!data) return <Spinner />;
   const { tournament, events, teams, matches, courts, queue } = data;
@@ -340,6 +347,18 @@ export function Overview({ params }: { params: Promise<{ id: string }> }) {
         </aside>
       )}
       <ScoreDialog target={scoring} onClose={() => setScoring(null)} onDone={reload} />
+    </div>
+  );
+}
+
+/** What anyone sees at an archived tournament's link. */
+function ArchivedNotice({ tournament: t }: { tournament: ArchivedTournament }) {
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col gap-4">
+      <p className="font-semibold text-muted">Archived</p>
+      <h1 className="text-5xl">{t.name}</h1>
+      <p className="text-muted">{formatDate(t.starts_on)}</p>
+      <p>This tournament has been archived, so its page is no longer available. For your registration or a refund, contact its director.</p>
     </div>
   );
 }

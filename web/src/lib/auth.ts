@@ -23,8 +23,10 @@ interface Auth {
   clearPendingProfile?(): Promise<void>;
   /** Demo sites: the shared guest account (Supabase), or a local guest without an email. */
   signInAsGuest(): Promise<void>;
-  /** Supabase only: a one-time sign-in link by email, for an existing account. */
-  emailLink?(email: string): Promise<void>;
+  /** Supabase only: a one-time sign-in link by email, for an existing account. `next`: the path it opens (default home). */
+  emailLink?(email: string, next?: string): Promise<void>;
+  /** Supabase only: a new password for the signed-in account. */
+  setPassword?(password: string): Promise<void>;
   signOut(): Promise<void>;
 }
 
@@ -75,13 +77,18 @@ const remoteAuth: Auth = {
     const { error } = await supabase().auth.signInWithPassword({ email, password, options: { captchaToken: await fetchCaptchaToken() } });
     if (error) throw new Error(`Guest sign-in failed: ${error.message}`);
   },
-  async emailLink(email) {
+  async emailLink(email, next = '') {
     // Only logs in: signing up goes through the form, with its Terms checkbox.
+    // No #fragment in `next`: Supabase puts the session in the link's fragment.
     const { error } = await supabase().auth.signInWithOtp({
       email,
-      options: { captchaToken: takeCaptchaToken(), emailRedirectTo: window.location.origin, shouldCreateUser: false },
+      options: { captchaToken: takeCaptchaToken(), emailRedirectTo: `${window.location.origin}${next}`, shouldCreateUser: false },
     });
     if (error) throw new Error(/signups? not allowed/i.test(error.message) ? 'No account with that email yet. Sign up first.' : error.message);
+  },
+  async setPassword(password) {
+    const { error } = await supabase().auth.updateUser({ password });
+    if (error) throw new Error(error.message);
   },
   async signOut() {
     await supabase().auth.signOut();

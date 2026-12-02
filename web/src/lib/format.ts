@@ -1,4 +1,30 @@
-import type { BracketType, ChampionshipMode, EventFormat, MatchDetails, PoolPlay, RoundFormat, RoundKey, Tournament } from './types';
+import type {
+  BracketType,
+  ChampionshipMode,
+  EventFormat,
+  MatchDetails,
+  PoolPlay,
+  RoundFormat,
+  RoundKey,
+  Tournament,
+  TournamentStatus,
+} from './types';
+
+/** A tournament's status, for its badge. */
+export const tournamentStatusText: Record<TournamentStatus, string> = {
+  draft: 'Draft',
+  registration: 'Registration',
+  live: 'Live',
+  complete: 'Complete',
+  cancelled: 'Cancelled',
+};
+export const tournamentStatusTone = {
+  draft: 'neutral',
+  registration: 'called',
+  live: 'live',
+  complete: 'info',
+  cancelled: 'late',
+} as const satisfies Record<TournamentStatus, string>;
 
 export function formatTime(iso: string | null | undefined, timeZone?: string) {
   if (!iso) return '';

@@ -7,6 +7,8 @@ import { mapProfile } from './profileTypes';
 import { supabase } from './supabase';
 import { pastedTeams } from './teamText';
 import type {
+  AdminTournament,
+  ArchivedTournament,
   PayoutBalance,
   ChampionshipHold,
   CheckinPlayer,
@@ -165,9 +167,10 @@ export const getOrganizationTournaments = (organizationId: string) =>
     supabase().from('tournaments').select('*').eq('organization_id', organizationId).order('starts_on', { ascending: false }),
   );
 
+// Not archived ones: their own directors can read them, but they aren't on offer.
 export const getLiveTournaments = () =>
   select<Tournament[]>(
-    supabase().from('tournaments').select('*').in('status', ['registration', 'live']).order('starts_on').limit(50),
+    supabase().from('tournaments').select('*').in('status', ['registration', 'live']).is('archived_at', null).order('starts_on').limit(50),
   );
 
 // Organizations and tournaments ------------------------------------------
@@ -219,6 +222,23 @@ export const cancelTournament = (tournamentId: string, announcement: string) =>
 export const deleteTournament = (tournamentId: string) => rpc<void>('delete_tournament', { p_tournament: tournamentId });
 export const getTournamentRemoval = (tournamentId: string) =>
   rpc<TournamentRemoval>('tournament_removal', { p_tournament: tournamentId });
+/** Whether the signed-in account is one of Courtside's platform admins. */
+export const isPlatformAdmin = () => rpc<boolean>('is_platform_admin', {});
+/**
+ * Platform admins: any tournament by name, organization, owner email, or id (or a link with one). Newest first.
+ * `archived`: only the archive (newest archived first), or only the rest; all when omitted.
+ */
+export const getAdminTournaments = (query: string, archived: boolean | null = null) =>
+  rpc<AdminTournament[]>('admin_tournaments', { p_query: query.trim() || null, p_archived: archived });
+/** Platform admins: archive (hidden, kept whole) or restore any tournament. */
+export const adminArchiveTournament = (tournamentId: string, archive: boolean) =>
+  rpc<void>('admin_archive_tournament', { p_tournament: tournamentId, p_archive: archive });
+/** Platform admins: deletes an abandoned tournament for good (`delete_problem` null). `name` must be its name, as a check. */
+export const adminDeleteTournament = (tournamentId: string, name: string) =>
+  rpc<void>('admin_delete_tournament', { p_tournament: tournamentId, p_name: name });
+/** Anyone: an archived tournament's name, for its link, or null. */
+export const getArchivedTournament = (tournamentId: string) =>
+  rpc<ArchivedTournament | null>('archived_tournament', { p_tournament: tournamentId });
 /** Staff: players the tournament owes money, by name. */
 export const getRefundsDue = (tournamentId: string) => rpcAll<RefundDue>('refunds_due', { p_tournament: tournamentId });
 /** Anyone: a cancelled tournament's name and announcement, or null. */
@@ -259,7 +279,6 @@ export const generateMatches = (eventId: string) => rpc<number>('generate_matche
 export const clearMatches = (eventId: string) => rpc<void>('clear_matches', { p_event: eventId });
 /** Cancels pool matches not yet on court; the bracket seeds once the rest finish. */
 export const endPoolPlay = (eventId: string) => rpc<number>('end_pool_play', { p_event: eventId });
-/** Releases a bracket held for seed review. */
 /** Before seeding: change how many advance per pool; the bracket is rebuilt to match. */
 export const setAdvancePerPool = (eventId: string, advance: number) =>
   rpc<number>('set_advance_per_pool', { p_event: eventId, p_advance: advance });

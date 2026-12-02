@@ -122,6 +122,8 @@ export interface Tournament {
   announcement_at: string | null;
   /** When its managers cancelled it (cancel_tournament). */
   cancelled_at: string | null;
+  /** When Courtside archived it: hidden from the public, closed to registration and play, kept for its directors. */
+  archived_at: string | null;
   /** Division start times show to players only once published. */
   times_published_at: string | null;
   /** Off: no texts (and no texting fee); emails still go out. */
@@ -259,6 +261,36 @@ export interface MyTournament {
   role: 'owner' | StaffRole;
   /** Cancelled: how many players it still owes a refund. */
   refunds_due: number;
+  /** Archived by Courtside: hidden from the public. */
+  archived: boolean;
+}
+
+/** admin_tournaments(): any tournament, for platform admins, with what's on record. */
+export interface AdminTournament {
+  id: string;
+  name: string;
+  starts_on: string;
+  status: TournamentStatus;
+  simple: boolean;
+  is_demo: boolean;
+  organization_name: string | null;
+  owner_email: string | null;
+  created_at: string;
+  teams: number;
+  /** Pending, paid and waitlisted. */
+  registrations: number;
+  paid_registrations: number;
+  paid_cents: number;
+  archived_at: string | null;
+  /** Archived: the admin's email, or what else did it ("the daily clean-up (...)"). */
+  archived_by: string | null;
+  /** The last change to it: settings, divisions, teams, courts, matches, check-ins or a registration. */
+  last_activity_at: string;
+  /**
+   * Why it can't be deleted; null when it can. Not archived: only when abandoned (it started, its date hasn't
+   * passed, ...). Archived: any time, unless registrations or payments are on record.
+   */
+  delete_problem: string | null;
 }
 
 /** tournament_removal(): whether this account may delete it, and whether there's nothing on record to lose. */
@@ -284,6 +316,14 @@ export interface CancelledTournament {
   time_zone: string;
   announcement: string | null;
   cancelled_at: string;
+}
+
+/** archived_tournament(): what an archived tournament's link shows. */
+export interface ArchivedTournament {
+  id: string;
+  name: string;
+  starts_on: string;
+  archived_at: string;
 }
 
 /** tournament_team(): who can run a tournament. */

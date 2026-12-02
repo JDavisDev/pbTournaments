@@ -5,8 +5,8 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { Badge, Button, Card, ErrorText, Field, Input, Select, Spinner } from '@/components/ui';
-import { claimStaffInvites, getMyRegistrations, getMyTournaments } from '@/lib/api';
+import { Badge, Button, Card, ErrorText, Field, Input, LinkButton, Select, Spinner } from '@/components/ui';
+import { claimStaffInvites, getMyRegistrations, getMyTournaments, isPlatformAdmin } from '@/lib/api';
 import { auth, isGuest, type AuthUser } from '@/lib/auth';
 import { isBackendConfigured, isDemoMode, textingAvailable } from '@/lib/config';
 import { isUnder18 } from '@/lib/eligibility';
@@ -55,6 +55,8 @@ export function ProfileForm() {
         <MatchAlerts />
         <MyRegistrations />
         <MyTournaments />
+        <PlatformAdmin />
+        <ChangePassword />
         <DeleteAccount />
       </div>
     );
@@ -91,13 +93,18 @@ function LogIn({ home, onSignUp }: { home: string; onSignUp: () => void }) {
   const [password, setPassword] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const { busy, error, setError, run } = useAction();
-  const emailLink = () => {
+  /** `forgot`: the link opens the profile, where they set a new password. */
+  const emailLink = (forgot = false) => {
     setNote(null);
     if (!email.trim()) return setError('Enter your email first, and we’ll send the link there.');
     if (!auth.emailLink) return setError('Sign-in links need real email, so they don’t work in local test mode.');
     run(async () => {
-      await auth.emailLink!(email.trim().toLowerCase());
-      setNote(`Check ${email.trim()} for your sign-in link.`);
+      await auth.emailLink!(email.trim().toLowerCase(), forgot ? '/profile' : undefined);
+      setNote(
+        forgot
+          ? `Check ${email.trim()} for a sign-in link. Once you’re in, set a new password on your profile.`
+          : `Check ${email.trim()} for your sign-in link.`,
+      );
     });
   };
   return (
@@ -125,11 +132,7 @@ function LogIn({ home, onSignUp }: { home: string; onSignUp: () => void }) {
         <Field label="Password">
           <Input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
-        <button
-          type="button"
-          className="self-start text-sm font-medium underline"
-          onClick={() => (setError(null), setNote('Password reset isn’t set up yet. Use a sign-in link instead, or ask the tournament’s director.'))}
-        >
+        <button type="button" className="self-start text-sm font-medium underline" disabled={busy} onClick={() => emailLink(true)}>
           Forgot password?
         </button>
       </Card>
@@ -139,7 +142,7 @@ function LogIn({ home, onSignUp }: { home: string; onSignUp: () => void }) {
       <Button variant="primary" type="submit" className="h-14 text-base" disabled={busy}>
         Log in
       </Button>
-      <Button type="button" disabled={busy} onClick={emailLink}>
+      <Button type="button" disabled={busy} onClick={() => emailLink()}>
         Email me a sign-in link
       </Button>
       {isDemoMode && (
@@ -348,6 +351,56 @@ function MyRegistrations() {
   );
 }
 
+/** Courtside's own people: a way to every tournament on the site. */
+function PlatformAdmin() {
+  const admin = useLoad(() => isPlatformAdmin(), []);
+  if (!admin.data) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-3xl">Platform admin</h2>
+      <p className="text-muted">Find any tournament on the site, archive it, or delete an abandoned one.</p>
+      <LinkButton href="/admin" className="self-start">
+        All tournaments
+      </LinkButton>
+    </section>
+  );
+}
+
+/** A new password, e.g. after logging in with an emailed link because the old one was forgotten. */
+function ChangePassword() {
+  const [password, setPassword] = useState('');
+  const [done, setDone] = useState(false);
+  const { busy, error, run } = useAction();
+  const setPasswordTo = auth.setPassword;
+  if (!setPasswordTo) return null;
+  return (
+    <section id="password" className="flex scroll-mt-6 flex-col gap-3">
+      <h2 className="text-3xl">Password</h2>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setDone(false);
+          run(() => setPasswordTo(password), () => (setPassword(''), setDone(true)));
+        }}
+      >
+        <Field label="New password" hint="At least 8 characters.">
+          <Input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        <ErrorText>{error}</ErrorText>
+        {done && (
+          <p role="status" className="text-live">
+            Password changed.
+          </p>
+        )}
+        <Button type="submit" className="self-start" disabled={busy || password.length < 8}>
+          {busy ? 'Saving…' : 'Change password'}
+        </Button>
+      </form>
+    </section>
+  );
+}
+
 const roleLabel = { owner: 'Owner', admin: 'Manager', monitor: 'Court monitor' };
 
 /** The tournaments this account owns or was added to. */
@@ -381,6 +434,7 @@ function MyTournaments() {
                       Cancelled{t.refunds_due > 0 ? ` · ${t.refunds_due} ${t.refunds_due === 1 ? 'refund' : 'refunds'} to send` : ''}
                     </span>
                   )}
+                  {t.archived && <span className="block text-sm text-muted">Archived: hidden from the public</span>}
                 </span>
                 <Badge tone={t.role === 'owner' ? 'live' : 'neutral'}>{roleLabel[t.role]}</Badge>
               </Link>

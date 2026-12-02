@@ -17,11 +17,17 @@ export function ReportScore({ params }: { params: Promise<{ code: string }> }) {
   const match = useLoad(() => getMatchByCode(code), [code]);
   const { reload } = match;
 
-  // Keep the status current while the page sits open on a phone.
+  // Keep the status current while the page is open on a phone; not while it's
+  // in the background (many players keep this link open all day), but at once when it's back.
   const refresh = useEffectEvent(() => reload());
   useEffect(() => {
-    const t = setInterval(() => refresh(), 15_000);
-    return () => clearInterval(t);
+    const t = setInterval(() => !document.hidden && refresh(), 15_000);
+    const onShow = () => !document.hidden && refresh();
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onShow);
+    };
   }, []);
 
   // So the team page on this phone can offer "Enter the score" too.

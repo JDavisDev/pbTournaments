@@ -209,6 +209,7 @@ const sectionNames: Record<string, string> = {
   registration: 'Registration',
   scores: 'Scores',
   streams: 'Live streams',
+  tv: 'TV board',
   championship: 'Championship courts',
 };
 

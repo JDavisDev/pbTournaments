@@ -15,7 +15,7 @@ Call a function from TypeScript with `supabase.rpc('report_score', { p_match, p_
 
 - **Organizations** (a club, gym or tournament director) own tournaments. Every member (owner, admin, director) is staff for all of that organization's tournaments. `tournament_staff` adds a helper to just one tournament.
 - **Players** need no account to follow a tournament. A player linked to an account (`players.user_id`) can check their team in, tap "we're here" and report their own match's score.
-- **The public** can read any tournament that isn't a draft: events, teams, courts, matches, standings. Player contact details are never public.
+- **The public** can read any tournament that isn't a draft, cancelled or archived: events, teams, courts, matches, standings. Player contact details are never public.
 
 ## Organizations and tournaments
 
@@ -36,6 +36,11 @@ Call a function from TypeScript with `supabase.rpc('report_score', { p_match, p_
 | `tournament_deletable(p_tournament)` → boolean | Anyone | Nothing on record to lose: no paid, waitlisted or refunded registration, no checkout in the last hour, no ledger entries, Stripe notices or fees paid to Courtside |
 | `tournament_removal(p_tournament)` → `{can_delete, deletable}` | Staff | Whether this account may delete it (the organization's owners and admins; a standalone Basic tournament's admins), and `tournament_deletable` |
 | `delete_tournament(p_tournament)` | As `can_delete` | Deletes it and everything in it, only when `tournament_deletable`; otherwise says to cancel it. A plain `delete` on `tournaments` follows the same rules (it deletes nothing otherwise) |
+| `is_platform_admin()` → boolean | Signed in | Whether this account is one of Courtside's platform admins (`private.platform_admins`) |
+| `admin_tournaments(p_query = null, p_archived = null)` → rows | Platform admins | Any tournament, newest first (at most 100; `p_archived`: only the archive, newest archived first, or only the rest), matching `p_query` against its name, organization or owner's email; a tournament id, or a link with one in it, finds that one. Each row: id, name, starts_on, status, simple, is_demo, organization_name, owner_email, created_at, teams, registrations (pending, paid, waitlisted), paid_registrations, paid_cents, archived_at, archived_by (the admin's email, or the clean-up), last_activity_at (its last change: settings, divisions, teams, courts, matches, check-ins or a registration), delete_problem (why it can't be deleted; null when it can) |
+| `admin_archive_tournament(p_tournament, p_archive = true)` | Platform admins | Archive any tournament, or restore it (`false`). Archived (`tournaments.archived_at`, separate from its status): hidden from the public like a draft, its divisions, teams and matches too; closed to registration, to reopening or starting, and nothing new goes on court; kept whole for its staff (records, books, refunds). Archiving cancels unfinished checkouts, so a late card payment lands in its Stripe notices. Logged |
+| `admin_delete_tournament(p_tournament, p_name)` | Platform admins | Deletes a tournament for good, once `p_name` is its name: an archived one with nothing on record (`tournament_deletable`), whenever the admin chooses; otherwise only an abandoned one (never started, its date passed, nothing changed in 30 days, nothing on record). Anything else is refused: archive it, and delete it from the archive later. Logged in `private.deleted_tournaments`. The daily clean-up deletes abandoned tournaments by itself too, but never archived ones |
+| `archived_tournament(p_tournament)` → `{id, name, starts_on, archived_at}` | Anyone | An archived tournament's name, for its link; null otherwise |
 | `set_auto_assign(p_tournament, p_on)` → tournament | Staff | Pause (false) or resume sending matches to courts |
 | `set_court_count(p_tournament, p_count)` → int | Staff | Any number of courts, any time. Removed courts' live matches go back to the queue; courts with history are retired, not deleted. A new court is named one past the highest-numbered court ("Court 12" after courts 7-11) |
 | `set_courts(p_tournament, p_courts)` → int | Staff | Setup's court list in one go: `[{id, name}]` top to bottom. An id renames that court, no id adds one (bringing back a removed court of that name), courts left out are removed as above. Names are trimmed, unique ignoring case, at most 40 characters, and can trade places |
@@ -232,7 +237,7 @@ Tournaments have `details` (up to 10,000 characters, shown on the tournament pag
 | `advance_demo(p_tournament, p_minutes)` → timestamptz | Staff of a demo tournament | Plays it forward 1–60 minutes: shifts its timestamps back a minute at a time while players arrive, called teams reach their courts and matches finish with random scores |
 | `demo_inbox(p_team)` → rows | Anyone, demo tournaments only | The texts the team's players got, with score links as `/s/<code>` |
 
-Demo texts are marked as logged by a pg_cron job, and practice tournaments are deleted after 14 days. With `private.site.demo = true` (a demo database), every new tournament is a practice tournament. The Planner (`web/src/lib/planner.ts`) runs in the browser; it reads events and writes `not_before` and the match lengths.
+Demo texts are marked as logged by a pg_cron job, and a daily pg_cron job (`private.clean_up_demo_tournaments`) deletes practice tournaments after 14 days and abandoned tournaments (never started, date passed, nothing changed in 30 days, nothing on record; logged in `private.deleted_tournaments`), and archives Basic tournaments abandoned during play. It never deletes an archived tournament. With `private.site.demo = true` (a demo database), every new tournament is a practice tournament. The Planner (`web/src/lib/planner.ts`) runs in the browser; it reads events and writes `not_before` and the match lengths.
 
 ## DUPR
 

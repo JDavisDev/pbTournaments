@@ -60,7 +60,8 @@ export function checkScore(rows: [string, string][], rules: ScoringRules): Score
     } else if (hi - lo === 1 && !cappedFinish) {
       warnings.push(`${label} was won by 1 point (${hi}–${lo}).`);
     } else if (hi > rules.gamesTo && hi - lo > 2 && !cappedFinish) {
-      warnings.push(`${label} went past ${rules.gamesTo} but wasn’t won by 2 (${hi}–${lo}).`);
+      // Past the target, a game ends as soon as one side leads by 2.
+      warnings.push(`${label} would have ended at ${Math.max(rules.gamesTo, lo + 2)}–${lo}, not ${hi}–${lo}.`);
     }
   }
 
