@@ -25,6 +25,15 @@ interface Auth {
   signInAsGuest(): Promise<void>;
   /** Supabase only: a one-time sign-in link by email, for an existing account. `next`: the path it opens (default home). */
   emailLink?(email: string, next?: string): Promise<void>;
+  /**
+   * Emails a one-time code that signs in to this email's account, making a
+   * password-less one if there's none: how players verify their email to
+   * register, and find their registrations later. Local mode returns the code
+   * (no email is sent there).
+   */
+  sendEmailCode(email: string): Promise<{ localCode?: string }>;
+  /** Signs in with the emailed code. */
+  verifyEmailCode(email: string, code: string): Promise<void>;
   /** Supabase only: a new password for the signed-in account. */
   setPassword?(password: string): Promise<void>;
   signOut(): Promise<void>;
@@ -86,6 +95,35 @@ const remoteAuth: Auth = {
     });
     if (error) throw new Error(/signups? not allowed/i.test(error.message) ? 'No account with that email yet. Sign up first.' : error.message);
   },
+  async sendEmailCode(email) {
+    const { error } = await supabase().auth.signInWithOtp({
+      email,
+      options: {
+        captchaToken: takeCaptchaToken(),
+        shouldCreateUser: true,
+        // The email also has a sign-in link; it comes back to this page.
+        emailRedirectTo: `${window.location.origin}${window.location.pathname}${window.location.search}`,
+        // Kept on a new account: continuing past the code means agreeing to the Terms (the screens say so).
+        data: { terms_accepted_at: new Date().toISOString() },
+      },
+    });
+    if (error) {
+      throw new Error(
+        /rate limit|security purposes/i.test(error.message)
+          ? 'We just sent a code. Wait a minute, then send a new one.'
+          : error.message,
+      );
+    }
+    return {};
+  },
+  async verifyEmailCode(email, code) {
+    const { error } = await supabase().auth.verifyOtp({ email, token: code.trim(), type: 'email' });
+    if (error) {
+      throw new Error(
+        /expired|invalid/i.test(error.message) ? 'That code is wrong or has expired. Use the newest email, or send a new code.' : error.message,
+      );
+    }
+  },
   async setPassword(password) {
     const { error } = await supabase().auth.updateUser({ password });
     if (error) throw new Error(error.message);
@@ -117,6 +155,14 @@ const localAuth: Auth = {
   },
   async signIn(email, password) {
     const user = await localCall<AuthUser>('signIn', [email, password]);
+    setLocalUser(user);
+    notifyLocal(user);
+  },
+  async sendEmailCode(email) {
+    return localCall<{ localCode?: string }>('sendEmailCode', [email]);
+  },
+  async verifyEmailCode(email, code) {
+    const user = await localCall<AuthUser>('verifyEmailCode', [email, code]);
     setLocalUser(user);
     notifyLocal(user);
   },

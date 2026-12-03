@@ -66,6 +66,14 @@ export async function asRole<T>(db: Db, role: 'anon' | 'authenticated', fn: () =
   }
 }
 
+/** Signs in as the account with this email, made if needed: a player who verified their email with a code. */
+export async function signInAs(db: Db, email: string): Promise<string> {
+  const found = await rows<{ id: string }>(db, 'select id from auth.users where lower(email) = lower($1)', [email]);
+  const id = found[0]?.id ?? (await one<{ id: string }>(db, 'insert into auth.users (email) values ($1) returning id', [email])).id;
+  await actAs(db, id);
+  return id;
+}
+
 export async function createUser(db: Db): Promise<string> {
   return (await one<{ id: string }>(db, 'insert into auth.users default values returning id')).id;
 }

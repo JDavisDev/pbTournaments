@@ -12,8 +12,7 @@ import {
   liveMatches,
   one,
   reportScore,
-  rows,
-} from './harness';
+  rows, signInAs } from './harness';
 
 const START = new Date('2026-11-07T13:00:00Z');
 
@@ -38,11 +37,12 @@ describe('registration rules', () => {
     const eventId = await addEvent(db, tournamentId, '3.5 & under');
     await setEvent(eventId, { skill_rule: 'and_under', skill_level: 3.5, ...fields });
     const register = async (player: Record<string, unknown>) => {
-      await actAs(db, null);
-      return asRole(db, 'anon', () =>
+      const email = (player.email as string | undefined) ?? `${Math.random()}@x.test`;
+      await signInAs(db, email);
+      return asRole(db, 'authenticated', () =>
         one(db, 'select public.start_registration($1, $2::jsonb, $3::jsonb) as r', [
           tournamentId,
-          JSON.stringify({ terms_accepted: true, first_name: 'Pat', last_name: 'Ray', email: `${Math.random()}@x.test`, dupr_id: Math.random().toString(36).slice(2, 8).toUpperCase(), ...player }),
+          JSON.stringify({ terms_accepted: true, first_name: 'Pat', last_name: 'Ray', email, dupr_id: Math.random().toString(36).slice(2, 8).toUpperCase(), ...player }),
           JSON.stringify([{ event_id: eventId, partner_name: 'Sam', partner_email: 'sam@x.test' }]),
         ]),
       );

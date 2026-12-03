@@ -8,6 +8,7 @@ import { use, useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { Icon } from '@/components/Icon';
 import { MessageComposer } from '@/components/MessageComposer';
+import { AddPlayer } from './AddPlayer';
 import { textingAvailable } from '@/lib/config';
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Modal, Select, Spinner } from '@/components/ui';
 import {
@@ -156,6 +157,7 @@ export function PlayersView({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <AddPlayer tournament={data.tournament} events={data.events} onAdded={reload} />
       {data.registrations.length > 0 && <RegistrationTotals rows={data.registrations} balances={data.money.balances} />}
       <Waitlist rows={data.registrations} events={data.events} onChanged={reload} />
       <Unpaired rows={data.registrations} events={data.events} onChanged={reload} />

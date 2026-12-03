@@ -16,6 +16,7 @@ import { Captcha } from '@/lib/captcha';
 import { logInPlayer, logOut, saveProfile, signUpPlayer, useProfile, type PlayerProfile } from '@/lib/profile';
 import { setViewMode } from '@/lib/viewMode';
 import { ConnectNotice } from '@/components/ConnectNotice';
+import { EmailCode } from '@/components/EmailCode';
 import { MatchAlerts } from '@/components/MatchAlerts';
 import type { MyRegistration } from '@/lib/types';
 import { DeleteAccount } from './DeleteAccount';
@@ -41,7 +42,8 @@ export function ProfileForm() {
   const session = useSession();
   const profile = useProfile();
   const params = useSearchParams();
-  const [logIn, setLogIn] = useState(params.get('mode') === 'login');
+  // ?mode=code: log in with an emailed code, e.g. to find a registration.
+  const [logIn, setLogIn] = useState(params.get('mode') === 'login' || params.get('mode') === 'code');
   if (!isBackendConfigured) return <ConnectNotice />;
   const next = params.get('next');
   const home = next?.startsWith('/') ? next : '/';
@@ -50,10 +52,10 @@ export function ProfileForm() {
   if (session) {
     return (
       <div className="mx-auto flex max-w-md flex-col gap-8">
+        <MyRegistrations />
         {/* Keyed so a fake player from the Test menu shows up here too. */}
         <Details key={session.id} user={session} saved={profile} home={home} />
         <MatchAlerts />
-        <MyRegistrations />
         <MyTournaments />
         <PlatformAdmin />
         <ChangePassword />
@@ -68,7 +70,11 @@ export function ProfileForm() {
           Your account has been deleted.
         </p>
       )}
-      {logIn ? <LogIn home={home} onSignUp={() => setLogIn(false)} /> : <SignUp home={home} onLogIn={() => setLogIn(true)} />}
+      {logIn ? (
+        <LogIn home={home} withCode={params.get('mode') === 'code'} onSignUp={() => setLogIn(false)} />
+      ) : (
+        <SignUp home={home} onLogIn={() => setLogIn(true)} />
+      )}
     </>
   );
 }
@@ -87,8 +93,9 @@ function GuestNote() {
   );
 }
 
-function LogIn({ home, onSignUp }: { home: string; onSignUp: () => void }) {
+function LogIn({ home, withCode, onSignUp }: { home: string; withCode: boolean; onSignUp: () => void }) {
   const router = useRouter();
+  const [codeMode, setCodeMode] = useState(withCode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [note, setNote] = useState<string | null>(null);
@@ -107,6 +114,22 @@ function LogIn({ home, onSignUp }: { home: string; onSignUp: () => void }) {
       );
     });
   };
+  if (codeMode) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col gap-5">
+        <div>
+          <h1 className="text-4xl">Log in with a code</h1>
+          <p className="mt-1 text-muted">
+            Use the email you registered with. We’ll email you a code, and you’ll see your registrations. No password needed.
+          </p>
+        </div>
+        <EmailCode sendLabel="Email me a code" onVerified={() => router.push(withCode ? '/profile' : home)} />
+        <button type="button" className="min-h-11 self-start font-medium underline underline-offset-4" onClick={() => setCodeMode(false)}>
+          Log in with a password instead
+        </button>
+      </div>
+    );
+  }
   return (
     <form
       className="mx-auto flex max-w-md flex-col gap-5"
@@ -142,8 +165,8 @@ function LogIn({ home, onSignUp }: { home: string; onSignUp: () => void }) {
       <Button variant="primary" type="submit" className="h-14 text-base" disabled={busy}>
         Log in
       </Button>
-      <Button type="button" disabled={busy} onClick={() => emailLink()}>
-        Email me a sign-in link
+      <Button type="button" disabled={busy} onClick={() => setCodeMode(true)}>
+        Log in with an emailed code
       </Button>
       {isDemoMode && (
         <Button
@@ -376,6 +399,7 @@ function ChangePassword() {
   return (
     <section id="password" className="flex scroll-mt-6 flex-col gap-3">
       <h2 className="text-3xl">Password</h2>
+      <p className="text-muted">Optional. With a password you can log in without waiting for an emailed code.</p>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {

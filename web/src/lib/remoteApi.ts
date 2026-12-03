@@ -33,6 +33,11 @@ import type {
   PlayerBalance,
   QueueRow,
   RegistrationAnswer,
+  PlayerAccountMatch,
+  PartnerAskForm,
+  PartnerPost,
+  PartnerPostForm,
+  PartnerPostManage,
   RegistrationForm,
   RegistrationQuestion,
   RegistrationRow,
@@ -355,6 +360,43 @@ export const getRegistrations = (tournamentId: string) =>
 
 export const pairRegistrations = (eventId: string, a: string, b: string) =>
   rpc('pair_registrations', { p_event: eventId, p_registration_a: a, p_registration_b: b });
+/** Staff: whether this email has an account to add, with a name and ratings to recognize them. */
+export const findPlayerAccount = (tournamentId: string, email: string) =>
+  rpc<PlayerAccountMatch>('find_player_account', { p_tournament: tournamentId, p_email: email });
+/** Staff: register an account's player from their profile. */
+export const addPlayerByEmail = (
+  tournamentId: string,
+  email: string,
+  entries: { event_id: string; partner_name: string; partner_email: string }[],
+  options: { waiver_accepted: boolean; send_pay_link: boolean },
+) =>
+  rpc<{ registration_id: string; amount_cents: number; status: 'pending' | 'paid' | 'waitlisted' }>('add_player_by_email', {
+    p_tournament: tournamentId,
+    p_email: email,
+    p_entries: entries,
+    p_options: options,
+  });
+
+// Partner list ------------------------------------------------------------------
+
+export const getPartnerList = (tournamentId: string) => rpc<PartnerPost[]>('partner_list', { p_tournament: tournamentId });
+export const postPartnerListing = (eventId: string, post: PartnerPostForm) =>
+  rpc<{ id: string; updated: boolean }>('post_partner_listing', { p_event: eventId, p_post: post });
+export const askPartner = (postId: string, from: PartnerAskForm) =>
+  rpc<{ first_name: string }>('ask_partner', { p_post: postId, p_from: from });
+export const getPartnerPost = (token: string) => rpc<PartnerPostManage | null>('get_partner_post', { p_token: token });
+export const removePartnerPost = (token: string) => rpc<void>('remove_partner_post', { p_token: token });
+/** Directors: take a post off the list. */
+export const staffRemovePartnerPost = (postId: string) => rpc<void>('staff_remove_partner_post', { p_post: postId });
+/** A player names a partner for an entry that has none; the team forms once both have named each other. */
+export const setEntryPartner = (registrationId: string, eventId: string, name: string, email: string) =>
+  rpc<{ team_id: string | null; team_name: string | null }>('set_entry_partner', {
+    p_registration: registrationId,
+    p_event: eventId,
+    p_name: name,
+    p_email: email,
+  });
+
 /** Admin: give a waitlisted player the spot; they get a text and email with a pay link. */
 export const offerWaitlistSpot = (registrationId: string, eventId: string) =>
   rpc<{ registration_id: string; amount_cents: number; status: string }>('offer_waitlist_spot', {

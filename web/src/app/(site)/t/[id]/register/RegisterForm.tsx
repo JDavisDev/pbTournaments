@@ -5,10 +5,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { use, useEffect, useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { DivisionGroups } from '@/components/DivisionGroups';
+import { EmailCode } from '@/components/EmailCode';
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Spinner } from '@/components/ui';
 import {
   checkDiscountCode,
   getEvents,
+  postPartnerListing,
   getPartnerPaidEvents,
   getRegistrationAvailability,
   getRegistrationQuestions,
@@ -29,6 +31,8 @@ interface Choice {
   partner_email: string;
   /** Pay the partner's entry too. */
   pay_for_partner: boolean;
+  /** No partner named: go on the division's partner list after registering. */
+  list_me: boolean;
 }
 
 /** A discount code that checked out: what it takes off `price`, the total it was checked against. */
@@ -42,18 +46,35 @@ const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 const optionalNumber = (v: string) => (v.trim() === '' ? null : Number(v));
 
+const hasPartner = (c: Choice) => !!c.partner_name.trim() || !!c.partner_email.trim();
+
 export function RegisterForm({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const profile = useProfile();
   const staff = useStaffAccess(id);
-  if (staff.data === undefined || profile === undefined) return <Spinner />;
+  // Confirming their email signs the player in, which reloads the profile and
+  // role: the form stays as it was (pinned) so nothing typed is lost.
+  const [pinned, setPinned] = useState<{ saved: PlayerProfile | null; isStaff: boolean } | null>(null);
+  const ready = staff.data !== undefined && profile !== undefined;
   // A director registers someone else, so their own profile doesn't fill it in.
+  const current = ready ? { saved: staff.data ? null : profile, isStaff: !!staff.data } : null;
+  const shown = pinned ?? current;
+  if (!shown) return <Spinner />;
   // Keyed so choosing another test player starts the form over.
-  const saved = staff.data ? null : profile;
-  return <Form key={saved?.email ?? 'new'} id={id} saved={saved} isStaff={staff.data} />;
+  return <Form key={shown.saved?.email ?? 'new'} id={id} saved={shown.saved} isStaff={shown.isStaff} onVerifying={() => setPinned(shown)} />;
 }
 
-function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null; isStaff: boolean }) {
+function Form({
+  id,
+  saved,
+  isStaff,
+  onVerifying,
+}: {
+  id: string;
+  saved: PlayerProfile | null;
+  isStaff: boolean;
+  onVerifying: () => void;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const cancelled = searchParams.get('cancelled');
@@ -87,7 +108,7 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
   const [editing, setEditing] = useState(false);
   const session = useSession();
   const [chosen, setChosen] = useState<Record<string, Choice>>(() =>
-    linkedEvent ? { [linkedEvent]: { partner_name: '', partner_email: '', pay_for_partner: false } } : {},
+    linkedEvent ? { [linkedEvent]: { partner_name: '', partner_email: '', pay_for_partner: false, list_me: false } } : {},
   );
   // Events whose entry fee a partner already paid for this email.
   const myEmail = emailPattern.test(me.email.trim()) ? me.email.trim().toLowerCase() : '';
@@ -177,13 +198,18 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
     (!needsGender || !!facts.gender) &&
     (!needsAge || !!facts.birth_date);
   const needsMore = picks.some(([eventId]) => problems[eventId]?.startsWith('needs'));
-  const folded = !!saved && onFile && !editing && !needsMore;
+  // A confirmed email: signed in to that email's account (an emailed code does it, no password).
+  // Not for directors registering someone, or practice tournaments (made-up emails).
+  const needsVerify = !director && !t.is_demo;
+  const accountEmail = session && !isGuest(session) ? session.email?.toLowerCase() ?? null : null;
+  const verified = !needsVerify || (!!accountEmail && accountEmail === me.email.trim().toLowerCase());
+  const folded = !!saved && onFile && !editing && !needsMore && verified;
 
   const toggle = (eventId: string) =>
     setChosen((c) => {
       const next = { ...c };
       if (next[eventId]) delete next[eventId];
-      else next[eventId] = { partner_name: '', partner_email: '', pay_for_partner: false };
+      else next[eventId] = { partner_name: '', partner_email: '', pay_for_partner: false, list_me: false };
       return next;
     });
   const setPartner = <K extends keyof Choice>(eventId: string, field: K, value: Choice[K]) =>
@@ -213,10 +239,18 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
             },
             entries: picks.map(([event_id, c]) => ({
               event_id,
-              ...c,
+              partner_name: c.partner_name,
+              partner_email: c.partner_email,
               pay_for_partner: c.pay_for_partner && !full.has(event_id) && !paidByPartner.has(event_id),
             })),
           });
+          // The partner list, for divisions entered without a partner. Not a reason to stop:
+          // the registration page has the same button.
+          await Promise.all(
+            picks
+              .filter(([event_id, c]) => c.list_me && !hasPartner(c) && !full.has(event_id))
+              .map(([event_id]) => postPartnerListing(event_id, { registration_id: reg.registration_id, note: '' }).catch(() => null)),
+          );
           // Next time they only choose events.
           if (!director && session && !isGuest(session)) await saveProfile({ ...me, ...facts }).catch(() => null);
           if (reg.status === 'paid' || reg.status === 'waitlisted') {
@@ -268,7 +302,8 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
             <p className="text-xl font-semibold">
               {me.first_name} {me.last_name}
             </p>
-            <p className="truncate text-sm text-muted">{[me.email, me.phone, needsDuprId && facts.dupr_id && `DUPR ${facts.dupr_id}`].filter(Boolean).join(' · ')}</p>
+            <p className="truncate text-sm text-muted">
+              {needsVerify && <span className="font-medium text-live">Confirmed · </span>}{[me.email, me.phone, needsDuprId && facts.dupr_id && `DUPR ${facts.dupr_id}`].filter(Boolean).join(' · ')}</p>
           </div>
           <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(true)}>
             Change
@@ -283,6 +318,10 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
             <Link href={`/profile?mode=login&next=${encodeURIComponent(`/t/${id}/register`)}`} className="font-medium text-text underline">
               Log in
             </Link>
+            . Registered already?{' '}
+            <Link href="/profile?mode=code" className="font-medium text-text underline">
+              Find your registration
+            </Link>
           </p>
         )}
         <div className="grid grid-cols-2 gap-3">
@@ -296,6 +335,12 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
         <Field label="Email">
           <Input type="email" required autoComplete="email" value={me.email} onChange={(e) => setMe({ ...me, email: e.target.value })} />
         </Field>
+        {needsVerify &&
+          (verified ? (
+            <p className="-mt-1 text-sm font-medium text-live">Email confirmed</p>
+          ) : (
+            <EmailCode email={me.email} signedInAs={accountEmail} onVerifying={onVerifying} />
+          ))}
         <Field label="Mobile number">
           <Input
             type="tel"
@@ -488,6 +533,35 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
                           onChange={(ev) => setPartner(e.id, 'partner_email', ev.target.value)}
                         />
                       </Field>
+                      {e.partner_required && !paidByPartner.has(e.id) && (
+                        <p className="text-sm text-muted sm:col-span-2">
+                          No partner yet?{' '}
+                          <Link href={`/t/${id}/partners?event=${e.id}`} className="font-medium text-text underline underline-offset-4">
+                            Find one on the partner list
+                          </Link>
+                          , then come back to register together.
+                        </p>
+                      )}
+                      {!e.partner_required && !hasPartner(picked) && !full.has(e.id) && !paidByPartner.has(e.id) && (
+                        <label className="flex items-start gap-3 rounded-xl bg-surface-2 p-3 sm:col-span-2">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 h-5 w-5 accent-[var(--accent)]"
+                            checked={picked.list_me}
+                            onChange={(ev) => setPartner(e.id, 'list_me', ev.target.checked)}
+                          />
+                          <span>
+                            <span className="font-medium">Put me on the partner list</span>
+                            <span className="block text-sm text-muted">
+                              Others looking for a partner here can ask to play with you. We email you their details;
+                              your email isn’t shown.{' '}
+                              <Link href={`/t/${id}/partners?event=${e.id}`} target="_blank" className="font-medium text-text underline underline-offset-4">
+                                See who’s looking
+                              </Link>
+                            </span>
+                          </span>
+                        </label>
+                      )}
                       {!full.has(e.id) && !paidByPartner.has(e.id) && (
                         <label className="flex items-start gap-3 rounded-xl bg-surface-2 p-3 sm:col-span-2">
                           <input
@@ -639,9 +713,11 @@ function Form({ id, saved, isStaff }: { id: string; saved: PlayerProfile | null;
           variant="primary"
           type="submit"
           className="h-14 w-full text-base"
-          disabled={submit.busy || leaving || picks.length === 0 || (needsWaiver && !waiverOk) || (!director && !termsOk)}
+          disabled={submit.busy || leaving || !verified || picks.length === 0 || (needsWaiver && !waiverOk) || (!director && !termsOk)}
         >
-          {submit.busy || leaving
+          {!verified
+            ? 'Confirm your email above first'
+            : submit.busy || leaving
             ? total === 0 || count === 0
               ? 'Registering…'
               : 'Starting checkout…'

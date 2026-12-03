@@ -383,6 +383,67 @@ export interface DemoText {
   body: string;
 }
 
+/** A director looking up an email to add (find_player_account): just enough to recognize them. */
+export type PlayerAccountMatch =
+  | { found: false }
+  | { found: true; complete: false }
+  | {
+      found: true;
+      complete: true;
+      first_name: string;
+      last_name: string;
+      dupr_doubles: number | null;
+      dupr_singles: number | null;
+      self_rating: number | null;
+      has_gender: boolean;
+      has_birth_date: boolean;
+    };
+
+/** Someone on a doubles division's partner list (partner_list). No contact details. */
+export interface PartnerPost {
+  id: string;
+  event_id: string;
+  first_name: string;
+  last_initial: string;
+  /** Only in mixed divisions. */
+  gender: 'male' | 'female' | null;
+  rating: number | null;
+  note: string | null;
+  created_at: string;
+  /** Registered and paid in the division, without a partner. */
+  registered: boolean;
+}
+
+/** A poster's own post, opened with the link in their email (get_partner_post). */
+export interface PartnerPostManage {
+  id: string;
+  event_id: string;
+  event_name: string;
+  first_name: string;
+  last_name: string;
+  rating: number | null;
+  note: string | null;
+  removed: boolean;
+  /** Still on the list (not removed, no partner yet, division open). */
+  live: boolean;
+  asks: number;
+}
+
+/** Going on the partner list: your details, or your registration's. */
+export type PartnerPostForm =
+  | { first_name: string; last_name: string; email: string; gender: string | null; rating: string; note: string }
+  | { registration_id: string; note: string };
+
+/** Asking someone on the partner list to play (signed in: the account's email is used). */
+export interface PartnerAskForm {
+  name: string;
+  /** Only for an account with no email (a demo guest), on practice tournaments. */
+  email: string;
+  phone: string;
+  rating: string;
+  message: string;
+}
+
 export interface RegistrationForm {
   player: {
     first_name: string;

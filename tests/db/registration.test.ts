@@ -13,8 +13,7 @@ import {
   liveMatches,
   one,
   rows,
-  setClock,
-} from './harness';
+  setClock, signInAs } from './harness';
 
 const START = new Date('2026-11-07T13:00:00Z');
 
@@ -50,7 +49,7 @@ async function register(
   who: Who,
   entries: { event_id: string; partner_name?: string; partner_email?: string; pay_for_partner?: boolean }[],
 ) {
-  await actAs(db, null);
+  await signInAs(db, who.email);
   const player = {
     first_name: who.first,
     terms_accepted: true,
@@ -64,7 +63,7 @@ async function register(
     self_rating: who.self_rating ?? null,
     dupr_id: Math.random().toString(36).slice(2, 8).toUpperCase(),
   };
-  return asRole(db, 'anon', async () =>
+  return asRole(db, 'authenticated', async () =>
     (
       await one(db, 'select public.start_registration($1, $2::jsonb, $3::jsonb) as r', [
         tournamentId,

@@ -66,6 +66,16 @@ npx supabase link --project-ref <project-ref>
 npx supabase db push
 ```
 
+### Email codes (Supabase dashboard)
+
+Players confirm their email with a 6-digit code to register, and log in with one to find their registrations (`/profile?mode=code`). Supabase sends these through the same email as sign-in links, so in the dashboard:
+
+- **Authentication → Emails → Magic Link** and **Confirm signup**: put the code in both templates, e.g. `Your code is {{ .Token }}`, next to the existing link. (The link keeps working for "Forgot password?".)
+- **Authentication → Rate Limits**: raise the emails-per-hour limit well above the default, so a registration rush isn't refused.
+- **Authentication → URL Configuration**: the code email's link returns to the page it was sent from, so allow the site's paths (`https://<site>/**`).
+
+Local mode sends no email: the code shows on screen.
+
 ## Commands
 
 ```bash
@@ -86,12 +96,13 @@ npm run simulate     # 200-player simulation; --seed N, --players N, --courts N,
 | `/t/<id>` | Everyone | The announcement (a yellow notice at the top of every tournament page; directors post and edit it here), About this tournament (the details), events and progress, who's on court, find your team |
 | `/t/<id>/events/<event>` | Everyone | Division dashboard: status (not started, live, finished, final), stage, stats, standings (Swiss round), bracket (single/double, bronze, medal matches), medals, teams. Directors: start the division (teams not checked in sit out round 1 where they can, then have the check-in grace period or forfeit), end pool play, arrange seeds, start the bracket, division queue; once every match is played, review and fix scores, finalize (scores lock; reopen to change), then send the division to DUPR |
 | `/t/<id>/teams/<team>` | Players | Match day in four steps (check in → wait → go to your court and play → enter the score), the court, format, place in line, schedule, standings. "This is my team" remembers it on the phone |
-| `/t/<id>/register` | Players | Register and pay (no account): pay a doubles partner's entry too (they still register, free for that event), the tournament's own questions, the waiver and refund policy |
-| `/t/<id>/register/done?r=<registration>` | Players | Their registration (the link is emailed when they pay): events, teams, who paid for whom (with a partner's sign-up link to send), their answers, what they paid and are owed; withdraw from one event or all |
+| `/t/<id>/register` | Players | Register and pay (no account or password: they confirm their email with an emailed 6-digit code, which quietly signs them in to a password-less account for it; skipped for directors registering someone and on practice tournaments): pay a doubles partner's entry too (they still register, free for that event), the tournament's own questions, the waiver and refund policy |
+| `/t/<id>/register/done?r=<registration>` | Players | Their registration (the link is emailed when they pay): events, teams, who paid for whom (with a partner's sign-up link to send), no partner yet (add the one you found, or go on the partner list), their answers, what they paid and are owed; withdraw from one event or all |
+| `/t/<id>/partners` | Everyone | Find a partner, while registration is open: everyone looking for a doubles partner, by division (first name, last initial, rating, a note; never an email or phone). Add yourself, registered or not; Ask to partner (signed in, so your email is verified) emails them your details and your account's email. Once both of you name the other as partner (at registration, or on your registration page), the team is set. `?post=<token>` from the poster's email takes them off the list; directors can remove any post |
 | `/s/<code>` | Players | The link in their text: the same match-day steps, the court, the format, enter the score (which frees the court) |
 | `/t/<id>/checkin` | Directors, monitors | Check-in by day: each division's readiness and roster, start a division |
 | `/t/<id>/desk` | Directors, monitors | Court desk (a tab once a division starts): courts, and the queue, check-in and results of divisions in play (started and still going, or played today); all controls |
-| `/t/<id>/players` | Directors | Everyone, one row per player (search, filter by division or eligibility): totals owed both ways, the waitlist, pair players whose partner details didn't match, counts for each answer (T-shirt sizes to order). Each player's sheet: profile (contact, DUPR ID and ratings, message them), registration ( their answers, Stripe and other payments, cost after discounts and withdrawals, refunds, the balance; withdraw them, move them to another division, record a refund, keep the money under the refund policy, take a payment at the desk) and teams (rename, check in, alternate, drop, substitute). `/t/<id>/registrations` redirects here |
+| `/t/<id>/players` | Directors | **Add a player by email** (someone with an account: their details come from their profile, the director sees only a name and ratings; pick divisions and partners, then email them a link to pay or take their card now), or the full registration form for anyone else. Everyone, one row per player (search, filter by division or eligibility): totals owed both ways, the waitlist, pair players whose partner details didn't match, counts for each answer (T-shirt sizes to order). Each player's sheet: profile (contact, DUPR ID and ratings, message them), registration ( their answers, Stripe and other payments, cost after discounts and withdrawals, refunds, the balance; withdraw them, move them to another division, record a refund, keep the money under the refund policy, take a payment at the desk) and teams (rename, check in, alternate, drop, substitute). `/t/<id>/registrations` redirects here |
 | `/t/<id>/messages` | Directors | Send texts/emails; texting health (Twilio setup, delivery counts, failure reasons) and the full log |
 | `/t/<id>/dupr` | Directors | Results to DUPR, per division once it's final: missing DUPR IDs, a CSV per division for DUPR's club import, sent marks; paste confirmed ratings ([docs/dupr.md](docs/dupr.md)) |
 | `/t/<id>/planner` | Directors | Plan the day: each division's start time and match lengths (pool, bracket, gold and bronze, suggested from each round's format); every match laid onto the courts; who waits for courts and who runs past closing. Saving sets the divisions' start times and match lengths |

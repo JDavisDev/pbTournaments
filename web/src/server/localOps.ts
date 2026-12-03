@@ -2,7 +2,7 @@
 // running the same SQL against the local database as the signed-in user, plus
 // local sign-in and demo tools.
 import type { Transaction } from '@electric-sql/pglite';
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { mapProfile } from '@/lib/profileTypes';
 import { pastedTeams } from '@/lib/teamText';
 import type { RegistrationForm } from '@/lib/types';
@@ -265,6 +265,31 @@ const ops: Record<string, Op> = {
     all(tx, 'select * from public.registration_details where tournament_id = $1 order by created_at desc', [id]),
   pairRegistrations: (tx, eventId: string, a: string, b: string) =>
     one(tx, 'select * from public.pair_registrations($1, $2, $3)', [eventId, a, b]),
+  findPlayerAccount: async (tx, id: string, email: string) =>
+    (await one<{ r: unknown }>(tx, 'select public.find_player_account($1, $2) as r', [id, email])).r,
+  addPlayerByEmail: async (tx, id: string, email: string, entries: unknown, options: unknown) =>
+    (
+      await one<{ r: unknown }>(tx, 'select public.add_player_by_email($1, $2, $3::jsonb, $4::jsonb) as r', [
+        id,
+        email,
+        JSON.stringify(entries),
+        JSON.stringify(options),
+      ])
+    ).r,
+  getPartnerList: async (tx, id: string) => (await one<{ r: unknown }>(tx, 'select public.partner_list($1) as r', [id])).r,
+  postPartnerListing: async (tx, eventId: string, post: unknown) =>
+    (await one<{ r: unknown }>(tx, 'select public.post_partner_listing($1, $2::jsonb) as r', [eventId, JSON.stringify(post)])).r,
+  askPartner: async (tx, postId: string, from: unknown) =>
+    (await one<{ r: unknown }>(tx, 'select public.ask_partner($1, $2::jsonb) as r', [postId, JSON.stringify(from)])).r,
+  getPartnerPost: async (tx, token: string) => (await one<{ r: unknown }>(tx, 'select public.get_partner_post($1) as r', [token])).r,
+  removePartnerPost: async (tx, token: string) => {
+    await tx.query('select public.remove_partner_post($1)', [token]);
+  },
+  staffRemovePartnerPost: async (tx, postId: string) => {
+    await tx.query('select public.staff_remove_partner_post($1)', [postId]);
+  },
+  setEntryPartner: async (tx, reg: string, eventId: string, name: string, email: string) =>
+    (await one<{ r: unknown }>(tx, 'select public.set_entry_partner($1, $2, $3, $4) as r', [reg, eventId, name, email])).r,
   getMatchByCode: async (tx, code: string) => (await one<{ m: unknown }>(tx, 'select public.get_match_by_code($1) as m', [code])).m,
   confirmOnCourtByCode: (tx, code: string) => one(tx, 'select public.confirm_on_court_by_code($1) as r', [code]),
   reportScoreByCode: (tx, code: string, g: unknown) =>
@@ -462,6 +487,12 @@ const ops: Record<string, Op> = {
 
 const hashPassword = (password: string, salt: string) => scryptSync(password, salt, 32).toString('hex');
 
+// Emailed sign-in codes (Supabase's email OTP stands-in): no email in local
+// mode, so the code goes back to the screen. Kept across dev-server reloads.
+const emailCodes: Map<string, { code: string; expires: number; tries: number }> = ((
+  globalThis as { localEmailCodes?: Map<string, { code: string; expires: number; tries: number }> }
+).localEmailCodes ??= new Map());
+
 const authOps: Record<string, Op> = {
   signUp: async (tx, email: string, password: string) => {
     const address = email.trim().toLowerCase();
@@ -497,6 +528,32 @@ const authOps: Record<string, Op> = {
       throw new Error('Wrong email or password');
     }
     return { id: user.id, email: user.email };
+  },
+  sendEmailCode: async (_tx, email: string) => {
+    const address = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) throw new Error('Enter a valid email address');
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    emailCodes.set(address, { code, expires: Date.now() + 60 * 60_000, tries: 0 });
+    return { localCode: code };
+  },
+  // Signs in to the email's account, making one (with no password) if there's none.
+  verifyEmailCode: async (tx, email: string, code: string) => {
+    const address = email.trim().toLowerCase();
+    const sent = emailCodes.get(address);
+    if (!sent || sent.expires < Date.now() || sent.code !== code.trim()) {
+      if (sent && ++sent.tries >= 5) emailCodes.delete(address);
+      throw new Error('That code is wrong or has expired. Use the newest one, or send a new code.');
+    }
+    emailCodes.delete(address);
+    const existing = await all<{ id: string; email: string }>(tx, 'select id, email from auth.users where email = $1', [address]);
+    if (existing[0]) return existing[0];
+    const { r } = await one<{ r: { error?: { message: string } } }>(
+      tx,
+      `select public.before_user_created(jsonb_build_object('user', jsonb_build_object('email', $1::text))) as r`,
+      [address],
+    );
+    if (r.error) throw new Error(r.error.message);
+    return one<{ id: string; email: string }>(tx, 'insert into auth.users (email) values ($1) returning id, email', [address]);
   },
   // Demo sites: a session with no email or password. Every visitor shares one
   // guest, like the hosted demo's shared guest account.

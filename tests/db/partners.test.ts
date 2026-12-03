@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type Db, actAs, addEvent, asRole, createDb, createLiveTournament, createUser, one, rows } from './harness';
+import { type Db, actAs, addEvent, asRole, createDb, createLiveTournament, createUser, one, rows, signInAs } from './harness';
 
 const START = new Date('2026-11-07T13:00:00Z');
 const ENTRY = 4000;
@@ -29,9 +29,9 @@ interface Entry {
   pay_for_partner?: boolean;
 }
 
-/** The public form: registers as an anonymous visitor. */
+/** The public form: a player who verified their email. */
 async function register(tournamentId: string, email: string, entries: Entry[], extra: Record<string, unknown> = {}) {
-  await actAs(db, null);
+  await signInAs(db, email);
   const player = {
     first_name: email.split('@')[0],
     terms_accepted: true,
@@ -43,7 +43,7 @@ async function register(tournamentId: string, email: string, entries: Entry[], e
     waiver_accepted: true,
     ...extra,
   };
-  return asRole(db, 'anon', async () =>
+  return asRole(db, 'authenticated', async () =>
     (
       await one(db, 'select public.start_registration($1, $2::jsonb, $3::jsonb) as r', [
         tournamentId,

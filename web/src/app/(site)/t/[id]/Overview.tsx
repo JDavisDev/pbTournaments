@@ -97,9 +97,14 @@ export function Overview({ params }: { params: Promise<{ id: string }> }) {
                 {closes && <span className="font-semibold text-text"> · registration closes {closes}</span>}
               </p>
             </div>
-            <LinkButton variant="primary" href={`/t/${tournament.id}/register`}>
-              Register
-            </LinkButton>
+            <div className="flex flex-wrap gap-2">
+              {events.some((e) => e.kind === 'doubles' && !e.started_at) && (
+                <LinkButton href={`/t/${tournament.id}/partners`}>Find a partner</LinkButton>
+              )}
+              <LinkButton variant="primary" href={`/t/${tournament.id}/register`}>
+                Register
+              </LinkButton>
+            </div>
           </div>
         )}
         {(venueLine(tournament) || tournament.ball) && (

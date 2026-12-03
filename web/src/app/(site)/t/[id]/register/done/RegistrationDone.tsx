@@ -5,11 +5,11 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AddToCalendar } from '@/components/AddToCalendar';
 import { MatchAlerts } from '@/components/MatchAlerts';
-import { Badge, Button, Card, Empty, ErrorText, Modal, Spinner } from '@/components/ui';
-import { getCancelledTournament, getRegistration, withdrawRegistration } from '@/lib/api';
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Modal, Spinner, Textarea } from '@/components/ui';
+import { getCancelledTournament, getEvents, getRegistration, postPartnerListing, setEntryPartner, withdrawRegistration } from '@/lib/api';
 import { textingAvailable } from '@/lib/config';
 import { formatMoney } from '@/lib/format';
-import { useAction, useLoad } from '@/lib/hooks';
+import { useAction, useLoad, useSession } from '@/lib/hooks';
 import { goToCheckout } from '@/lib/http';
 import { withdrawalCredit } from '@/lib/money';
 import type { RegistrationView } from '@/lib/types';
@@ -22,7 +22,11 @@ export function RegistrationDone() {
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pay = useAction();
+  const session = useSession();
   const [loads, setLoads] = useState(0);
+  // Which divisions are doubles and not started, for finding a partner.
+  const tournamentId = reg?.tournament_id;
+  const events = useLoad(() => (tournamentId ? getEvents(tournamentId) : Promise.resolve([])), [tournamentId]);
 
   useEffect(() => {
     if (!id) return;
@@ -45,12 +49,38 @@ export function RegistrationDone() {
   if (!id) return <Empty>Missing registration.</Empty>;
   if (error) return <Empty>{error}</Empty>;
   if (reg === undefined) return <Spinner />;
-  if (reg === null) return <Empty>Registration not found.</Empty>;
+  if (reg === null) {
+    return (
+      <Empty>
+        Registration not found.{' '}
+        <Link href="/profile?mode=code" className="font-medium text-text underline underline-offset-4">
+          Find your registrations
+        </Link>{' '}
+        with the email you registered with.
+      </Empty>
+    );
+  }
 
   if (reg.tournament_status === 'cancelled') return <CancelledRegistration reg={reg} />;
   const paid = reg.status === 'paid';
   const canWithdraw = reg.tournament_status !== 'complete' && reg.entries.length > 0 && reg.status !== 'cancelled';
   const offered = reg.entries.some((e) => e.offered);
+  // Entered without a partner in a doubles division that hasn't started: name one, or go on the partner list.
+  const canFindPartner = (e: RegistrationView['entries'][number]) => {
+    const ev = events.data?.find((x) => x.id === e.event_id);
+    return (
+      (reg.status === 'paid' || reg.status === 'pending') &&
+      reg.tournament_status !== 'complete' &&
+      !!ev &&
+      ev.kind === 'doubles' &&
+      !ev.started_at &&
+      !e.team_id &&
+      !e.partner_name &&
+      !e.waitlisted &&
+      !e.paid_by_name &&
+      e.partner_paid_cents === 0
+    );
+  };
   const startCheckout = () => pay.run(() => goToCheckout('/api/checkout', { registrationId: reg.id }));
   return (
     <Card className="mx-auto max-w-xl p-6">
@@ -115,6 +145,14 @@ export function RegistrationDone() {
                     : 'Entered'}
               </p>
               {e.paid_by_name && <p className="text-sm text-live">{e.paid_by_name} paid your entry</p>}
+              {canFindPartner(e) && (
+                <NoPartner
+                  registrationId={reg.id}
+                  tournamentId={reg.tournament_id}
+                  eventId={e.event_id}
+                  onChange={() => setLoads((n) => n + 1)}
+                />
+              )}
               {e.partner_paid_cents > 0 && (
                 <p className="text-sm text-live">
                   You paid {e.partner_name ?? 'your partner'}’s entry ({formatMoney(e.partner_paid_cents)})
@@ -191,6 +229,15 @@ export function RegistrationDone() {
           Your team is set once your partner registers with your email as their partner. The desk can also pair you.
         </p>
       )}
+      {paid && session?.email?.toLowerCase() === reg.email.toLowerCase() && (
+        <p className="mt-5 text-sm text-muted">
+          You’re signed in as {reg.email}. To find this again, log in with an emailed code, or{' '}
+          <Link href="/profile#password" className="font-medium text-text underline underline-offset-4">
+            add a password
+          </Link>{' '}
+          to skip the code.
+        </p>
+      )}
       {paid && (
         <div className="mt-5">
           <MatchAlerts next={`/t/${reg.tournament_id}/register/done?r=${reg.id}`} />
@@ -200,6 +247,111 @@ export function RegistrationDone() {
         Back to the tournament
       </Link>
     </Card>
+  );
+}
+
+/** No partner in a division yet: add the one you found, or go on the partner list. */
+function NoPartner({
+  registrationId,
+  tournamentId,
+  eventId,
+  onChange,
+}: {
+  registrationId: string;
+  tournamentId: string;
+  eventId: string;
+  onChange: () => void;
+}) {
+  const [mode, setMode] = useState<'add' | 'list' | null>(null);
+  const [listed, setListed] = useState(false);
+  const [partner, setPartner] = useState({ name: '', email: '' });
+  const [note, setNote] = useState('');
+  const save = useAction();
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <p className="text-sm text-muted">
+        {listed ? (
+          <>
+            You’re on the{' '}
+            <Link href={`/t/${tournamentId}/partners?event=${eventId}`} className="font-medium text-text underline underline-offset-4">
+              partner list
+            </Link>
+            . We’ll email you when someone asks to play.
+          </>
+        ) : (
+          'No partner yet.'
+        )}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => setMode('add')}>
+          Add my partner
+        </Button>
+        {!listed && (
+          <Button size="sm" variant="ghost" onClick={() => setMode('list')}>
+            Find one on the partner list
+          </Button>
+        )}
+      </div>
+      <Modal open={mode === 'add'} onClose={() => setMode(null)} title="Add your partner">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            save.run(
+              () => setEntryPartner(registrationId, eventId, partner.name, partner.email),
+              () => {
+                setMode(null);
+                onChange();
+              },
+            );
+          }}
+        >
+          <p className="text-muted">
+            Your team is set once your partner has registered with you as their partner. If they already have, it’s set now.
+          </p>
+          <Field label="Partner’s name">
+            <Input required maxLength={120} value={partner.name} onChange={(e) => setPartner({ ...partner, name: e.target.value })} />
+          </Field>
+          <Field label="Partner’s email" hint="The one they register with">
+            <Input type="email" required value={partner.email} onChange={(e) => setPartner({ ...partner, email: e.target.value })} />
+          </Field>
+          <ErrorText>{save.error}</ErrorText>
+          <Button variant="primary" type="submit" className="h-14" disabled={save.busy}>
+            {save.busy ? 'Saving…' : 'Save my partner'}
+          </Button>
+        </form>
+      </Modal>
+      <Modal open={mode === 'list'} onClose={() => setMode(null)} title="Go on the partner list">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            save.run(
+              () => postPartnerListing(eventId, { registration_id: registrationId, note }),
+              () => {
+                setMode(null);
+                setListed(true);
+              },
+            );
+          }}
+        >
+          <p className="text-muted">
+            Others looking for a partner here can ask to play with you. The list shows your first name, last initial and
+            rating; we email you the details of anyone who asks.{' '}
+            <Link href={`/t/${tournamentId}/partners?event=${eventId}`} target="_blank" className="font-medium text-text underline underline-offset-4">
+              See who’s looking
+            </Link>
+          </p>
+          <Field label="A note (optional)" hint="Like when you’re free or how you play">
+            <Textarea rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <ErrorText>{save.error}</ErrorText>
+          <Button variant="primary" type="submit" className="h-14" disabled={save.busy}>
+            {save.busy ? 'Adding…' : 'Put me on the list'}
+          </Button>
+        </form>
+      </Modal>
+    </div>
   );
 }
 

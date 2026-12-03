@@ -58,6 +58,8 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
   const playing = events.some((e) => e.started_at) && t.status !== 'complete' && !cancelled;
   const desk = playing ? [{ href: `${base}/desk`, label: 'Court desk' }] : [];
   const register = registrationOpen(t, now) ? [{ href: `${base}/register`, label: 'Register' }] : [];
+  // The partner list: while registration is open and a doubles division hasn't started.
+  const partnersOpen = registrationOpen(t, now) && !archived && events.some((e) => e.kind === 'doubles' && !e.started_at);
   const tv: MoreItem = { href: `/tv/${id}`, label: 'TV board', icon: 'tv', hint: 'Courts and results for a big screen', newTab: true };
   let tabs: Tab[];
   let more: MoreItem[] = [];
@@ -91,6 +93,9 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
       ...(t.status === 'registration' || t.status === 'live'
         ? [{ href: `${base}/register`, label: 'Register a player', icon: 'pen', hint: 'The registration form' } as MoreItem]
         : []),
+      ...(partnersOpen
+        ? [{ href: `${base}/partners`, label: 'Partner list', icon: 'people', hint: 'Players looking for a doubles partner' } as MoreItem]
+        : []),
       tv,
     ];
   } else if (staff.monitor) {
@@ -101,6 +106,7 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
       { href: base, label: 'Overview' },
       ...(myTeam ? [{ href: `${base}/teams/${myTeam}`, label: 'My matches' }] : []),
       ...register,
+      ...(partnersOpen ? [{ href: `${base}/partners`, label: 'Partners' }] : []),
     ];
   }
   const isActive = (href: string) => (href === base ? pathname === base : pathname.startsWith(href));
