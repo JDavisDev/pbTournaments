@@ -117,6 +117,7 @@ export const {
   renameTeam,
   updatePlayer,
   sendMessage,
+  sendDivisionMessage,
   getDivisionEligibility,
   importDuprRatings,
   getTournamentFinance,

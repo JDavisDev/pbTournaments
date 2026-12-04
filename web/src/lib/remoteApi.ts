@@ -744,6 +744,24 @@ export const getDuprResults = (tournamentId: string) => rpcAll<DuprResultRow>('d
 export const markDuprExported = (tournamentId: string, matchIds: string[], exported = true) =>
   rpc<number>('mark_dupr_exported', { p_tournament: tournamentId, p_matches: matchIds, p_exported: exported });
 
+/** Staff: a message to every player entered in these divisions (null: the whole tournament), optionally with their start times. */
+export const sendDivisionMessage = (
+  tournamentId: string,
+  eventIds: string[] | null,
+  body: string,
+  via: ('sms' | 'email')[],
+  subject: string | undefined,
+  startTimes: boolean,
+) =>
+  rpc<number>('send_division_message', {
+    p_tournament: tournamentId,
+    p_events: eventIds,
+    p_body: body,
+    p_via: via,
+    p_subject: subject ?? null,
+    p_start_times: startTimes,
+  });
+
 export const sendMessage = (
   tournamentId: string,
   scope: MessageScope,

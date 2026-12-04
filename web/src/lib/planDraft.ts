@@ -1,7 +1,7 @@
 // A division as the Planner edits it: text fields straight from the inputs,
 // turned into the engine's PlanDivision (lib/planner) and into the columns
 // Setup saves. Shared by the tournament Planner and the public one.
-import { fromZonedInput } from '@/lib/format';
+import { fromZonedInput, toZonedInput } from '@/lib/format';
 import type { PlanDivision } from '@/lib/planner';
 import type { BracketType, EventFormat, PoolPlay } from '@/lib/types';
 
@@ -26,6 +26,8 @@ export interface Draft {
   bracketType: BracketType;
   thirdPlace: boolean;
   gfReset: boolean;
+  /** Court numbers (1 = first court) the division plays on; empty or missing = any court. */
+  courts?: number[];
 }
 
 /** The format fields of a division, as Setup saves them. */
@@ -113,4 +115,10 @@ export function toPlanDivision(
     bronzeMinutes: minutes.bronze,
     courts,
   };
+}
+
+/** A start ("2026-12-05T08:00", in the plan's time zone) moved by some minutes; unchanged if it isn't a time yet. */
+export function shiftStart(start: string, minutes: number, timeZone: string) {
+  const at = fromZonedInput(start, timeZone);
+  return Number.isNaN(at) ? start : toZonedInput(at + minutes * MIN, timeZone);
 }

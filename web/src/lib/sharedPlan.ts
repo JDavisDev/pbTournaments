@@ -3,7 +3,7 @@
 // co-organizer) and in this browser, and becomes a real tournament with
 // createTournamentFromPlan.
 import { type Draft, formatOf, minutesOf, teamsOf } from './planDraft';
-import { copyEvent, deleteTournament, getEvents, newTournament, saveEvent, setCourtCount, updateTournament } from './api';
+import { copyEvent, deleteTournament, getCourtBoard, getEvents, newTournament, saveEvent, setCourtCount, updateTournament } from './api';
 import { fromZonedInput } from './format';
 import type { BracketType, EventFormat, PoolPlay, Tournament } from './types';
 
@@ -119,6 +119,7 @@ export function encodePlan(plan: SharedPlan): string {
       BRACKETS.indexOf(d.bracketType),
       d.thirdPlace ? 1 : 0,
       d.gfReset ? 1 : 0,
+      d.courts ?? [],
     ]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(packed));
@@ -158,6 +159,7 @@ export function decodePlan(code: string): SharedPlan | null {
             bracketType: pick(BRACKETS, r[13]),
             thirdPlace: r[14] === 1,
             gfReset: r[15] === 1,
+            courts: Array.isArray(r[16]) ? (r[16] as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 64) : [],
           },
         };
       }),
@@ -210,6 +212,8 @@ export async function createTournamentFromPlan(
     const firstDay = plan.divisions.map((d) => d.draft.start.slice(0, 10)).sort()[0];
     await updateTournament(t.id, { starts_on: firstDay || t.starts_on, time_zone: timeZone });
     await setCourtCount(t.id, planCourts(plan));
+    // Court numbers in the plan are the new tournament's courts, in order.
+    const courtIds = (await getCourtBoard(t.id)).map((c) => c.court_id);
 
     // The new tournament comes with one division: the first one takes it, the rest are copies.
     const [first] = await getEvents(t.id);
@@ -229,6 +233,7 @@ export async function createTournamentFromPlan(
         bracket_match_minutes: minutes.bracket,
         gold_match_minutes: minutes.gold,
         bronze_match_minutes: minutes.bronze,
+        court_ids: (d.courts ?? []).flatMap((n) => courtIds[n - 1] ?? []),
       });
     }
     return { tournament: t, problem: null };

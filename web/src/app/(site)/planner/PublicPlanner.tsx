@@ -12,7 +12,7 @@ import { getMyOrganizations } from '@/lib/api';
 import { auth } from '@/lib/auth';
 import { isBackendConfigured, isDemoMode } from '@/lib/config';
 import { useAction, useLoad, useSession } from '@/lib/hooks';
-import { type Draft, COLORS, toPlanDivision } from '@/lib/planDraft';
+import { type Draft, COLORS, shiftStart, toPlanDivision } from '@/lib/planDraft';
 import { planDay } from '@/lib/planner';
 import {
   clearPendingCreate,
@@ -64,6 +64,9 @@ function PlannerTool() {
   };
   const setDivision = (id: string, patch: Partial<Draft>) =>
     edit({ ...plan, divisions: plan.divisions.map((d) => (d.id === id ? { ...d, draft: { ...d.draft, ...patch } } : d)) });
+  /** Several divisions at once (Start every division at, Suggest start times). */
+  const setDivisions = (patches: Record<string, Partial<Draft>>) =>
+    edit({ ...plan, divisions: plan.divisions.map((d) => (patches[d.id] ? { ...d, draft: { ...d.draft, ...patches[d.id]! } } : d)) });
   const rename = (id: string, name: string) => edit({ ...plan, divisions: plan.divisions.map((d) => (d.id === id ? { ...d, name } : d)) });
 
   // The link always holds the current plan, so it can be copied from the address bar too.
@@ -73,12 +76,23 @@ function PlannerTool() {
   }, [plan]);
 
   const courts = planCourts(plan);
+  /** The day laid out for these drafts (the plan's, or ones Suggest start times is trying). */
+  const replan = (drafts: Record<string, Draft>) => {
+    const firstDay = plan.divisions.map((d) => d.draft.start.slice(0, 10)).sort()[0] || '2026-01-01';
+    return planDay(
+      plan.divisions.map((d) => {
+        const draft = withinLimits(drafts[d.id] ?? d.draft).draft;
+        return toPlanDivision(d.id, d.name, draft, timeZone, `${firstDay}T08:00`, draft.courts ?? []);
+      }),
+      { courts: planCourts(plan) },
+    );
+  };
   const { result, capped } = useMemo(() => {
     const firstDay = plan.divisions.map((d) => d.draft.start.slice(0, 10)).sort()[0] || '2026-01-01';
     const limited = plan.divisions.map((d) => ({ ...d, ...withinLimits(d.draft) }));
     return {
       result: planDay(
-        limited.map((d) => toPlanDivision(d.id, d.name, d.draft, timeZone, `${firstDay}T08:00`)),
+        limited.map((d) => toPlanDivision(d.id, d.name, d.draft, timeZone, `${firstDay}T08:00`, d.draft.courts ?? [])),
         { courts: planCourts(plan) },
       ),
       capped: limited.filter((d) => d.capped).map((d) => d.name || 'Division'),
@@ -111,10 +125,10 @@ function PlannerTool() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Courts">
-            <Input className="w-20" type="number" min={1} max={64} value={plan.courts} onChange={(e) => edit({ ...plan, courts: e.target.value })} />
+            <Input className="h-12 w-24 text-lg" type="number" min={1} max={64} value={plan.courts} onChange={(e) => edit({ ...plan, courts: e.target.value })} />
           </Field>
           <Field label="Closes">
-            <Input className="w-32" type="time" value={plan.closes} onChange={(e) => edit({ ...plan, closes: e.target.value })} />
+            <Input className="h-12 w-36 text-lg" type="time" value={plan.closes} onChange={(e) => edit({ ...plan, closes: e.target.value })} />
           </Field>
           <Button
             disabled={plan.divisions.length >= MAX_DIVISIONS}
@@ -134,6 +148,19 @@ function PlannerTool() {
 
       <PlanSummary plan={result} courts={courts} timeZone={timeZone} closes={plan.closes} />
 
+      <CourtsView
+        plan={result}
+        courts={courts}
+        timeZone={timeZone}
+        closes={plan.closes}
+        color={color}
+        divisions={plan.divisions.map((d) => ({ id: d.id, name: d.name || 'Division' }))}
+        onShift={(id, minutes) => {
+          const d = plan.divisions.find((x) => x.id === id);
+          if (d) setDivision(id, { start: shiftStart(d.draft.start, minutes, timeZone) });
+        }}
+      />
+
       <DivisionTable
         rows={plan.divisions.map((d) => ({ id: d.id, name: d.name || 'Division', draft: d.draft }))}
         plan={result}
@@ -141,10 +168,13 @@ function PlannerTool() {
         closes={plan.closes}
         color={color}
         onChange={setDivision}
+        onChangeAll={setDivisions}
+        replan={replan}
+        courtNames={Array.from({ length: courts }, (_, i) => `Court ${i + 1}`)}
         renderName={(row) => (
           <>
             <Input
-              className="h-9 w-44"
+              className="h-11 w-56 text-lg"
               aria-label="Division name"
               value={plan.divisions.find((d) => d.id === row.id)!.name}
               maxLength={80}
@@ -156,7 +186,7 @@ function PlannerTool() {
                 aria-label={`Remove ${row.name}`}
                 title="Remove division"
                 onClick={() => edit({ ...plan, divisions: plan.divisions.filter((d) => d.id !== row.id) })}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-surface-2 hover:text-text"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl text-muted hover:bg-surface-2 hover:text-text"
               >
                 ×
               </button>
@@ -174,14 +204,6 @@ function PlannerTool() {
 
       {isBackendConfigured && <MakeItReal plan={plan} pending={initial.create} />}
 
-      <CourtsView
-        plan={result}
-        courts={courts}
-        timeZone={timeZone}
-        closes={plan.closes}
-        color={color}
-        divisions={plan.divisions.map((d) => ({ id: d.id, name: d.name || 'Division' }))}
-      />
     </div>
   );
 }

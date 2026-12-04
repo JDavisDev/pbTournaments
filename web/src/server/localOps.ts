@@ -276,6 +276,17 @@ const ops: Record<string, Op> = {
         JSON.stringify(options),
       ])
     ).r,
+  sendDivisionMessage: async (tx, id: string, events: string[] | null, body: string, via: string[], subject: string | undefined, startTimes: boolean) =>
+    (
+      await one<{ n: number }>(tx, 'select public.send_division_message($1, $2, $3, $4, $5, $6) as n', [
+        id,
+        events,
+        body,
+        via,
+        subject ?? null,
+        startTimes,
+      ])
+    ).n,
   getPartnerList: async (tx, id: string) => (await one<{ r: unknown }>(tx, 'select public.partner_list($1) as r', [id])).r,
   postPartnerListing: async (tx, eventId: string, post: unknown) =>
     (await one<{ r: unknown }>(tx, 'select public.post_partner_listing($1, $2::jsonb) as r', [eventId, JSON.stringify(post)])).r,

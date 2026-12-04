@@ -7,7 +7,7 @@
 // on the day. The screens are shared with the public Planner (/planner).
 import { use, useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
-import { type Draft, COLORS, formatOf, minutesOf, toPlanDivision } from '@/lib/planDraft';
+import { type Draft, COLORS, formatOf, minutesOf, shiftStart, toPlanDivision } from '@/lib/planDraft';
 import { CourtsView, DivisionTable, type PlanRow, PlanSummary } from '@/components/planner/PlanParts';
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Spinner } from '@/components/ui';
 import {
@@ -37,7 +37,8 @@ async function load(id: string) {
   return { tournament, events, teams, courts, matches };
 }
 
-function initialDraft(e: TournamentEvent, t: Tournament, teamCount: number): Draft {
+/** courtNumbers: the division's courts as the planner counts them (1 = first court in use). */
+function initialDraft(e: TournamentEvent, t: Tournament, teamCount: number, courtNumbers: number[]): Draft {
   return {
     start: e.not_before ? toZonedInput(e.not_before, t.time_zone) : `${t.starts_on}T08:00`,
     teams: String(teamCount || e.max_teams || 8),
@@ -57,6 +58,7 @@ function initialDraft(e: TournamentEvent, t: Tournament, teamCount: number): Dra
     bracketType: e.bracket_type,
     thirdPlace: e.third_place_match,
     gfReset: e.grand_final_reset,
+    courts: courtNumbers,
   };
 }
 
@@ -84,7 +86,11 @@ export function Planner({ params }: { params: Promise<{ id: string }> }) {
   if (events.length === 0) return <Empty>Add divisions in Settings first, then plan the day here.</Empty>;
 
   const activeTeams = (eventId: string) => teams.filter((x) => x.event_id === eventId && !x.withdrawn_at).length;
-  const draftOf = (e: TournamentEvent) => drafts[e.id] ?? initialDraft(e, t, activeTeams(e.id));
+  // Courts in use, in order: the planner's court 1, 2, 3…
+  const activeCourts = courts.filter((c) => !c.out_of_service);
+  const courtNumber = new Map(activeCourts.map((c, i) => [c.court_id, i + 1]));
+  const draftOf = (e: TournamentEvent) =>
+    drafts[e.id] ?? initialDraft(e, t, activeTeams(e.id), e.court_ids.flatMap((id) => courtNumber.get(id) ?? []));
   const s = settings ?? {
     courts: String(courts.filter((c) => !c.out_of_service).length || 1),
     closes: '21:00',
@@ -96,24 +102,37 @@ export function Planner({ params }: { params: Promise<{ id: string }> }) {
     setDrafts((d) => ({ ...d, [eventId]: { ...draftOf(e), ...patch } }));
   };
 
-  // Court numbers as the planner counts them: courts in use, in order.
-  const courtNumber = new Map(courts.filter((c) => !c.out_of_service).map((c, i) => [c.court_id, i + 1]));
+  /** Several divisions at once (Start every division at, Suggest start times). */
+  const setDraftsMany = (patches: Record<string, Partial<Draft>>) => {
+    setSaved(false);
+    setDrafts((d) => {
+      const next = { ...d };
+      for (const e of events) if (patches[e.id]) next[e.id] = { ...(d[e.id] ?? draftOf(e)), ...patches[e.id] };
+      return next;
+    });
+  };
+
+  // More courts than the tournament has can be tried: those are "Court 9" and so on.
+  const courtNames = Array.from({ length: courtCount }, (_, i) => activeCourts[i]?.court_name ?? `Court ${i + 1}`);
   // Once a division's schedule is built, its format is set (as in Setup).
   const scheduledEvent = (eventId: string) => matches.some((m) => m.event_id === eventId);
-  const plan = planDay(
-    events.map((e) =>
-      // A half-typed date falls back to the tournament day at 8:00.
-      toPlanDivision(e.id, e.name, draftOf(e), t.time_zone, `${t.starts_on}T08:00`, e.court_ids.flatMap((id) => courtNumber.get(id) ?? [])),
-    ),
-    { courts: courtCount },
-  );
+  /** The day laid out for these drafts (the ones being edited, or tried by Suggest start times). */
+  const replan = (ds: Record<string, Draft>) =>
+    planDay(
+      events.map((e) =>
+        // A half-typed date falls back to the tournament day at 8:00.
+        toPlanDivision(e.id, e.name, ds[e.id] ?? draftOf(e), t.time_zone, `${t.starts_on}T08:00`, (ds[e.id] ?? draftOf(e)).courts ?? []),
+      ),
+      { courts: courtCount },
+    );
+  const plan = replan(drafts);
   const rows: PlanRow[] = events.map((e) => ({
     id: e.id,
     name: e.name,
     draft: draftOf(e),
     scheduled: scheduledEvent(e.id),
     seeded: !!e.playoffs_seeded_at,
-    teamsTitle: activeTeams(e.id) ? `${activeTeams(e.id)} entered` : 'Expected teams',
+    enteredTeams: activeTeams(e.id),
   }));
   const color = new Map(events.map((e, i) => [e.id, COLORS[i % COLORS.length]]));
   const changed = Object.keys(drafts).length > 0;
@@ -139,6 +158,8 @@ export function Planner({ params }: { params: Promise<{ id: string }> }) {
         bracket_match_minutes: minutes.bracket,
         gold_match_minutes: minutes.gold,
         bronze_match_minutes: minutes.bronze,
+        // Courts that exist (a tried extra court can't be saved).
+        court_ids: (d.courts ?? []).flatMap((n) => activeCourts[n - 1]?.court_id ?? []),
       });
     }
     // Queue order comes from start times and match lengths.
@@ -150,27 +171,52 @@ export function Planner({ params }: { params: Promise<{ id: string }> }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-4xl">Planner</h2>
-          <p className="max-w-prose text-muted">
-            Set when each division starts and how long its matches take, and try formats with Format. Every match is laid
-            onto the courts the way the queue will run them, so you can see when divisions finish and whether anyone waits
-            for a court.
+          <p className="max-w-prose text-lg text-muted">
+            Try start times, team counts and formats, and see every match on the courts the way the day will run.
           </p>
         </div>
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-3">
           <Field label="Courts">
-            <Input className="w-20" type="number" min={1} value={s.courts} onChange={(e) => setSettings({ ...s, courts: e.target.value })} />
+            <Input className="h-12 w-24 text-lg" type="number" min={1} value={s.courts} onChange={(e) => setSettings({ ...s, courts: e.target.value })} />
           </Field>
           <Field label="Closes">
-            <Input className="w-32" type="time" value={s.closes} onChange={(e) => setSettings({ ...s, closes: e.target.value })} />
+            <Input className="h-12 w-36 text-lg" type="time" value={s.closes} onChange={(e) => setSettings({ ...s, closes: e.target.value })} />
           </Field>
         </div>
       </div>
 
       <PlanSummary plan={plan} courts={courtCount} timeZone={t.time_zone} closes={s.closes} />
 
-      <DivisionTable rows={rows} plan={plan} timeZone={t.time_zone} closes={s.closes} color={color} onChange={setDraft} />
+      <CourtsView
+        plan={plan}
+        courts={courtCount}
+        timeZone={t.time_zone}
+        closes={s.closes}
+        color={color}
+        divisions={events}
+        courtNames={courtNames}
+        onShift={(eventId, minutes) => {
+          const e = events.find((x) => x.id === eventId)!;
+          setDraft(eventId, { start: shiftStart(draftOf(e).start, minutes, t.time_zone) });
+        }}
+      />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <DivisionTable
+        rows={rows}
+        plan={plan}
+        timeZone={t.time_zone}
+        closes={s.closes}
+        color={color}
+        onChange={setDraft}
+        onChangeAll={setDraftsMany}
+        replan={replan}
+        courtNames={courtNames}
+      />
+
+      {/* While there are changes, Save stays in reach at the bottom of the screen. */}
+      <div
+        className={`flex flex-wrap items-center gap-3 ${changed ? 'sticky bottom-0 z-20 -mx-4 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur' : ''}`}
+      >
         <Button
           variant="primary"
           disabled={!changed || save.busy}
@@ -192,7 +238,6 @@ export function Planner({ params }: { params: Promise<{ id: string }> }) {
 
       <PublishTimes tournament={t} events={events} unsaved={changed} onChanged={reload} />
 
-      <CourtsView plan={plan} courts={courtCount} timeZone={t.time_zone} closes={s.closes} color={color} divisions={events} />
     </div>
   );
 }

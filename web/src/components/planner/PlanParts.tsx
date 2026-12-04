@@ -1,14 +1,16 @@
 'use client';
 
 // The Planner's screens, shared by the tournament Planner (saved divisions)
-// and the public one (/planner, nothing saved): the division table with each
-// division's format, the summary tiles, and the courts timeline.
-import { Fragment, type ReactNode, useState } from 'react';
-import { Badge, Card, Check, Empty, Field, Input, Select } from '@/components/ui';
+// and the public one (/planner, nothing saved): a card per division with big
+// − / + controls, the quick tools (start everyone at one time, suggest start
+// times), the summary tiles, and the courts timeline, where a division's
+// matches can be dragged earlier or later.
+import { type ReactNode, useState } from 'react';
+import { Badge, Button, Card, Check, Empty, Field, Input, Select } from '@/components/ui';
 import { advanceRule, formatSummary, formatTime, fromZonedInput, roundRobinName, toZonedInput } from '@/lib/format';
 import type { Plan } from '@/lib/planner';
 import type { BracketType, EventFormat, PoolPlay } from '@/lib/types';
-import { type Draft, formatOf, MIN, medalMatches, teamsOf } from '@/lib/planDraft';
+import { type Draft, formatOf, MIN, medalMatches, shiftStart, teamsOf } from '@/lib/planDraft';
 
 export interface PlanRow {
   id: string;
@@ -17,8 +19,8 @@ export interface PlanRow {
   /** The schedule is built: the format is set (the bracket size can change until it's seeded). */
   scheduled?: boolean;
   seeded?: boolean;
-  /** Tooltip on the Teams box. */
-  teamsTitle?: string;
+  /** Teams entered so far (the tournament Planner), to plan with the real count. */
+  enteredTeams?: number;
 }
 
 /** The plan's day ("2026-12-05") of an instant. */
@@ -51,17 +53,276 @@ export function PlanSummary({ plan, courts, timeZone, closes }: { plan: Plan; co
 
 function Tile({ label, value, tone = '' }: { label: string; value: string | number; tone?: string }) {
   return (
-    <div className="rounded-2xl bg-surface-2 p-3">
-      <dt className="text-xs font-semibold tracking-widest text-muted uppercase">{label}</dt>
+    <div className="rounded-2xl bg-surface-2 p-4">
+      <dt className="text-sm font-medium text-muted">{label}</dt>
       <dd className={`tnum mt-1 font-display text-3xl leading-none font-bold ${tone}`}>{value}</dd>
     </div>
   );
 }
 
+/** A number with big − and + buttons either side. */
+function Stepper({
+  label,
+  value,
+  onChange,
+  step,
+  min,
+  max,
+  unit,
+  disabled,
+  title,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  step: number;
+  min: number;
+  max: number;
+  unit?: string;
+  disabled?: boolean;
+  title?: string;
+}) {
+  const n = Number(value) || 0;
+  const set = (v: number) => onChange(String(Math.min(max, Math.max(min, v))));
+  const button = 'h-12 w-12 shrink-0 bg-surface text-2xl leading-none font-semibold hover:bg-surface-2 disabled:opacity-30';
+  return (
+    <div className="flex flex-col gap-1" title={title}>
+      <span className="font-medium">{label}</span>
+      <div className={`flex items-stretch overflow-hidden rounded-xl border border-border ${disabled ? 'opacity-50' : ''}`}>
+        <button type="button" className={button} aria-label={`${label}: less`} disabled={disabled || n <= min} onClick={() => set(n - step)}>
+          −
+        </button>
+        <label className="flex items-center border-x border-border bg-surface px-1">
+          <input
+            inputMode="numeric"
+            aria-label={label}
+            className="tnum h-12 w-12 bg-transparent text-center text-xl font-semibold outline-none"
+            value={disabled ? '' : value}
+            placeholder={disabled ? '—' : ''}
+            disabled={disabled}
+            onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 4))}
+          />
+          {unit && !disabled && <span className="pr-1 text-muted">{unit}</span>}
+        </label>
+        <button type="button" className={button} aria-label={`${label}: more`} disabled={disabled || n >= max} onClick={() => set(n + step)}>
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The start time: −15 and +15 either side of the date and time. */
+function StartControl({ label, value, onChange, timeZone }: { label: string; value: string; onChange: (v: string) => void; timeZone: string }) {
+  const button = 'h-12 shrink-0 bg-surface px-3 text-lg font-semibold hover:bg-surface-2';
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="font-medium">Starts</span>
+      <div className="flex items-stretch overflow-hidden rounded-xl border border-border">
+        <button type="button" className={button} aria-label={`${label} start: 15 minutes earlier`} onClick={() => onChange(shiftStart(value, -15, timeZone))}>
+          −15
+        </button>
+        <input
+          type="datetime-local"
+          aria-label={`${label} start`}
+          className="tnum h-12 w-56 border-x border-border bg-surface px-2 text-lg outline-none"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button type="button" className={button} aria-label={`${label} start: 15 minutes later`} onClick={() => onChange(shiftStart(value, 15, timeZone))}>
+          +15
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * One row per division: start, teams and match lengths to edit, and when it
- * plays according to the plan. Format opens the division's format settings.
- * `renderName` replaces the division's name (the public Planner edits it there).
+ * Which courts a division plays on: any free court, or only the ones picked
+ * (which nobody else uses until it's done). Big toggle buttons, one per court.
+ */
+function CourtPicker({ names, value, onChange }: { names: string[]; value: number[]; onChange: (courts: number[]) => void }) {
+  const picked = new Set(value.filter((n) => n >= 1 && n <= names.length));
+  const toggle = (n: number) => {
+    const next = new Set(picked);
+    if (next.has(n)) next.delete(n);
+    else next.add(n);
+    onChange([...next].sort((a, b) => a - b));
+  };
+  const chip = (on: boolean) =>
+    `h-12 min-w-12 rounded-xl border px-3 font-medium ${on ? 'border-text bg-text text-bg' : 'border-border bg-surface hover:border-text'}`;
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="font-medium">Courts</span>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" aria-pressed={picked.size === 0} className={chip(picked.size === 0)} onClick={() => onChange([])}>
+          Any court
+        </button>
+        {names.map((name, i) => (
+          <button key={i} type="button" aria-pressed={picked.has(i + 1)} className={chip(picked.has(i + 1))} onClick={() => toggle(i + 1)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      {picked.size > 0 && <p className="text-sm text-muted">Plays only on these, and no other division uses them until it’s done.</p>}
+    </div>
+  );
+}
+
+/** A result box: label over a big value. */
+function Outcome({ label, value, note, late }: { label: string; value: string; note?: ReactNode; late?: boolean }) {
+  return (
+    <div className="rounded-xl bg-surface-2 px-4 py-3">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className={`tnum text-2xl font-semibold ${late ? 'text-late' : ''}`}>{value}</dd>
+      {note}
+    </div>
+  );
+}
+
+/**
+ * Everyone as early as the courts allow, without waiting around: start every
+ * division when its day opens (its day's earliest start), then move each start
+ * to when its first match can really go on, a few times over (moving one can
+ * move another). Starts only ever move later, so it settles.
+ */
+function suggestStarts(rows: PlanRow[], replan: (drafts: Record<string, Draft>) => Plan, timeZone: string) {
+  const opens = new Map<string, string>();
+  for (const r of rows) {
+    const day = r.draft.start.slice(0, 10);
+    const earliest = opens.get(day);
+    if (!earliest || r.draft.start < earliest) opens.set(day, r.draft.start);
+  }
+  const starts: Record<string, string> = Object.fromEntries(rows.map((r) => [r.id, opens.get(r.draft.start.slice(0, 10)) ?? r.draft.start]));
+  for (let pass = 0; pass < 6; pass++) {
+    const plan = replan(Object.fromEntries(rows.map((r) => [r.id, { ...r.draft, start: starts[r.id] }])));
+    let moved = false;
+    for (const r of rows) {
+      const first = plan.divisions.find((p) => p.id === r.id)?.firstStart;
+      if (!first) continue;
+      // On a 5-minute mark, not after the first match.
+      const at = Math.floor(first / (5 * MIN)) * 5 * MIN;
+      if (at > fromZonedInput(starts[r.id], timeZone)) {
+        starts[r.id] = toZonedInput(at, timeZone);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return starts;
+}
+
+/** The most teams this many (by whole numbers) the planner tries for a division. */
+const MOST_TEAMS = 64;
+
+/**
+ * For each division, the most teams it could have (the others as they are)
+ * with every division still done by closing: a binary search, since more teams
+ * never finishes sooner. 'over': it's already past closing as it is.
+ */
+function teamsThatFit(rows: PlanRow[], replan: (drafts: Record<string, Draft>) => Plan, closesAt: (ms: number) => number) {
+  const base = Object.fromEntries(rows.map((r) => [r.id, r.draft]));
+  // Nothing may finish after closing, or after it finishes now if it's already late.
+  const now = replan(base);
+  const limit = new Map(now.divisions.map((d) => [d.id, d.end === null ? Infinity : Math.max(d.end, closesAt(d.end))]));
+  const fits = (id: string, teams: number) => {
+    const plan = replan({ ...base, [id]: { ...base[id], teams: String(teams) } });
+    return plan.divisions.every((d) => d.end === null || d.end <= (limit.get(d.id) ?? Infinity));
+  };
+  const result: Record<string, number | 'over'> = {};
+  for (const r of rows) {
+    let lo = Math.max(2, teamsOf(r.draft));
+    const end = now.divisions.find((d) => d.id === r.id)?.end ?? null;
+    if (end !== null && end > closesAt(end)) {
+      result[r.id] = 'over';
+      continue;
+    }
+    let hi = MOST_TEAMS;
+    if (fits(r.id, hi)) {
+      result[r.id] = hi;
+      continue;
+    }
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (fits(r.id, mid)) lo = mid;
+      else hi = mid;
+    }
+    result[r.id] = lo;
+  }
+  return result;
+}
+
+/** Quick tools: start every division at one time, suggest start times, and how many teams fit. */
+function PlanTools({
+  rows,
+  timeZone,
+  closes,
+  replan,
+  onChangeAll,
+  onFits,
+}: {
+  rows: PlanRow[];
+  timeZone: string;
+  closes: string;
+  replan?: (drafts: Record<string, Draft>) => Plan;
+  onChangeAll: (patches: Record<string, Partial<Draft>>) => void;
+  onFits: (fits: Record<string, number | 'over'>) => void;
+}) {
+  const [at, setAt] = useState('08:00');
+  const [note, setNote] = useState<string | null>(null);
+  if (rows.length === 0) return null;
+  return (
+    <Card className="flex flex-col gap-4 p-5">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Start every division at">
+          <Input type="time" className="h-12 w-40 text-lg" value={at} onChange={(e) => setAt(e.target.value)} />
+        </Field>
+        <Button
+          disabled={!at}
+          onClick={() => {
+            // Each division keeps its own day.
+            onChangeAll(Object.fromEntries(rows.map((r) => [r.id, { start: `${r.draft.start.slice(0, 10)}T${at}` }])));
+            setNote(null);
+          }}
+        >
+          Apply to all
+        </Button>
+        {replan && (
+          <Button
+            variant="primary"
+            onClick={() => {
+              const starts = suggestStarts(rows, replan, timeZone);
+              onChangeAll(Object.fromEntries(rows.map((r) => [r.id, { start: starts[r.id] }])));
+              setNote('Each division now starts when its first court is free. Adjust any of them, or drag them on the timeline.');
+            }}
+          >
+            Suggest start times
+          </Button>
+        )}
+        {replan && (
+          <Button
+            onClick={() => {
+              onFits(teamsThatFit(rows, replan, closesAtIn(timeZone, closes)));
+              setNote('Each division shows the most teams it could take, the others as they are, with everything done by closing.');
+            }}
+          >
+            How many teams fit?
+          </Button>
+        )}
+      </div>
+      <p className="text-muted">
+        {note ?? 'Suggest start times starts every division as early as the courts allow, without anyone waiting for a court.'}
+      </p>
+    </Card>
+  );
+}
+
+/**
+ * A card per division: start, teams and match lengths with big − / +
+ * controls, and when it plays according to the plan. Format opens the
+ * division's format settings. `renderName` replaces the division's name (the
+ * public Planner edits it there). `replan` lays out the day for given drafts,
+ * for Suggest start times.
  */
 export function DivisionTable({
   rows,
@@ -70,7 +331,10 @@ export function DivisionTable({
   closes,
   color,
   onChange,
+  onChangeAll,
+  replan,
   renderName,
+  courtNames,
 }: {
   rows: PlanRow[];
   plan: Plan;
@@ -78,120 +342,103 @@ export function DivisionTable({
   closes: string;
   color: Map<string, string>;
   onChange: (id: string, patch: Partial<Draft>) => void;
+  onChangeAll: (patches: Record<string, Partial<Draft>>) => void;
+  replan?: (drafts: Record<string, Draft>) => Plan;
   renderName?: (row: PlanRow) => ReactNode;
+  /** The courts, in order (court 1 first). */
+  courtNames: string[];
 }) {
   // The division whose format settings are open.
   const [open, setOpen] = useState<string | null>(null);
+  // How many teams fit, for the plan it was worked out on (any change hides it).
+  const [fits, setFits] = useState<{ key: string; result: Record<string, number | 'over'> } | null>(null);
+  const planKey = JSON.stringify([rows.map((r) => r.draft), closes, courtNames.length]);
+  const fitsNow = fits?.key === planKey ? fits.result : null;
   const closesAt = closesAtIn(timeZone, closes);
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border">
-      <table className="tnum w-full min-w-[70rem] text-sm">
-        <thead>
-          <tr className="border-b border-border bg-surface-2 text-left text-xs text-muted">
-            <th className="px-3 py-2 font-semibold">Division</th>
-            <th className="px-2 py-2 font-semibold">Starts</th>
-            <th className="px-2 py-2 font-semibold">Teams</th>
-            <th className="px-2 py-2 font-semibold" title="Minutes per pool match, changeover included">Pool min</th>
-            <th className="px-2 py-2 font-semibold" title="Minutes per bracket match, changeover included">Bracket min</th>
-            <th className="px-2 py-2 font-semibold" title="Minutes for the gold match (the final), changeover included">Gold min</th>
-            <th className="px-2 py-2 font-semibold" title="Minutes for the bronze match, changeover included">Bronze min</th>
-            <th className="px-2 py-2 text-right font-semibold">Matches</th>
-            <th className="px-2 py-2 font-semibold">First match</th>
-            <th className="px-2 py-2 font-semibold">Pools done</th>
-            <th className="px-3 py-2 font-semibold">Done by</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const { id, name, draft: d } = row;
-            const set = (patch: Partial<Draft>) => onChange(id, patch);
-            const f = formatOf(d);
-            const medals = medalMatches(f);
-            const p = plan.divisions.find((x) => x.id === id)!;
-            const late = p.end !== null && p.end > closesAt(p.end);
-            const isOpen = open === id;
-            return (
-              <Fragment key={id}>
-                <tr className={`border-b border-border ${isOpen ? 'bg-surface-2' : ''}`}>
-                  <td className="px-3 py-2">
-                    <span className="flex items-center gap-2 font-semibold">
-                      <span className="h-3.5 w-3.5 shrink-0 rounded-sm" style={{ background: color.get(id) }} aria-hidden />
-                      {renderName ? renderName(row) : name}
-                    </span>
-                    <span className="mt-1 flex items-center gap-2">
-                      <span className="text-xs text-muted">{formatSummary(f)}</span>
-                      <button
-                        type="button"
-                        aria-expanded={isOpen}
-                        aria-controls={`format-${id}`}
-                        onClick={() => setOpen(isOpen ? null : id)}
-                        className="shrink-0 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium hover:border-text"
-                      >
-                        {isOpen ? 'Close' : 'Format'}
-                      </button>
-                    </span>
-                  </td>
-                  <td className="px-2 py-2">
-                    <Input type="datetime-local" className="h-10 w-52" aria-label={`${name} start`} value={d.start} onChange={(ev) => set({ start: ev.target.value })} />
-                  </td>
-                  <td className="px-2 py-2">
-                    <Input
-                      type="number"
-                      min={2}
-                      className="h-10 w-20"
-                      aria-label={`${name} teams`}
-                      value={d.teams}
-                      title={row.teamsTitle ?? 'Expected teams'}
-                      onChange={(ev) => set({ teams: ev.target.value })}
-                    />
-                  </td>
-                  <td className="px-2 py-2">
-                    <Input type="number" min={5} max={180} className="h-10 w-20" aria-label={`${name} pool match minutes`} value={d.poolMinutes} disabled={f.format === 'single_elim'} onChange={(ev) => set({ poolMinutes: ev.target.value })} />
-                  </td>
-                  <td className="px-2 py-2">
-                    <Input type="number" min={5} max={180} className="h-10 w-20" aria-label={`${name} bracket match minutes`} value={d.bracketMinutes} disabled={f.format === 'round_robin'} onChange={(ev) => set({ bracketMinutes: ev.target.value })} />
-                  </td>
-                  <td className="px-2 py-2">
-                    <Input type="number" min={5} max={180} className="h-10 w-20" aria-label={`${name} gold match minutes`} value={medals.gold ? d.goldMinutes : ''} placeholder="—" disabled={!medals.gold} onChange={(ev) => set({ goldMinutes: ev.target.value })} />
-                  </td>
-                  <td className="px-2 py-2">
-                    <Input type="number" min={5} max={180} className="h-10 w-20" aria-label={`${name} bronze match minutes`} value={medals.bronze ? d.bronzeMinutes : ''} placeholder="—" disabled={!medals.bronze} onChange={(ev) => set({ bronzeMinutes: ev.target.value })} />
-                  </td>
-                  <td className="px-2 py-2 text-right">{p.matches}</td>
-                  <td className="px-2 py-2">
-                    {time(p.firstStart, timeZone)}
-                    {p.startDelayMinutes > 10 && (
-                      <span className="mt-0.5 block">
-                        <Badge tone="called">Waits {p.startDelayMinutes} min</Badge>
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-2 py-2">{time(p.poolsEnd, timeZone)}</td>
-                  <td className={`px-3 py-2 font-semibold ${late ? 'text-late' : ''}`}>
-                    {time(p.end, timeZone)}
-                    {late && <span className="block text-xs font-normal">after closing</span>}
-                  </td>
-                </tr>
-                {isOpen && (
-                  <tr id={`format-${id}`} className="border-b border-border bg-surface-2">
-                    <td colSpan={11} className="px-3 pb-4">
-                      <FormatSettings
-                        draft={d}
-                        scheduled={!!row.scheduled}
-                        seeded={!!row.seeded}
-                        plan={plan}
-                        divisionId={id}
-                        timeZone={timeZone}
-                        onChange={set}
-                      />
-                    </td>
-                  </tr>
+    <div className="flex flex-col gap-4">
+      <PlanTools
+        rows={rows}
+        timeZone={timeZone}
+        closes={closes}
+        replan={replan}
+        onChangeAll={onChangeAll}
+        onFits={(result) => setFits({ key: planKey, result })}
+      />
+      {rows.map((row) => {
+        const { id, name, draft: d } = row;
+        const set = (patch: Partial<Draft>) => onChange(id, patch);
+        const f = formatOf(d);
+        const medals = medalMatches(f);
+        const p = plan.divisions.find((x) => x.id === id);
+        const late = !!p?.end && p.end > closesAt(p.end);
+        const isOpen = open === id;
+        const hasPools = f.format !== 'single_elim';
+        const hasBracket = f.format !== 'round_robin';
+        return (
+          <Card key={id} className="flex flex-col gap-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 text-xl font-semibold">
+                <span className="h-4 w-4 shrink-0 rounded" style={{ background: color.get(id) }} aria-hidden />
+                {renderName ? renderName(row) : name}
+              </div>
+              <Button size="sm" aria-expanded={isOpen} aria-controls={`format-${id}`} onClick={() => setOpen(isOpen ? null : id)}>
+                {isOpen ? 'Close format' : 'Format'}
+              </Button>
+            </div>
+            <p className="-mt-2 text-muted">{formatSummary(f)}</p>
+
+            <div className="flex flex-wrap items-end gap-x-5 gap-y-4">
+              <StartControl label={name} value={d.start} timeZone={timeZone} onChange={(start) => set({ start })} />
+              <div className="flex flex-col gap-1">
+                <Stepper label="Teams" value={d.teams} step={1} min={2} max={999} onChange={(teams) => set({ teams })} />
+                {row.enteredTeams !== undefined && row.enteredTeams > 0 && String(row.enteredTeams) !== d.teams && (
+                  <button type="button" className="text-left text-sm font-medium underline" onClick={() => set({ teams: String(row.enteredTeams) })}>
+                    Use the {row.enteredTeams} entered
+                  </button>
                 )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
+              </div>
+              {hasPools && <Stepper label="Pool match" unit="min" value={d.poolMinutes} step={5} min={5} max={180} onChange={(poolMinutes) => set({ poolMinutes })} />}
+              {hasBracket && (
+                <Stepper label="Bracket match" unit="min" value={d.bracketMinutes} step={5} min={5} max={180} onChange={(bracketMinutes) => set({ bracketMinutes })} />
+              )}
+              {medals.gold && <Stepper label="Gold match" unit="min" value={d.goldMinutes} step={5} min={5} max={180} onChange={(goldMinutes) => set({ goldMinutes })} />}
+              {medals.bronze && (
+                <Stepper label="Bronze match" unit="min" value={d.bronzeMinutes} step={5} min={5} max={180} onChange={(bronzeMinutes) => set({ bronzeMinutes })} />
+              )}
+            </div>
+
+            <CourtPicker names={courtNames} value={d.courts ?? []} onChange={(courts) => set({ courts })} />
+
+            {p && (
+              <dl className={`grid gap-2 ${f.format === 'pools_to_bracket' ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'}`}>
+                <Outcome
+                  label="First match"
+                  value={time(p.firstStart, timeZone)}
+                  note={p.startDelayMinutes > 10 && <Badge tone="called">Waits {p.startDelayMinutes} min for a court</Badge>}
+                />
+                {f.format === 'pools_to_bracket' && <Outcome label="Pools done" value={time(p.poolsEnd, timeZone)} />}
+                <Outcome label="Done by" value={time(p.end, timeZone)} late={late} note={late && <span className="text-sm text-late">After closing</span>} />
+                <Outcome label="Matches" value={String(p.matches)} />
+                {fitsNow?.[id] !== undefined && (
+                  <Outcome
+                    label="Fits by closing"
+                    value={fitsNow[id] === 'over' ? 'Over' : `${fitsNow[id] === MOST_TEAMS ? `${MOST_TEAMS}+` : fitsNow[id]} teams`}
+                    late={fitsNow[id] === 'over'}
+                    note={fitsNow[id] === 'over' && <span className="text-sm text-late">Already past closing</span>}
+                  />
+                )}
+              </dl>
+            )}
+
+            {isOpen && (
+              <div id={`format-${id}`} className="border-t border-border pt-4">
+                <FormatSettings draft={d} scheduled={!!row.scheduled} seeded={!!row.seeded} plan={plan} divisionId={id} timeZone={timeZone} onChange={set} />
+              </div>
+            )}
+          </Card>
+        );
+      })}
     </div>
   );
 }
@@ -241,17 +488,17 @@ function FormatSettings({
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {scheduled && (
-        <p className="text-sm text-muted">
+        <p className="text-muted">
           The schedule is built, so the format is set{f.format === 'pools_to_bracket' && !seeded ? ' (the bracket size can still change)' : ''}. Clear
           the schedule in Settings to change it.
         </p>
       )}
-      <div className="flex flex-wrap items-start gap-3">
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-4">
         <Field label="Format">
           <Select
-            className="h-10"
+            className="h-12 text-lg"
             value={d.format}
             disabled={scheduled}
             onChange={(ev) => {
@@ -268,7 +515,7 @@ function FormatSettings({
         {hasPools && (
           <Field label="Pool play">
             <Select
-              className="h-10"
+              className="h-12 text-lg"
               value={d.poolPlay}
               disabled={scheduled}
               onChange={(ev) => {
@@ -283,46 +530,32 @@ function FormatSettings({
           </Field>
         )}
         {hasPools && !swiss && (
-          <Field label="Pools">
-            <Input type="number" min={1} max={26} className="h-10 w-20" value={d.pools} disabled={scheduled} onChange={(ev) => onChange({ pools: ev.target.value })} />
-          </Field>
+          <Stepper label="Pools" value={d.pools} step={1} min={1} max={26} disabled={scheduled} onChange={(pools) => onChange({ pools })} />
         )}
         {hasPools && !swiss && (
           <Field label="Play each other">
-            <Select
-              className="h-10"
-              value={d.roundRobinTimes}
-              disabled={scheduled}
-              onChange={(ev) => onChange({ roundRobinTimes: Number(ev.target.value) })}
-            >
+            <Select className="h-12 text-lg" value={d.roundRobinTimes} disabled={scheduled} onChange={(ev) => onChange({ roundRobinTimes: Number(ev.target.value) })}>
               <option value={1}>Once</option>
               <option value={2}>Twice</option>
               <option value={3}>3 times</option>
             </Select>
           </Field>
         )}
-        {hasPools && (
-          <Field label={swiss ? 'Swiss rounds' : 'Max rounds'}>
-            <Input
-              type="number"
-              min={1}
-              className="h-10 w-28"
-              placeholder={swiss ? 'e.g. 4' : 'All'}
-              value={d.maxRounds}
-              disabled={scheduled}
-              onChange={(ev) => onChange({ maxRounds: ev.target.value })}
-            />
+        {hasPools && swiss && (
+          <Stepper label="Swiss rounds" value={d.maxRounds} step={1} min={1} max={20} disabled={scheduled} onChange={(maxRounds) => onChange({ maxRounds })} />
+        )}
+        {hasPools && !swiss && (
+          <Field label="Max rounds">
+            <Input type="number" min={1} className="h-12 w-28 text-lg" placeholder="All" value={d.maxRounds} disabled={scheduled} onChange={(ev) => onChange({ maxRounds: ev.target.value })} />
           </Field>
         )}
         {f.format === 'pools_to_bracket' && (
-          <Field label="Teams in the bracket">
-            <Input type="number" min={2} className="h-10 w-20" value={d.bracketSize} disabled={seeded} onChange={(ev) => onChange({ bracketSize: ev.target.value })} />
-          </Field>
+          <Stepper label="Teams in the bracket" value={d.bracketSize} step={1} min={2} max={64} disabled={seeded} onChange={(bracketSize) => onChange({ bracketSize })} />
         )}
         {hasBracket && (
           <Field label="Elimination">
             <Select
-              className="h-10"
+              className="h-12 text-lg"
               value={d.bracketType}
               disabled={scheduled}
               onChange={(ev) => {
@@ -340,11 +573,9 @@ function FormatSettings({
         {hasBracket && d.bracketType === 'single' && (
           <Check label="Bronze match" checked={d.thirdPlace} disabled={scheduled} onChange={(thirdPlace) => onChange({ thirdPlace })} />
         )}
-        {hasBracket && d.bracketType === 'double' && (
-          <Check label="Reset final" checked={d.gfReset} disabled={scheduled} onChange={(gfReset) => onChange({ gfReset })} />
-        )}
+        {hasBracket && d.bracketType === 'double' && <Check label="Reset final" checked={d.gfReset} disabled={scheduled} onChange={(gfReset) => onChange({ gfReset })} />}
       </div>
-      <p className="text-sm">
+      <p>
         {[
           `${teams} teams`,
           hasPools && (swiss ? `${f.max_rounds ?? '?'} Swiss rounds` : pools),
@@ -357,7 +588,7 @@ function FormatSettings({
           .join(' · ')}
       </p>
       {problems.map((p) => (
-        <p key={p as string} className="text-sm text-late">
+        <p key={p as string} className="text-late">
           {p}
         </p>
       ))}
@@ -365,7 +596,11 @@ function FormatSettings({
   );
 }
 
-/** The Courts section: a tab per day and the timeline of that day's matches. */
+/**
+ * The Courts section: a tab per day and the timeline of that day's matches.
+ * With `onShift`, a division's matches can be dragged earlier or later, which
+ * moves its start time by that much.
+ */
 export function CourtsView({
   plan,
   courts,
@@ -373,6 +608,8 @@ export function CourtsView({
   closes,
   color,
   divisions,
+  onShift,
+  courtNames,
 }: {
   plan: Plan;
   courts: number;
@@ -380,6 +617,9 @@ export function CourtsView({
   closes: string;
   color: Map<string, string>;
   divisions: { id: string; name: string }[];
+  onShift?: (divisionId: string, minutes: number) => void;
+  /** The courts' names, in order; default "Court 1", "Court 2"… */
+  courtNames?: string[];
 }) {
   const [day, setDay] = useState<string | null>(null);
   const dayKey = dayKeyIn(timeZone);
@@ -390,14 +630,14 @@ export function CourtsView({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-3xl">Courts</h3>
         {days.length > 1 && (
-          <div className="flex gap-1 rounded-lg bg-surface-2 p-1" role="tablist">
+          <div className="flex gap-1 rounded-xl bg-surface-2 p-1" role="tablist">
             {days.map((dk) => (
               <button
                 key={dk}
                 role="tab"
                 aria-selected={dk === shownDay}
                 onClick={() => setDay(dk)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium ${dk === shownDay ? 'bg-surface shadow-sm' : 'text-muted'}`}
+                className={`h-11 rounded-lg px-4 font-medium ${dk === shownDay ? 'bg-surface shadow-sm' : 'text-muted'}`}
               >
                 {new Date(`${dk}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
               </button>
@@ -405,6 +645,7 @@ export function CourtsView({
           </div>
         )}
       </div>
+      {onShift && <p className="text-muted">Drag a division’s matches left or right to start it earlier or later.</p>}
       {shownDay ? (
         <Timeline
           plan={plan}
@@ -415,19 +656,21 @@ export function CourtsView({
           timeZone={timeZone}
           closes={closesAtIn(timeZone, closes)(fromZonedInput(`${shownDay}T12:00`, timeZone))}
           divisions={divisions}
+          onShift={onShift}
+          courtNames={courtNames}
         />
       ) : (
         <Empty>No matches yet. Add teams to a division.</Empty>
       )}
-      <p className="text-sm text-muted">
-        A plan, not a promise: players entered in two divisions, no-shows and long games add waits. Bracket times assume
-        pool play ends on schedule; a striped block is a final that may not be needed.
+      <p className="text-muted">
+        A plan, not a promise: players in two divisions, no-shows and long games add waits. A striped block is a final that
+        may not be needed.
       </p>
     </section>
   );
 }
 
-/** "A3" for Pool A round 3, "SF1", "QF2", "W1", "L3", "GF"…: fits a 15-minute block. */
+/** "A3" for Pool A round 3, "SF1", "QF2", "W1", "L3", "GF"…: fits a short block. */
 function shortLabel(label: string) {
   return label
     .replace(/^Pool (\w) · Round (\d+)$/, '$1$2')
@@ -443,7 +686,12 @@ function shortLabel(label: string) {
     .replace(/^Grand Final$/, 'GF');
 }
 
-/** One row per court; each match a block, colored by division. */
+/** Pixels per minute: a 20-minute match is 100px wide. */
+const PPM = 5;
+/** Dragged starts snap to this many minutes. */
+const SNAP = 5;
+
+/** One row per court; each match a block, colored by division. Blocks drag their division earlier or later. */
 function Timeline({
   plan,
   day,
@@ -453,6 +701,8 @@ function Timeline({
   timeZone,
   closes,
   divisions,
+  onShift,
+  courtNames,
 }: {
   plan: Plan;
   day: string;
@@ -462,82 +712,117 @@ function Timeline({
   timeZone: string;
   closes: number;
   divisions: { id: string; name: string }[];
+  onShift?: (divisionId: string, minutes: number) => void;
+  courtNames?: string[];
 }) {
+  // The division being dragged, and how far (pixels).
+  const [drag, setDrag] = useState<{ id: string; x0: number; dx: number } | null>(null);
   const ms = plan.matches.filter((m) => dayKey(m.start) === day);
   if (ms.length === 0) return <Empty>No matches this day.</Empty>;
   const hour = 60 * MIN;
   const from = Math.floor(Math.min(...ms.map((m) => m.start)) / hour) * hour;
   const to = Math.ceil(Math.max(...ms.map((m) => m.end), from + hour) / hour) * hour;
-  const ppm = 3; // pixels per minute
-  const width = ((to - from) / MIN) * ppm;
-  const x = (t: number) => ((t - from) / MIN) * ppm;
+  const width = ((to - from) / MIN) * PPM;
+  const x = (t: number) => ((t - from) / MIN) * PPM;
   const name = new Map(divisions.map((e) => [e.id, e.name]));
   const ticks = Array.from({ length: (to - from) / (30 * MIN) + 1 }, (_, i) => from + i * 30 * MIN);
+  const dragMinutes = drag ? Math.round(drag.dx / PPM / SNAP) * SNAP : 0;
 
   return (
     <Card className="overflow-hidden p-0">
-      <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-sm">
-        {divisions.map((e) => (
-          <span key={e.id} className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm" style={{ background: color.get(e.id) }} aria-hidden />
-            {e.name}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-border px-4 py-3">
+        {drag ? (
+          <span className="text-lg font-semibold">
+            {name.get(drag.id)}: {dragMinutes === 0 ? 'no change' : `${Math.abs(dragMinutes)} min ${dragMinutes < 0 ? 'earlier' : 'later'}`}
           </span>
-        ))}
+        ) : (
+          divisions.map((e) => (
+            <span key={e.id} className="flex items-center gap-2">
+              <span className="h-4 w-4 rounded" style={{ background: color.get(e.id) }} aria-hidden />
+              {e.name}
+            </span>
+          ))
+        )}
       </div>
       <div className="flex">
         <div className="shrink-0 border-r border-border bg-surface-2">
-          <div className="h-8" />
+          <div className="h-10" />
           {Array.from({ length: courts }, (_, i) => (
-            <div key={i} className="flex h-11 items-center px-3 font-display text-lg font-bold whitespace-nowrap uppercase">
-              Court {i + 1}
+            <div key={i} className="flex h-16 items-center px-4 font-display text-xl font-bold whitespace-nowrap uppercase">
+              {courtNames?.[i] ?? `Court ${i + 1}`}
             </div>
           ))}
         </div>
         <div className="overflow-x-auto">
           <div className="relative" style={{ width }}>
-            <div className="relative h-8 border-b border-border">
+            <div className="relative h-10 border-b border-border">
               {ticks.map((t) => (
                 <span
                   key={t}
-                  className={`absolute top-1.5 text-xs whitespace-nowrap text-muted ${t === from ? 'pl-1' : '-translate-x-1/2'}`}
+                  className={`absolute top-2 text-sm whitespace-nowrap text-muted ${t === from ? 'pl-1' : '-translate-x-1/2'}`}
                   style={{ left: x(t) }}
                 >
-                  {(t - from) % hour === 0 ? formatTime(new Date(t).toISOString(), timeZone) : ''}
+                  {formatTime(new Date(t).toISOString(), timeZone)}
                 </span>
               ))}
             </div>
             {ticks.map((t) => (
               <span
                 key={`line-${t}`}
-                className={`absolute top-8 bottom-0 w-px ${(t - from) % hour === 0 ? 'bg-border' : 'bg-border/50'}`}
+                className={`absolute top-10 bottom-0 w-px ${(t - from) % hour === 0 ? 'bg-border' : 'bg-border/50'}`}
                 style={{ left: x(t) }}
                 aria-hidden
               />
             ))}
             {closes > from && closes < to && (
-              <span className="absolute top-8 bottom-0 w-0.5 bg-late" style={{ left: x(closes) }} title="Closing time" aria-hidden />
+              <span className="absolute top-10 bottom-0 w-0.5 bg-late" style={{ left: x(closes) }} title="Closing time" aria-hidden />
             )}
             {Array.from({ length: courts }, (_, i) => (
-              <div key={i} className="relative h-11 border-b border-border/60 last:border-0">
+              <div key={i} className="relative h-16 border-b border-border/60 last:border-0">
                 {ms
                   .filter((m) => m.court === i + 1)
                   .map((m) => {
-                    const w = x(m.end) - x(m.start) - 2;
+                    const w = x(m.end) - x(m.start) - 3;
+                    const dragging = drag?.id === m.divisionId;
                     return (
                       <div
                         key={m.id}
-                        className="absolute top-1 bottom-1 overflow-hidden rounded-md px-1.5 text-xs leading-9 font-semibold whitespace-nowrap text-white"
+                        role={onShift ? 'button' : undefined}
+                        aria-label={onShift ? `${name.get(m.divisionId)} ${m.label}: drag to start the division earlier or later` : undefined}
+                        className={`absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded-lg px-2 text-sm font-semibold whitespace-nowrap text-white select-none ${
+                          onShift ? (dragging ? 'z-10 cursor-grabbing opacity-90 shadow-sm' : 'cursor-grab') : ''
+                        }`}
                         style={{
-                          left: x(m.start) + 1,
+                          left: x(m.start) + 1.5,
                           width: w,
+                          transform: dragging ? `translateX(${dragMinutes * PPM}px)` : undefined,
+                          touchAction: onShift ? 'none' : undefined,
                           background: m.optional
                             ? `repeating-linear-gradient(135deg, ${color.get(m.divisionId)}, ${color.get(m.divisionId)} 6px, transparent 6px, transparent 10px)`
                             : color.get(m.divisionId),
                           color: m.optional ? 'var(--text)' : undefined,
                         }}
                         title={`${name.get(m.divisionId)} · ${m.label} · ${formatTime(new Date(m.start).toISOString(), timeZone)}–${formatTime(new Date(m.end).toISOString(), timeZone)}`}
+                        onPointerDown={
+                          onShift
+                            ? (e) => {
+                                e.currentTarget.setPointerCapture(e.pointerId);
+                                setDrag({ id: m.divisionId, x0: e.clientX, dx: 0 });
+                              }
+                            : undefined
+                        }
+                        onPointerMove={onShift ? (e) => drag && setDrag({ ...drag, dx: e.clientX - drag.x0 }) : undefined}
+                        onPointerUp={
+                          onShift
+                            ? () => {
+                                if (drag && dragMinutes !== 0) onShift(drag.id, dragMinutes);
+                                setDrag(null);
+                              }
+                            : undefined
+                        }
+                        onPointerCancel={() => setDrag(null)}
                       >
-                        {w > 22 ? shortLabel(m.label) : ''}
+                        {w > 26 ? shortLabel(m.label) : ''}
                       </div>
                     );
                   })}

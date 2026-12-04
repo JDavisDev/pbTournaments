@@ -2,7 +2,7 @@
 
 import { use, useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
-import { MessageComposer, type Recipient } from '@/components/MessageComposer';
+import { DivisionMessage } from './DivisionMessage';
 import { Badge, Card, Empty, Input, Spinner } from '@/components/ui';
 import { getEvents, getTextLog, getTournament } from '@/lib/api';
 import { textingAvailable } from '@/lib/config';
@@ -117,11 +117,6 @@ export function Messages({ params }: { params: Promise<{ id: string }> }) {
   if (!data || staff.data === undefined) return <Spinner />;
   if (!staff.data) return <Empty>Messages are for this tournament’s directors.</Empty>;
 
-  const recipients: Recipient[] = [
-    { scope: 'everyone', target: null, label: 'Everyone' },
-    { scope: 'not_checked_in', target: null, label: 'Everyone not checked in yet' },
-    ...data.events.map((e) => ({ scope: 'event' as const, target: e.id, label: e.name })),
-  ];
   const testModes = [modes.data?.texts === 'log' ? 'texts' : '', modes.data?.email === 'log' ? 'emails' : ''].filter(Boolean);
 
   return (
@@ -129,7 +124,7 @@ export function Messages({ params }: { params: Promise<{ id: string }> }) {
       <aside className="flex flex-col gap-3">
         <Card className="p-5">
           <h2 className="mb-3 text-2xl">New message</h2>
-          <MessageComposer tournamentId={id} recipients={recipients} onSent={reload} />
+          <DivisionMessage tournament={data.tournament} events={data.events} onSent={reload} />
           <p className="mt-3 text-xs text-muted">
             For one team or player, use Team actions on the Players page.{textingAvailable && ' Texts only go to players who opted in.'}
           </p>
