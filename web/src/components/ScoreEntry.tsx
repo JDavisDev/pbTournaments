@@ -14,6 +14,7 @@ export function ScoreEntry({
   rules,
   initial,
   confirmLabel = 'Confirm score',
+  initialStep = 'enter',
   onCancel,
   onSubmit,
 }: {
@@ -22,6 +23,8 @@ export function ScoreEntry({
   rules: ScoringRules;
   initial?: [number, number][] | null;
   confirmLabel?: string;
+  /** 'confirm': open on the tap-the-winner step with `initial` filled in (the score preview page). */
+  initialStep?: 'enter' | 'confirm';
   onCancel?: () => void;
   onSubmit: (games: [number, number][]) => Promise<unknown>;
 }) {
@@ -29,7 +32,7 @@ export function ScoreEntry({
   const [scores, setScores] = useState<string[][]>(() =>
     [0, 1].map((t) => Array.from({ length: rules.bestOf }, (_, g) => (initial?.[g] ? String(initial[g][t]) : ''))),
   );
-  const [step, setStep] = useState<'enter' | 'confirm'>('enter');
+  const [step, setStep] = useState<'enter' | 'confirm'>(initialStep);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -201,7 +204,7 @@ export function ScoreEntry({
           </Button>
         )}
         <Button type="submit" variant="primary" className="h-12">
-          Review score
+          Submit
         </Button>
       </div>
     </form>
