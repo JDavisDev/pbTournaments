@@ -169,6 +169,91 @@ function CourtPicker({ names, value, onChange }: { names: string[]; value: numbe
   );
 }
 
+/**
+ * The courts each round of a division needs to play all at once: its planned
+ * matches grouped by round (every pool's round 1 together, then the bracket
+ * round by round; the final and bronze together). Pool rounds that need the
+ * same number in a row read as one ("Rounds 1–5"). A final that may not be
+ * needed is left out.
+ */
+function courtsPerRound(plan: Plan, divisionId: string): { title: string; courts: number }[] {
+  const groups = new Map<string, { title: string; courts: number; first: number; pool: number | null }>();
+  for (const m of plan.matches) {
+    if (m.divisionId !== divisionId || m.optional) continue;
+    let key: string;
+    let title: string;
+    let pool: number | null = null;
+    const round = m.label.match(/Round (\d+)$/);
+    if (m.stage === 'pool' && round) {
+      pool = Number(round[1]);
+      key = `pool ${pool}`;
+      title = `Round ${pool}`;
+    } else if (m.label === 'Final' || m.label === 'Bronze') {
+      key = 'medals';
+      title = 'Final & bronze';
+    } else {
+      title = m.label.replace(/ #\d+$/, '').replace(/^(Semifinal|Quarterfinal) \d+$/, '$1');
+      key = title;
+    }
+    const g = groups.get(key) ?? { title, courts: 0, first: m.start, pool };
+    g.courts++;
+    g.first = Math.min(g.first, m.start);
+    groups.set(key, g);
+  }
+  // A final alone is just "Final".
+  const medals = groups.get('medals');
+  if (medals && medals.courts === 1) medals.title = 'Final';
+  const ordered = [...groups.values()].sort((a, b) => (a.pool ?? Infinity) - (b.pool ?? Infinity) || a.first - b.first);
+  // Pool rounds in a row needing the same courts read as one.
+  const out: { title: string; courts: number }[] = [];
+  let run: { from: number; to: number; courts: number } | null = null;
+  const flush = () => {
+    if (run) out.push({ title: run.from === run.to ? `Round ${run.from}` : `Rounds ${run.from}–${run.to}`, courts: run.courts });
+    run = null;
+  };
+  for (const g of ordered) {
+    if (g.pool !== null) {
+      if (run && run.courts === g.courts && run.to === g.pool - 1) run.to = g.pool;
+      else {
+        flush();
+        run = { from: g.pool, to: g.pool, courts: g.courts };
+      }
+    } else {
+      flush();
+      out.push({ title: g.title, courts: g.courts });
+    }
+  }
+  flush();
+  return out;
+}
+
+/** Courts each round needs, as boxes; rounds needing more than the division has are marked. */
+function RoundCourts({ rounds, available }: { rounds: { title: string; courts: number }[]; available: number }) {
+  if (rounds.length === 0) return null;
+  const over = rounds.some((r) => r.courts > available);
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="font-medium">Courts each round needs</span>
+      <div className="flex flex-wrap gap-2">
+        {rounds.map((r) => (
+          <span
+            key={r.title}
+            className={`rounded-xl border px-3 py-2 ${r.courts > available ? 'border-called bg-called-soft text-called' : 'border-border bg-surface'}`}
+          >
+            <span className="font-semibold">{r.title}</span>
+            <span className="tnum"> · {r.courts} court{r.courts === 1 ? '' : 's'}</span>
+          </span>
+        ))}
+      </div>
+      {over && (
+        <p className="text-sm text-called">
+          More than its {available} court{available === 1 ? '' : 's'}: those rounds play in waves, which takes longer.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** A result box: label over a big value. */
 function Outcome({ label, value, note, late }: { label: string; value: string; note?: ReactNode; late?: boolean }) {
   return (
@@ -212,61 +297,17 @@ function suggestStarts(rows: PlanRow[], replan: (drafts: Record<string, Draft>) 
   return starts;
 }
 
-/** The most teams this many (by whole numbers) the planner tries for a division. */
-const MOST_TEAMS = 64;
-
-/**
- * For each division, the most teams it could have (the others as they are)
- * with every division still done by closing: a binary search, since more teams
- * never finishes sooner. 'over': it's already past closing as it is.
- */
-function teamsThatFit(rows: PlanRow[], replan: (drafts: Record<string, Draft>) => Plan, closesAt: (ms: number) => number) {
-  const base = Object.fromEntries(rows.map((r) => [r.id, r.draft]));
-  // Nothing may finish after closing, or after it finishes now if it's already late.
-  const now = replan(base);
-  const limit = new Map(now.divisions.map((d) => [d.id, d.end === null ? Infinity : Math.max(d.end, closesAt(d.end))]));
-  const fits = (id: string, teams: number) => {
-    const plan = replan({ ...base, [id]: { ...base[id], teams: String(teams) } });
-    return plan.divisions.every((d) => d.end === null || d.end <= (limit.get(d.id) ?? Infinity));
-  };
-  const result: Record<string, number | 'over'> = {};
-  for (const r of rows) {
-    let lo = Math.max(2, teamsOf(r.draft));
-    const end = now.divisions.find((d) => d.id === r.id)?.end ?? null;
-    if (end !== null && end > closesAt(end)) {
-      result[r.id] = 'over';
-      continue;
-    }
-    let hi = MOST_TEAMS;
-    if (fits(r.id, hi)) {
-      result[r.id] = hi;
-      continue;
-    }
-    while (hi - lo > 1) {
-      const mid = Math.floor((lo + hi) / 2);
-      if (fits(r.id, mid)) lo = mid;
-      else hi = mid;
-    }
-    result[r.id] = lo;
-  }
-  return result;
-}
-
-/** Quick tools: start every division at one time, suggest start times, and how many teams fit. */
+/** Quick tools: start every division at one time, and suggest start times. */
 function PlanTools({
   rows,
   timeZone,
-  closes,
   replan,
   onChangeAll,
-  onFits,
 }: {
   rows: PlanRow[];
   timeZone: string;
-  closes: string;
   replan?: (drafts: Record<string, Draft>) => Plan;
   onChangeAll: (patches: Record<string, Partial<Draft>>) => void;
-  onFits: (fits: Record<string, number | 'over'>) => void;
 }) {
   const [at, setAt] = useState('08:00');
   const [note, setNote] = useState<string | null>(null);
@@ -297,16 +338,6 @@ function PlanTools({
             }}
           >
             Suggest start times
-          </Button>
-        )}
-        {replan && (
-          <Button
-            onClick={() => {
-              onFits(teamsThatFit(rows, replan, closesAtIn(timeZone, closes)));
-              setNote('Each division shows the most teams it could take, the others as they are, with everything done by closing.');
-            }}
-          >
-            How many teams fit?
           </Button>
         )}
       </div>
@@ -350,21 +381,10 @@ export function DivisionTable({
 }) {
   // The division whose format settings are open.
   const [open, setOpen] = useState<string | null>(null);
-  // How many teams fit, for the plan it was worked out on (any change hides it).
-  const [fits, setFits] = useState<{ key: string; result: Record<string, number | 'over'> } | null>(null);
-  const planKey = JSON.stringify([rows.map((r) => r.draft), closes, courtNames.length]);
-  const fitsNow = fits?.key === planKey ? fits.result : null;
   const closesAt = closesAtIn(timeZone, closes);
   return (
     <div className="flex flex-col gap-4">
-      <PlanTools
-        rows={rows}
-        timeZone={timeZone}
-        closes={closes}
-        replan={replan}
-        onChangeAll={onChangeAll}
-        onFits={(result) => setFits({ key: planKey, result })}
-      />
+      <PlanTools rows={rows} timeZone={timeZone} replan={replan} onChangeAll={onChangeAll} />
       {rows.map((row) => {
         const { id, name, draft: d } = row;
         const set = (patch: Partial<Draft>) => onChange(id, patch);
@@ -410,6 +430,11 @@ export function DivisionTable({
 
             <CourtPicker names={courtNames} value={d.courts ?? []} onChange={(courts) => set({ courts })} />
 
+            <RoundCourts
+              rounds={courtsPerRound(plan, id)}
+              available={(d.courts ?? []).filter((n) => n >= 1 && n <= courtNames.length).length || courtNames.length}
+            />
+
             {p && (
               <dl className={`grid gap-2 ${f.format === 'pools_to_bracket' ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'}`}>
                 <Outcome
@@ -420,14 +445,6 @@ export function DivisionTable({
                 {f.format === 'pools_to_bracket' && <Outcome label="Pools done" value={time(p.poolsEnd, timeZone)} />}
                 <Outcome label="Done by" value={time(p.end, timeZone)} late={late} note={late && <span className="text-sm text-late">After closing</span>} />
                 <Outcome label="Matches" value={String(p.matches)} />
-                {fitsNow?.[id] !== undefined && (
-                  <Outcome
-                    label="Fits by closing"
-                    value={fitsNow[id] === 'over' ? 'Over' : `${fitsNow[id] === MOST_TEAMS ? `${MOST_TEAMS}+` : fitsNow[id]} teams`}
-                    late={fitsNow[id] === 'over'}
-                    note={fitsNow[id] === 'over' && <span className="text-sm text-late">Already past closing</span>}
-                  />
-                )}
               </dl>
             )}
 
