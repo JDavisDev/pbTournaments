@@ -13,7 +13,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            App()
+            // Screenshot builds: adb shell am start -n …/.MainActivity --es screen live
+            App(startScreen = intent?.getStringExtra("screen"))
         }
     }
 }

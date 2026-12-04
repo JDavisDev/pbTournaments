@@ -95,6 +95,7 @@ fun SignInScreen() {
 
 @Composable
 private fun Welcome(onSignUp: () -> Unit, onLogIn: () -> Unit) {
+    LightStatusBarIcons()
     Box(Modifier.fillMaxSize().background(BrandDark).safeDrawingPadding()) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp),

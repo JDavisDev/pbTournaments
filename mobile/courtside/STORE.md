@@ -63,12 +63,29 @@ Apple's and Google's reviewers can't receive a sign-in code by email, so give th
 
 Registration fees are for real-world events (tournament entry), which both stores allow paying for outside the app.
 
+## Screenshots and graphics
+
+Ready in `store-assets/`, made from the app with made-up players (no real names):
+
+- `app-store/`: six 1320 × 2868 images (the 6.9-inch iPhone size App Store Connect asks for), each a short headline over the app's screen, in listing order.
+- `google-play/`: the same six screens as phone screenshots (1080 × 1920), `icon-512.png` (the Play icon) and `feature-graphic-1024x500.png`.
+
+To make them again after the app changes:
+
+1. Set `sample.data=true` in `local.properties` (made-up data, signed in as a sample player) and install a debug build on an emulator.
+2. Open each screen with `adb shell am start -S -n com.rocketventuresllc.courtside/.MainActivity --es screen <name>` (welcome, matches, tournaments, tournament, division, live) and take it with `adb exec-out screencap -p`: at 1080 × 1920 for Google Play, and 1080 × 2232 for the App Store frames.
+3. `node store-assets/make-store-images.cjs <path to sharp> <folder with play/ and tall/>` builds the finished images.
+4. Set `sample.data=false` again. **A release build must never have sample data on.**
+
+The App Store images are taken from the Android build (the app's screens are the same shared code), framed without a status bar. Real iPhone captures can replace them later: on an iPhone 16 or 17 Pro Max, or the simulator on an Apple-silicon Mac (`xcrun simctl launch booted com.rocketventuresllc.courtside -screen live` opens a screen the same way).
+
 ## Release checklist
 
 **Both:**
+- [ ] `sample.data=false` in `local.properties`.
 - [ ] Push the database migrations, deploy the website, and set the alert keys (`docs/alerts.md`).
 - [ ] Make the review account (above).
-- [ ] Screenshots: My matches with a match called, Live courts, a division's standings, Tournaments, Check in. Phone sizes: Google Play needs at least two phone screenshots; the App Store needs 6.9-inch iPhone screenshots (1320 × 2868), and accepts them for the smaller sizes.
+- [ ] Upload the screenshots and graphics in `store-assets/` (above).
 
 **Google Play:**
 - [ ] Make an upload key (Android Studio → Build → Generate Signed App Bundle → Create new) and put it in `local.properties` (`release.storeFile`, `release.storePassword`, `release.keyAlias`, `release.keyPassword`). Back the key up.

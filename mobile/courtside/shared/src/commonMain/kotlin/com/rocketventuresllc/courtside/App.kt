@@ -54,8 +54,12 @@ class Navigator {
 
 private enum class Tab(val label: String) { Matches("My matches"), Tournaments("Tournaments") }
 
+/**
+ * startScreen: for screenshot builds (sample data) only, the screen to open:
+ * welcome, matches, tournaments, tournament, division, live, checkin.
+ */
 @Composable
-fun App() {
+fun App(startScreen: String? = null) {
     CourtsideTheme {
         // Sideways, keep everything clear of the camera cutout (the bars handle the top and bottom).
         Surface(
@@ -64,6 +68,10 @@ fun App() {
             ),
             color = MaterialTheme.colorScheme.surface,
         ) {
+            if (sampleData) {
+                if (startScreen == "welcome") SignInScreen() else SignedIn(startScreen)
+                return@Surface
+            }
             if (!backendConfigured) {
                 Column(Modifier.safeDrawingPadding().padding(24.dp)) {
                     Text("Not set up yet", style = MaterialTheme.typography.headlineMedium)
@@ -87,9 +95,20 @@ fun App() {
 }
 
 @Composable
-private fun SignedIn() {
-    val nav = remember { Navigator() }
-    var tab by rememberSaveable { mutableStateOf(Tab.Matches) }
+private fun SignedIn(startScreen: String? = null) {
+    val nav = remember {
+        Navigator().apply {
+            // Screenshot builds open straight onto a screen.
+            if (sampleData && startScreen in setOf("tournament", "division", "live", "checkin")) {
+                open(Route.Tournament(Sample.LIVE, "Fall Classic"))
+                when (startScreen) {
+                    "division" -> open(Route.Division(Sample.LIVE, Division(Sample.MENS, "Men's 3.5", startedAt = "2026-01-01T00:00:00Z")))
+                    "live" -> open(Route.LiveCourts(Sample.LIVE, "Fall Classic"))
+                }
+            }
+        }
+    }
+    var tab by rememberSaveable { mutableStateOf(if (sampleData && startScreen == "tournaments") Tab.Tournaments else Tab.Matches) }
     SystemBack(enabled = nav.stack.isNotEmpty()) { nav.back() }
     MatchAlertsSetup()
 

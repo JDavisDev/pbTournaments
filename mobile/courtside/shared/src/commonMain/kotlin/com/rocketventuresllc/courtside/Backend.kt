@@ -92,7 +92,7 @@ suspend fun signOut() {
     supabase.auth.signOut()
 }
 
-fun signedInEmail(): String? = supabase.auth.currentUserOrNull()?.email
+fun signedInEmail(): String? = if (sampleData) Sample.EMAIL else supabase.auth.currentUserOrNull()?.email
 
 // What the player sees.
 
@@ -223,14 +223,14 @@ data class QueuedMatch(
 )
 
 suspend fun myRegistrations(): List<MyRegistration> =
-    supabase.postgrest.rpc("my_registrations").decodeList()
+    if (sampleData) Sample.registrations else supabase.postgrest.rpc("my_registrations").decodeList()
 
 /** The signed-in player's teams in a tournament (not withdrawn). */
 suspend fun myTeams(tournamentId: String): List<String> =
-    supabase.postgrest.rpc("my_teams", buildJsonObject { put("p_tournament", tournamentId) }).decodeList()
+    if (sampleData) Sample.teams(tournamentId) else supabase.postgrest.rpc("my_teams", buildJsonObject { put("p_tournament", tournamentId) }).decodeList()
 
 suspend fun matchesFor(tournamentId: String, teamIds: List<String>): List<Match> =
-    supabase.from("match_details").select {
+    if (sampleData) Sample.myMatches(tournamentId) else supabase.from("match_details").select {
         filter {
             eq("tournament_id", tournamentId)
             or {
@@ -241,11 +241,11 @@ suspend fun matchesFor(tournamentId: String, teamIds: List<String>): List<Match>
     }.decodeList()
 
 suspend fun upNext(tournamentId: String): List<QueuedMatch> =
-    supabase.postgrest.rpc("up_next", buildJsonObject { put("p_tournament", tournamentId) }).decodeList()
+    if (sampleData) Sample.queue(tournamentId) else supabase.postgrest.rpc("up_next", buildJsonObject { put("p_tournament", tournamentId) }).decodeList()
 
 /** Courtside tournaments taking sign-ups or being played (not archived or practice ones). */
 suspend fun openTournaments(): List<TournamentInfo> =
-    supabase.from("tournaments").select {
+    if (sampleData) Sample.tournaments else supabase.from("tournaments").select {
         filter {
             isIn("status", listOf("registration", "live"))
             exact("archived_at", null)
@@ -257,36 +257,36 @@ suspend fun openTournaments(): List<TournamentInfo> =
 
 /** Tournaments on other sites that haven't ended by `today` (YYYY-MM-DD). */
 suspend fun listings(today: String): List<Listing> =
-    supabase.from("tournament_listings").select {
+    if (sampleData) Sample.listings else supabase.from("tournament_listings").select {
         filter { gte("last_day", today) }
         order("starts_on", Order.ASCENDING)
         limit(200)
     }.decodeList()
 
 suspend fun tournament(id: String): TournamentInfo =
-    supabase.from("tournaments").select { filter { eq("id", id) } }.decodeSingle()
+    if (sampleData) Sample.tournament(id) else supabase.from("tournaments").select { filter { eq("id", id) } }.decodeSingle()
 
 suspend fun divisions(tournamentId: String): List<Division> =
-    supabase.from("events").select {
+    if (sampleData) Sample.divisions(tournamentId) else supabase.from("events").select {
         filter { eq("tournament_id", tournamentId) }
         order("sort_order", Order.ASCENDING)
     }.decodeList()
 
 suspend fun courtBoard(tournamentId: String): List<CourtNow> =
-    supabase.from("court_board").select {
+    if (sampleData) Sample.courts(tournamentId) else supabase.from("court_board").select {
         filter { eq("tournament_id", tournamentId) }
         order("sort_order", Order.ASCENDING)
     }.decodeList()
 
 suspend fun standings(eventId: String): List<Standing> =
-    supabase.from("standings").select {
+    if (sampleData) Sample.standings(eventId) else supabase.from("standings").select {
         filter { eq("event_id", eventId) }
         order("pool", Order.ASCENDING)
         order("pool_rank", Order.ASCENDING)
     }.decodeList()
 
 suspend fun divisionMatches(eventId: String): List<Match> =
-    supabase.from("match_details").select {
+    if (sampleData) Sample.divisionMatches(eventId) else supabase.from("match_details").select {
         filter { eq("event_id", eventId) }
         order("queue_seq", Order.ASCENDING)
     }.decodeList()
