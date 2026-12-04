@@ -42,7 +42,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -156,13 +164,25 @@ fun Mark(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** A form screen: a back arrow, a heading, the fields. */
+/**
+ * A form screen: a back arrow, a heading, the fields. The whole screen
+ * scrolls, with room for the keyboard while it's up (so nothing hides behind
+ * it), and tapping anywhere outside a box puts the keyboard away.
+ */
 @Composable
 private fun FormScreen(title: String, subtitle: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     SystemBack(enabled = true, onBack = onBack)
+    val focus = LocalFocusManager.current
     DetailScreen("", onBack) { frame ->
         Column(
-            Modifier.fillMaxSize().padding(frame).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+            Modifier
+                .fillMaxSize()
+                .padding(frame)
+                .consumeWindowInsets(frame)
+                .imePadding()
+                .pointerInput(Unit) { detectTapGestures(onTap = { focus.clearFocus() }) }
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(title, style = MaterialTheme.typography.headlineLarge)
@@ -189,16 +209,42 @@ private class Request {
     var error by mutableStateOf<String?>(null)
 }
 
+/** next: true when another box follows (the keyboard's Next goes there); otherwise Done puts the keyboard away. */
 @Composable
-private fun EmailField(value: String, onChange: (String) -> Unit) {
+private fun EmailField(value: String, onChange: (String) -> Unit, next: Boolean = false) {
+    val focus = LocalFocusManager.current
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text("Email") },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Email,
+            autoCorrectEnabled = false,
+            imeAction = if (next) ImeAction.Next else ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(
+            onNext = { focus.moveFocus(FocusDirection.Next) },
+            onDone = { focus.clearFocus() },
+        ),
         shape = MaterialTheme.shapes.small,
         modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** A name box: capital letters, and Next goes on to the following box. */
+@Composable
+private fun NameField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier) {
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }),
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier,
     )
 }
 
@@ -223,10 +269,10 @@ private fun SignUpForm(onBack: () -> Unit, onLogIn: () -> Unit, onSent: (String,
 
     FormScreen("Create your account", "No password needed: we’ll email you a 6-digit code.", onBack) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(first, { first = it }, label = { Text("First name") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f))
-            OutlinedTextField(last, { last = it }, label = { Text("Last name") }, singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f))
+            NameField("First name", first, { first = it }, Modifier.weight(1f))
+            NameField("Last name", last, { last = it }, Modifier.weight(1f))
         }
-        EmailField(email) { email = it }
+        EmailField(email, { email = it })
         Row(verticalAlignment = Alignment.Top) {
             Checkbox(agreed, { agreed = it })
             Text(
@@ -282,12 +328,15 @@ private fun LogInForm(onBack: () -> Unit, onSignUp: () -> Unit, onSent: (String)
         if (usePassword) "Log in with the password you set on the website." else "Use the email you registered with. We’ll email you a 6-digit code.",
         onBack,
     ) {
-        EmailField(email) { email = it }
+        val focus = LocalFocusManager.current
+        EmailField(email, { email = it }, next = usePassword)
         if (usePassword) {
             androidx.compose.material3.OutlinedSecureTextField(
                 state = password,
                 label = { Text("Password") },
                 shape = MaterialTheme.shapes.small,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                onKeyboardAction = { focus.clearFocus() },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -334,6 +383,7 @@ private fun CodeForm(email: String, newName: Pair<String, String>?, onBack: () -
     val scope = rememberCoroutineScope()
     val request = remember { Request() }
     var code by remember { mutableStateOf("") }
+    val focus = LocalFocusManager.current
     FormScreen("Check your email", "Enter the 6-digit code we sent to $email. It can take a minute; check your spam folder too.", onBack) {
         OutlinedTextField(
             value = code,
@@ -343,6 +393,7 @@ private fun CodeForm(email: String, newName: Pair<String, String>?, onBack: () -
             textStyle = MaterialTheme.typography.headlineSmall,
             shape = MaterialTheme.shapes.small,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
             modifier = Modifier.fillMaxWidth(),
         )
         request.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
