@@ -5,7 +5,7 @@
 // − / + controls, the quick tools (start everyone at one time, suggest start
 // times), the summary tiles, and the courts timeline, where a division's
 // matches can be dragged earlier or later.
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { Badge, Button, Card, Check, Empty, Field, Input, Select } from '@/components/ui';
 import { advanceRule, formatSummary, formatTime, fromZonedInput, roundRobinName, toZonedInput } from '@/lib/format';
 import type { Plan } from '@/lib/planner';
@@ -613,10 +613,21 @@ function FormatSettings({
   );
 }
 
+/** A mouse or trackpad (not a touch screen): where dragging on the timeline is easy. */
+const finePointer = '(pointer: fine)';
+const onPointerKindChange = (change: () => void) => {
+  const query = matchMedia(finePointer);
+  query.addEventListener('change', change);
+  return () => query.removeEventListener('change', change);
+};
+const useFinePointer = () => useSyncExternalStore(onPointerKindChange, () => matchMedia(finePointer).matches, () => false);
+
 /**
  * The Courts section: a tab per day and the timeline of that day's matches.
  * With `onShift`, a division's matches can be dragged earlier or later, which
- * moves its start time by that much.
+ * moves its start time by that much: with a mouse or trackpad only. On touch
+ * screens the timeline is to look at (and scroll), and the − / + buttons move
+ * start times.
  */
 export function CourtsView({
   plan,
@@ -639,6 +650,7 @@ export function CourtsView({
   courtNames?: string[];
 }) {
   const [day, setDay] = useState<string | null>(null);
+  const draggable = useFinePointer() && !!onShift;
   const dayKey = dayKeyIn(timeZone);
   const days = [...new Set(plan.matches.map((m) => dayKey(m.start)))].sort();
   const shownDay = day && days.includes(day) ? day : days[0];
@@ -662,7 +674,13 @@ export function CourtsView({
           </div>
         )}
       </div>
-      {onShift && <p className="text-muted">Drag a division’s matches left or right to start it earlier or later.</p>}
+      {onShift && (
+        <p className="text-muted">
+          {draggable
+            ? 'Drag a division’s matches left or right to start it earlier or later.'
+            : 'Move a division’s start with its −15 and +15 buttons below.'}
+        </p>
+      )}
       {shownDay ? (
         <Timeline
           plan={plan}
@@ -673,7 +691,7 @@ export function CourtsView({
           timeZone={timeZone}
           closes={closesAtIn(timeZone, closes)(fromZonedInput(`${shownDay}T12:00`, timeZone))}
           divisions={divisions}
-          onShift={onShift}
+          onShift={draggable ? onShift : undefined}
           courtNames={courtNames}
         />
       ) : (
