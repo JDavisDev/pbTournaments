@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Courtside mark (web/src/app/icon.svg), centered in the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="31"
+        android:translateY="39.625"
+        android:scaleX="0.23958"
+        android:scaleY="0.23958">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M0,65 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z M90,0 L148,0 L101,120 L43,120 Z M150,65 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z" />
+    </group>
+</vector>

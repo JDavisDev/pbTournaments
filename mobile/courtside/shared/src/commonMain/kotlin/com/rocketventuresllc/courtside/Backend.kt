@@ -1,0 +1,436 @@
+package com.rocketventuresllc.courtside
+
+// The same Supabase project as the website, through the same database
+// functions and views (docs/api.md at the repo root is the spec). All the
+// rules live in the database, so the app only reads and asks.
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.OtpType
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.OTP
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.serializer.KotlinXSerializer
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonArray
+
+/** Work that should finish even when the screen that started it goes away. */
+val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+
+/** False until supabase.url and supabase.key are set in local.properties. */
+val backendConfigured = Config.SUPABASE_URL.isNotBlank() && Config.SUPABASE_KEY.isNotBlank()
+
+val supabase by lazy {
+    createSupabaseClient(Config.SUPABASE_URL, Config.SUPABASE_KEY) {
+        // The views have more columns than the app reads.
+        defaultSerializer = KotlinXSerializer(Json { ignoreUnknownKeys = true; coerceInputValues = true })
+        install(Auth)
+        install(Postgrest)
+    }
+}
+
+// Sign-in: the same 6-digit email code as the website, or a password for
+// accounts that set one there. Sign-up sends a code that makes the account.
+// captchaToken: from TurnstileView, when Supabase's bot protection is on.
+
+/** createUser: false to log in only (an email with no account is refused). data: a new account's details. */
+suspend fun sendEmailCode(email: String, captchaToken: String?, createUser: Boolean, data: JsonObject? = null) {
+    supabase.auth.signInWith(OTP) {
+        this.email = email
+        this.createUser = createUser
+        this.captchaToken = captchaToken
+        if (data != null) this.data = data
+    }
+}
+
+suspend fun signInWithPassword(email: String, password: String, captchaToken: String?) {
+    supabase.auth.signInWith(Email) {
+        this.email = email
+        this.password = password
+        this.captchaToken = captchaToken
+    }
+}
+
+/** After signing up: their name on a new profile. An existing profile is left alone. */
+suspend fun saveNameIfNew(firstName: String, lastName: String) {
+    val profile = supabase.postgrest.rpc("get_my_profile").decodeAsOrNull<JsonObject>()
+    val hasName = profile?.get("first_name")?.jsonPrimitive?.contentOrNull.isNullOrBlank().not()
+    if (hasName) return
+    supabase.postgrest.rpc(
+        "save_my_profile",
+        buildJsonObject {
+            put("p_profile", buildJsonObject {
+                put("first_name", firstName)
+                put("last_name", lastName)
+            })
+        },
+    )
+}
+
+suspend fun verifyEmailCode(email: String, code: String) {
+    supabase.auth.verifyEmailOtp(type = OtpType.Email.EMAIL, email = email, token = code)
+}
+
+/** Signs out; this phone stops getting the account's match alerts first. */
+suspend fun signOut() {
+    pushToken?.let { runCatching { deletePushToken(it) } }
+    supabase.auth.signOut()
+}
+
+fun signedInEmail(): String? = supabase.auth.currentUserOrNull()?.email
+
+// What the player sees.
+
+/** One of their registrations (my_registrations). */
+@Serializable
+data class MyRegistration(
+    @SerialName("registration_id") val registrationId: String,
+    @SerialName("tournament_id") val tournamentId: String,
+    @SerialName("tournament_name") val tournamentName: String,
+    @SerialName("starts_on") val startsOn: String,
+    val status: String,
+    val events: List<String> = emptyList(),
+)
+
+/** A match, from the match_details view. Teams are team1 and team2; games are [team1, team2] points. */
+@Serializable
+data class Match(
+    val id: String,
+    @SerialName("tournament_id") val tournamentId: String,
+    @SerialName("event_name") val eventName: String,
+    val label: String = "",
+    val status: String,
+    @SerialName("team1_id") val team1Id: String? = null,
+    @SerialName("team1_name") val team1Name: String = "",
+    @SerialName("team2_id") val team2Id: String? = null,
+    @SerialName("team2_name") val team2Name: String = "",
+    @SerialName("court_name") val courtName: String? = null,
+    val games: List<List<Int>>? = null,
+    @SerialName("winner_team_id") val winnerTeamId: String? = null,
+    val forfeit: Boolean = false,
+    @SerialName("best_of") val bestOf: Int = 1,
+    @SerialName("games_to") val gamesTo: Int = 11,
+    @SerialName("format_text") val formatText: String = "",
+    /** The engine's call order (a number). */
+    @SerialName("queue_seq") val queueSeq: Double? = null,
+    @SerialName("event_id") val eventId: String = "",
+    val stage: String = "pool",
+    val side: String = "main",
+    val round: Int = 0,
+    val position: Int = 0,
+    @SerialName("pool_letter") val poolLetter: String? = null,
+    @SerialName("is_bye") val isBye: Boolean = false,
+)
+
+/** A tournament run on Courtside (the tournaments table; public once out of draft). */
+@Serializable
+data class TournamentInfo(
+    val id: String,
+    val name: String,
+    @SerialName("starts_on") val startsOn: String,
+    val status: String,
+    val location: String? = null,
+    val state: String? = null,
+    val details: String? = null,
+    val announcement: String? = null,
+    val simple: Boolean = false,
+    @SerialName("is_demo") val isDemo: Boolean = false,
+    @SerialName("registration_reopened") val registrationReopened: Boolean = false,
+    @SerialName("registration_closes_at") val registrationClosesAt: String? = null,
+) {
+    val place: String get() = listOfNotNull(location, state).filter { it.isNotBlank() }.joinToString(", ")
+}
+
+/** A division (the events table). */
+@Serializable
+data class Division(
+    val id: String,
+    val name: String,
+    val kind: String = "doubles",
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("finalized_at") val finalizedAt: String? = null,
+)
+
+/** A court and what's on it now (the court_board view). */
+@Serializable
+data class CourtNow(
+    @SerialName("court_name") val courtName: String,
+    @SerialName("out_of_service") val outOfService: Boolean = false,
+    @SerialName("match_id") val matchId: String? = null,
+    @SerialName("event_name") val eventName: String? = null,
+    @SerialName("team1_name") val team1Name: String? = null,
+    @SerialName("team2_name") val team2Name: String? = null,
+    val label: String? = null,
+    @SerialName("started_at") val startedAt: String? = null,
+)
+
+/** A team's line in its pool (the standings view). */
+@Serializable
+data class Standing(
+    val pool: Int,
+    @SerialName("pool_letter") val poolLetter: String? = null,
+    @SerialName("team_id") val teamId: String,
+    @SerialName("team_name") val teamName: String,
+    val played: Int = 0,
+    val wins: Int = 0,
+    val losses: Int = 0,
+    @SerialName("point_diff") val pointDiff: Int = 0,
+    @SerialName("pool_rank") val poolRank: Int = 0,
+)
+
+/** A tournament that takes sign-ups on another site (tournament_listings). */
+@Serializable
+data class Listing(
+    val id: String,
+    val name: String,
+    @SerialName("starts_on") val startsOn: String,
+    @SerialName("ends_on") val endsOn: String? = null,
+    val venue: String? = null,
+    val city: String = "",
+    val state: String = "",
+    @SerialName("signup_url") val signupUrl: String,
+    @SerialName("price_cents") val priceCents: Int? = null,
+)
+
+/** A match waiting for a court (up_next): queue_rank is its place in line. */
+@Serializable
+data class QueuedMatch(
+    @SerialName("match_id") val matchId: String,
+    @SerialName("queue_rank") val queueRank: Int,
+    /** Null: it goes on the next free court. */
+    @SerialName("blocked_reason") val blockedReason: String? = null,
+    @SerialName("event_name") val eventName: String = "",
+    val label: String = "",
+    @SerialName("team1_name") val team1Name: String = "",
+    @SerialName("team2_name") val team2Name: String = "",
+    /** A final waiting for the Main court: its name. */
+    @SerialName("waiting_for_court") val waitingForCourt: String? = null,
+)
+
+suspend fun myRegistrations(): List<MyRegistration> =
+    supabase.postgrest.rpc("my_registrations").decodeList()
+
+/** The signed-in player's teams in a tournament (not withdrawn). */
+suspend fun myTeams(tournamentId: String): List<String> =
+    supabase.postgrest.rpc("my_teams", buildJsonObject { put("p_tournament", tournamentId) }).decodeList()
+
+suspend fun matchesFor(tournamentId: String, teamIds: List<String>): List<Match> =
+    supabase.from("match_details").select {
+        filter {
+            eq("tournament_id", tournamentId)
+            or {
+                isIn("team1_id", teamIds)
+                isIn("team2_id", teamIds)
+            }
+        }
+    }.decodeList()
+
+suspend fun upNext(tournamentId: String): List<QueuedMatch> =
+    supabase.postgrest.rpc("up_next", buildJsonObject { put("p_tournament", tournamentId) }).decodeList()
+
+/** Courtside tournaments taking sign-ups or being played (not archived or practice ones). */
+suspend fun openTournaments(): List<TournamentInfo> =
+    supabase.from("tournaments").select {
+        filter {
+            isIn("status", listOf("registration", "live"))
+            exact("archived_at", null)
+            eq("is_demo", false)
+        }
+        order("starts_on", Order.ASCENDING)
+        limit(100)
+    }.decodeList()
+
+/** Tournaments on other sites that haven't ended by `today` (YYYY-MM-DD). */
+suspend fun listings(today: String): List<Listing> =
+    supabase.from("tournament_listings").select {
+        filter { gte("last_day", today) }
+        order("starts_on", Order.ASCENDING)
+        limit(200)
+    }.decodeList()
+
+suspend fun tournament(id: String): TournamentInfo =
+    supabase.from("tournaments").select { filter { eq("id", id) } }.decodeSingle()
+
+suspend fun divisions(tournamentId: String): List<Division> =
+    supabase.from("events").select {
+        filter { eq("tournament_id", tournamentId) }
+        order("sort_order", Order.ASCENDING)
+    }.decodeList()
+
+suspend fun courtBoard(tournamentId: String): List<CourtNow> =
+    supabase.from("court_board").select {
+        filter { eq("tournament_id", tournamentId) }
+        order("sort_order", Order.ASCENDING)
+    }.decodeList()
+
+suspend fun standings(eventId: String): List<Standing> =
+    supabase.from("standings").select {
+        filter { eq("event_id", eventId) }
+        order("pool", Order.ASCENDING)
+        order("pool_rank", Order.ASCENDING)
+    }.decodeList()
+
+suspend fun divisionMatches(eventId: String): List<Match> =
+    supabase.from("match_details").select {
+        filter { eq("event_id", eventId) }
+        order("queue_seq", Order.ASCENDING)
+    }.decodeList()
+
+// Match alerts ------------------------------------------------------------------
+
+/** This phone's push token once it's saved for the account, to remove it on sign-out. */
+var pushToken: String? = null
+    private set
+
+/** platform: "android" (Firebase) or "ios" (Apple). Only while signed in. */
+suspend fun savePushToken(token: String, platform: String) {
+    if (supabase.auth.currentSessionOrNull() == null) return
+    supabase.postgrest.rpc("save_app_push_token", buildJsonObject {
+        put("p_token", token)
+        put("p_platform", platform)
+    })
+    pushToken = token
+}
+
+suspend fun deletePushToken(token: String) {
+    supabase.postgrest.rpc("delete_app_push_token", buildJsonObject { put("p_token", token) })
+    if (pushToken == token) pushToken = null
+}
+
+// Self check-in (the desk's QR code, /k/<code>) ----------------------------------
+
+@Serializable
+data class SelfCheckinInfo(
+    @SerialName("tournament_id") val tournamentId: String,
+    @SerialName("tournament_name") val tournamentName: String,
+)
+
+/** One of the signed-in account's players in the tournament (my_self_checkin). */
+@Serializable
+data class SelfCheckinPlayer(
+    @SerialName("player_id") val playerId: String,
+    @SerialName("first_name") val firstName: String,
+    @SerialName("last_name") val lastName: String,
+    val teams: List<String> = emptyList(),
+    @SerialName("checked_in") val checkedIn: Boolean = false,
+)
+
+/** The code in a scanned QR: the link "…/k/<code>", or the code itself. */
+fun checkinCode(scanned: String): String? {
+    val text = scanned.trim()
+    Regex("/k/([A-Za-z0-9_-]+)").find(text)?.let { return it.groupValues[1] }
+    return text.takeIf { Regex("^[A-Za-z0-9_-]{4,64}$").matches(it) }
+}
+
+/** Null when self check-in is off (or the code is wrong). */
+suspend fun selfCheckinInfo(code: String): SelfCheckinInfo? =
+    supabase.postgrest.rpc("self_checkin_info", buildJsonObject { put("p_code", code) }).decodeAsOrNull()
+
+suspend fun mySelfCheckin(code: String): List<SelfCheckinPlayer> =
+    supabase.postgrest.rpc("my_self_checkin", buildJsonObject { put("p_code", code) }).decodeList()
+
+suspend fun selfCheckIn(code: String, playerId: String) {
+    supabase.postgrest.rpc("self_check_in", buildJsonObject {
+        put("p_code", code)
+        put("p_player", playerId)
+        put("p_checked_in", true)
+    })
+}
+
+// Profile and account -------------------------------------------------------------
+
+/** The signed-in account's details (get_my_profile), or null before they've saved any. */
+suspend fun myProfile(): JsonObject? = supabase.postgrest.rpc("get_my_profile").decodeAsOrNull<JsonObject>()
+
+/** Saves every field (save_my_profile replaces them all). */
+suspend fun saveProfile(profile: JsonObject) {
+    supabase.postgrest.rpc("save_my_profile", buildJsonObject { put("p_profile", profile) })
+}
+
+suspend fun setPassword(password: String) {
+    supabase.auth.updateUser { this.password = password }
+}
+
+/** Deletes the account through the website (it needs the server's key), then signs out. */
+suspend fun deleteAccount() {
+    val session = supabase.auth.currentSessionOrNull() ?: error("Log in first")
+    val client = io.ktor.client.HttpClient()
+    try {
+        val res = client.post(siteUrl("/api/account/delete")) {
+            header("authorization", "Bearer ${session.accessToken}")
+        }
+        if (res.status.value !in 200..299) {
+            val text = res.bodyAsText()
+            val message = runCatching { Json.parseToJsonElement(text).jsonObjectOrNull?.get("error")?.jsonPrimitive?.contentOrNull }.getOrNull()
+            error(message ?: "Couldn’t delete the account (${res.status.value}). Try again, or delete it on the website.")
+        }
+    } finally {
+        client.close()
+    }
+    pushToken = null
+    runCatching { supabase.auth.signOut() }
+}
+
+private val kotlinx.serialization.json.JsonElement.jsonObjectOrNull get() = this as? JsonObject
+
+/** A page on the website, e.g. "/t/<id>/register". */
+fun siteUrl(path: String) = Config.SITE_URL + path
+
+/** Finishes the match and frees the court. games: [team1, team2] points per game. */
+suspend fun reportScore(matchId: String, games: List<Pair<Int, Int>>) {
+    supabase.postgrest.rpc(
+        "report_score",
+        buildJsonObject {
+            put("p_match", matchId)
+            putJsonArray("p_games") {
+                games.forEach { (a, b) ->
+                    addJsonArray {
+                        add(a)
+                        add(b)
+                    }
+                }
+            }
+        },
+    )
+}
+
+/** The message to show: the database writes its errors for people to read. */
+fun Throwable.readable(): String {
+    // The app misreading what came back: nothing the player can fix.
+    if (this is kotlinx.serialization.SerializationException || this is IllegalArgumentException) {
+        println("Courtside: couldn't read a response: $message")
+        return "Something went wrong loading this. Pull down to try again, or update the app."
+    }
+    val text = message.orEmpty()
+    when {
+        Regex("signups? not allowed", RegexOption.IGNORE_CASE).containsMatchIn(text) ->
+            return "No account with that email yet. Sign up instead."
+        text.contains("captcha", ignoreCase = true) ->
+            return "The “not a robot” check didn’t go through. Wait for it to finish, then try again."
+        text.contains("invalid login credentials", ignoreCase = true) ->
+            return "Wrong email or password. No password? Use an emailed code instead."
+        // Supabase's wrong or old code ("Token has expired or is invalid"), not an expired session.
+        Regex("token has expired|otp.?expired|invalid.*otp", RegexOption.IGNORE_CASE).containsMatchIn(text) ->
+            return "That code is wrong or has expired. Use the newest email, or send a new code."
+        text.contains("rate limit", ignoreCase = true) || text.contains("security purposes", ignoreCase = true) ->
+            return "We just sent a code. Wait a minute, then try again."
+    }
+    // PostgREST errors come back as JSON with a "message".
+    Regex("\"message\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(text)?.let { return it.groupValues[1] }
+    return text.lineSequence().firstOrNull { it.isNotBlank() }?.take(200) ?: "Something went wrong. Try again."
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The brand green, the same as the website's. -->
+    <color name="brand">#1D6B44</color>
+</resources>

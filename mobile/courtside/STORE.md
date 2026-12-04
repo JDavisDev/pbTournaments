@@ -1,0 +1,85 @@
+# Store listings and release checklist
+
+Everything the App Store and Google Play ask for, ready to paste, plus the steps to ship. The app's ID on both stores is `com.rocketventuresllc.courtside` (permanent once published).
+
+## Listing
+
+**Name:** Courtside Tournaments
+**Subtitle (App Store, 30 characters):** Your matches, courts and scores
+**Short description (Google Play, 80 characters):** Pickleball tournament day: your court, your place in line, and entering scores.
+**Category:** Sports
+**Price:** Free (registering and paying for tournaments happens on the website)
+
+**Description:**
+
+> Courtside is for pickleball players on tournament day.
+>
+> • See which court to go to the moment you're called, and who you're playing.
+> • Know your place in line before your next match.
+> • Enter the score when you finish, which frees the court for the next match.
+> • Check in by scanning the QR code at the tournament desk.
+> • See live courts, the queue, standings and brackets for every division.
+> • Get an alert when you're called to a court.
+> • Find tournaments near you, and register on the website.
+>
+> Sign in with your email: we send a 6-digit code, so there's no password to remember. Large, clear text throughout, and it follows your phone's text size.
+
+**Keywords (App Store, 100 characters):** pickleball,tournament,bracket,court,score,DUPR,round robin,check in,league,doubles
+
+**Support URL:** https://courtsidetournaments.com/docs
+**Marketing URL:** https://courtsidetournaments.com
+**Privacy policy URL:** https://courtsidetournaments.com/privacy
+**Account deletion URL (Google Play asks for one on the web too):** https://courtsidetournaments.com/profile (signed in: Delete your account). In the app: Account → Your profile → Delete my account.
+
+**Age rating:** no objectionable content in either questionnaire (no user-to-user chat, no gambling, no ads). App Store: 4+. Google Play: Everyone.
+
+## Privacy answers
+
+**Tracking:** none. No ads, no analytics in the app, no data sold or shared for advertising.
+
+| Data | Collected | Why | Linked to the player |
+|---|---|---|---|
+| Email address | Yes | Sign-in, registration, tournament emails | Yes |
+| Name | Yes | Teams, brackets, check-in | Yes |
+| Phone number | Optional (profile) | The tournament reaching the player | Yes |
+| Date of birth, gender, ratings, DUPR ID | Optional (profile) | Division rules (age, gender, skill) | Yes |
+| User ID | Yes | The account | Yes |
+| Other user content | Yes | Scores entered | Yes |
+| Device ID (push token) | Yes | Match alerts | Yes |
+
+- **Google Play's data safety form:** the same list; data is encrypted in transit (HTTPS), and people can ask for deletion (in the app, or the URL above). Data isn't shared with third parties except the services that run the app (Supabase hosts the data; Firebase and Apple deliver alerts).
+- **Apple:** the app ships the matching privacy manifest (`iosApp/iosApp/PrivacyInfo.xcprivacy`). Camera: only to scan the check-in QR code, nothing is saved.
+- **Encryption export question (Apple):** the app only uses standard HTTPS, so it's exempt (`ITSAppUsesNonExemptEncryption` is `NO` in Info.plist; App Store Connect won't ask each time).
+
+## Notes for reviewers
+
+Apple's and Google's reviewers can't receive a sign-in code by email, so give them an account with a password:
+
+1. Make an account on the website for the review (for example `review@courtsidetournaments.com`) and set a password on its profile.
+2. Register it in a practice or real tournament that's coming up, so My matches has something to show.
+3. In App Store Connect (App Review Information) and Google Play (App access), give the email and password with this note:
+
+> Sign in with Log in → Use my password instead. Registering and paying for tournaments happens on our website (the app's Register button opens it); the app has no in-app purchases. Account deletion: Account (top right) → Your profile → Delete my account.
+
+Registration fees are for real-world events (tournament entry), which both stores allow paying for outside the app.
+
+## Release checklist
+
+**Both:**
+- [ ] Push the database migrations, deploy the website, and set the alert keys (`docs/alerts.md`).
+- [ ] Make the review account (above).
+- [ ] Screenshots: My matches with a match called, Live courts, a division's standings, Tournaments, Check in. Phone sizes: Google Play needs at least two phone screenshots; the App Store needs 6.9-inch iPhone screenshots (1320 × 2868), and accepts them for the smaller sizes.
+
+**Google Play:**
+- [ ] Make an upload key (Android Studio → Build → Generate Signed App Bundle → Create new) and put it in `local.properties` (`release.storeFile`, `release.storePassword`, `release.keyAlias`, `release.keyPassword`). Back the key up.
+- [ ] `./gradlew :androidApp:bundleRelease` → `androidApp/build/outputs/bundle/release/androidApp-release.aab`.
+- [ ] Play Console → Create app → upload to Internal testing first; fill in the listing, data safety, content rating, target audience (adults; not designed for children) and app access (the review account).
+- [ ] New personal developer accounts must run a closed test with testers for 14 days before production. Organization accounts don't.
+- [ ] Raise `versionCode` in `androidApp/build.gradle.kts` for every upload.
+
+**App Store:**
+- [ ] `TEAM_ID` is set in `iosApp/Configuration/Config.xcconfig`.
+- [ ] App Store Connect → My Apps → + → New App, bundle ID `com.rocketventuresllc.courtside`, name Courtside Tournaments.
+- [ ] Xcode → Product → Archive → Distribute App → App Store Connect. Test it on TestFlight.
+- [ ] Fill in the listing, App Privacy (the table above), age rating and review notes; submit for review.
+- [ ] Raise `CURRENT_PROJECT_VERSION` in `Config.xcconfig` for every upload, and `MARKETING_VERSION` for each release people see.

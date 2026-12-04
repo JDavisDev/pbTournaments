@@ -3,10 +3,12 @@
 //           or TWILIO_MESSAGING_SERVICE_SID (and SMS_MODE not 'log'); otherwise
 //           logged. Twilio reports delivery to /api/twilio/status (docs/twilio.md).
 //   Alerts: a text for a player whose phone turned on match alerts goes there
-//           instead, free (server/push.ts); otherwise it's texted as above.
+//           instead, free: the website on the Home Screen (server/push.ts) or
+//           the app (server/appPush.ts); otherwise it's texted as above.
 //   Emails: real with RESEND_API_KEY and EMAIL_FROM; otherwise logged.
 // Directors can read every message, sent or logged, on the Messages page.
 import { BRAND } from '@/lib/brand';
+import { appPushConfigured, sendAppPush, type AppPushTarget } from './appPush';
 import { alertText, pushConfigured, sendPush, type PushTarget } from './push';
 import { appUrl, serverRpc } from './serverRpc';
 
@@ -81,14 +83,27 @@ async function sendEmail(to: string, subject: string, body: string): Promise<str
   return err.message ?? `Email error ${res.status}`;
 }
 
-/** Sends a text as an alert to the player's phones. True when at least one took it. */
+/** Sends a text as an alert to the player's phones, website and app. True when at least one took it. */
 async function pushText(n: Claimed, url: string) {
-  if (!pushConfigured()) return false;
-  const targets = (await serverRpc<PushTarget[]>('push_targets', { p_player: n.player_id })) ?? [];
-  if (targets.length === 0) return false;
-  const { sent, gone } = await sendPush(targets, { title: BRAND.name, body: alertText(n.body), url, tag: n.kind });
-  await serverRpc('push_sent', { p_sent: sent, p_gone: gone });
-  return sent.length > 0;
+  const message = { title: BRAND.name, body: alertText(n.body), url, tag: n.kind };
+  let delivered = false;
+  if (pushConfigured()) {
+    const targets = (await serverRpc<PushTarget[]>('push_targets', { p_player: n.player_id })) ?? [];
+    if (targets.length > 0) {
+      const { sent, gone } = await sendPush(targets, message);
+      await serverRpc('push_sent', { p_sent: sent, p_gone: gone });
+      delivered ||= sent.length > 0;
+    }
+  }
+  if (appPushConfigured()) {
+    const targets = (await serverRpc<AppPushTarget[]>('app_push_targets', { p_player: n.player_id })) ?? [];
+    if (targets.length > 0) {
+      const { sent, gone } = await sendAppPush(targets, message);
+      await serverRpc('app_push_sent', { p_sent: sent, p_gone: gone });
+      delivered ||= sent.length > 0;
+    }
+  }
+  return delivered;
 }
 
 async function deliver(n: Claimed) {

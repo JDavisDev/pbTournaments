@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Courtside mark for the status bar: white on clear (Android tints it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:translateX="2"
+        android:translateY="5.75"
+        android:scaleX="0.10417"
+        android:scaleY="0.10417">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M0,65 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z M90,0 L148,0 L101,120 L43,120 Z M150,65 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z" />
+    </group>
+</vector>

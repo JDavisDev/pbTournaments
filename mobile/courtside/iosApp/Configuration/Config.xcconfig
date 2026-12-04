@@ -1,0 +1,12 @@
+// Your Apple Developer Team ID (developer.apple.com → Account → Membership), for signing.
+TEAM_ID=
+
+PRODUCT_NAME=courtside
+// The app's permanent ID in the App Store: the same as Android's applicationId.
+PRODUCT_BUNDLE_IDENTIFIER=com.rocketventuresllc.courtside
+
+CURRENT_PROJECT_VERSION=1
+MARKETING_VERSION=1.0
+
+// Push notifications (match alerts).
+CODE_SIGN_ENTITLEMENTS=iosApp.entitlements

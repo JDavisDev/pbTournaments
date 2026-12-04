@@ -7,6 +7,7 @@ Pickleball tournament platform: registration, brackets and automatic court assig
 - `tests/db/` – engine tests, run against the real migrations in PGlite (Postgres in WebAssembly, no Docker)
 - `scripts/simulate.ts` – plays a 200-player tournament day through the engine and reports how well courts were used
 - `docs/api.md` – the backend API, also the spec for the Kotlin mobile apps
+- `mobile/courtside/` – the Android and iPhone app (Kotlin Multiplatform): players' code sign-in, their matches and courts, and score entry ([its README](mobile/courtside/README.md))
 
 ## Try it
 
