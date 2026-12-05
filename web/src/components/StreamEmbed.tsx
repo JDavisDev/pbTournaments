@@ -43,13 +43,16 @@ export function LiveDot({ className = '' }: { className?: string }) {
 }
 
 /** A small "Watch" chip linking to a stream. */
-export function WatchChip({ url, label = 'Watch' }: { url: string; label?: string }) {
+export function WatchChip({ url, label = 'Watch', size = 'md' }: { url: string; label?: string; size?: 'sm' | 'md' }) {
   return (
     <a
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1.5 rounded-full bg-black px-2.5 py-0.5 font-display text-[0.8rem] leading-5 font-semibold tracking-wide text-white uppercase hover:opacity-85"
+      title="Watch this court's live stream"
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full bg-black font-display font-semibold tracking-wide text-white uppercase hover:opacity-85 ${
+        size === 'sm' ? 'px-2 text-[0.7rem] leading-[1.125rem]' : 'px-2.5 py-0.5 text-[0.8rem] leading-5'
+      }`}
     >
       <LiveDot className="h-2 w-2" /> {label}
     </a>

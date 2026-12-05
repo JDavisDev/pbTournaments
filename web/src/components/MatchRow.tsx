@@ -2,6 +2,7 @@ import { formatScore, formatTime } from '@/lib/format';
 import type { MatchDetails, QueueRow } from '@/lib/types';
 import { QueueStatus } from './desk/QueuePanel';
 import { MatchTags } from './MatchTag';
+import { WatchChip } from './StreamEmbed';
 import { Badge } from './ui';
 
 /** One match with whatever matters for its state: score, court, or place in line. */
@@ -11,12 +12,15 @@ export function MatchRow({
   timeZone,
   perspectiveTeamId,
   showEvent = false,
+  showStream = true,
 }: {
   match: MatchDetails;
   queueRow?: QueueRow;
   timeZone: string;
   perspectiveTeamId?: string;
   showEvent?: boolean;
+  /** Off when the row sits inside a button (a link can't go in one). */
+  showStream?: boolean;
 }) {
   const won = perspectiveTeamId && m.winner_team_id ? m.winner_team_id === perspectiveTeamId : null;
   return (
@@ -42,10 +46,15 @@ export function MatchRow({
             <span className="tnum text-sm">{formatScore(m)}</span>
             <span className="text-xs text-muted">{formatTime(m.completed_at, timeZone)}</span>
           </>
-        ) : m.status === 'in_progress' ? (
-          <Badge tone="live">Playing · {m.court_name}</Badge>
-        ) : m.status === 'assigned' ? (
-          <Badge tone="called">Go to {m.court_name}</Badge>
+        ) : m.status === 'in_progress' || m.status === 'assigned' ? (
+          <>
+            {m.status === 'in_progress' ? (
+              <Badge tone="live">Playing · {m.court_name}</Badge>
+            ) : (
+              <Badge tone="called">Go to {m.court_name}</Badge>
+            )}
+            {showStream && m.court_stream_url && <WatchChip url={m.court_stream_url} label="Live" size="sm" />}
+          </>
         ) : m.status === 'cancelled' ? (
           <Badge>Cancelled</Badge>
         ) : queueRow ? (

@@ -758,8 +758,8 @@ function MatchList({
     <div className="divide-y divide-border rounded-xl border border-border bg-surface">
       <h4 className="px-3 py-2 font-display text-lg font-bold uppercase">{title}</h4>
       {matches.map((m) => {
-        const row = <MatchRow match={m} queueRow={queueById.get(m.id)} timeZone={timeZone} />;
         const opens = onOpen && m.status !== 'waiting' && m.status !== 'cancelled';
+        const row = <MatchRow match={m} queueRow={queueById.get(m.id)} timeZone={timeZone} showStream={!opens} />;
         const cancels = onCancel && m.stage === 'pool' && (m.status === 'waiting' || m.status === 'queued');
         const restores = onRestore && m.status === 'cancelled';
         return (

@@ -1,5 +1,6 @@
 import { shortFormat } from '@/lib/format';
 import type { MatchDetails } from '@/lib/types';
+import { WatchChip } from './StreamEmbed';
 
 interface Picking {
   /** Team chosen first when arranging seeds; click another to swap them. */
@@ -66,6 +67,8 @@ function MatchBox({
   const mine = highlightTeamId && (m.team1_id === highlightTeamId || m.team2_id === highlightTeamId);
   const notPlayed = m.is_bye || m.status === 'cancelled';
   const canPick = m.status === 'waiting' || m.status === 'queued';
+  // Directors open the card as a button, so it can't hold the stream link.
+  const opens = !!onOpen && !picking && !m.is_bye && m.status !== 'waiting' && m.status !== 'cancelled';
   const score = (slot: 1 | 2) => {
     if (m.is_bye) return '';
     const teamId = slot === 1 ? m.team1_id : m.team2_id;
@@ -100,15 +103,18 @@ function MatchBox({
         canPick={canPick}
       />
       {live && (
-        <div className="bg-live-soft px-2.5 py-1 text-xs font-medium text-live">
-          {m.status === 'in_progress' ? 'Playing' : 'Called'} · {m.court_name}
+        <div className="flex items-center justify-between gap-2 bg-live-soft px-2.5 py-1 text-xs font-medium text-live">
+          <span className="truncate">
+            {m.status === 'in_progress' ? 'Playing' : 'Called'} · {m.court_name}
+          </span>
+          {!opens && m.court_stream_url && <WatchChip url={m.court_stream_url} label="Live" size="sm" />}
         </div>
       )}
       {m.status === 'cancelled' && <div className="px-2.5 py-1 text-xs text-muted">Not needed</div>}
       {m.on_hold && canPick && <div className="bg-called-soft px-2.5 py-1 text-xs font-medium text-called">Held for seeding</div>}
     </div>
   );
-  if (!onOpen || picking || m.is_bye || m.status === 'waiting' || m.status === 'cancelled') return box;
+  if (!opens) return box;
   return (
     <button type="button" title="Score or change this match" className="block w-full rounded-lg text-left transition hover:brightness-95" onClick={() => onOpen(m)}>
       {box}
