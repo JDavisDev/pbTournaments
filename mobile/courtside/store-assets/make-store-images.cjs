@@ -1,5 +1,5 @@
-// Store images from the app screenshots: App Store frames (1320 x 2868, a
-// headline over the app's screen), the Google Play icon (512) and feature
+// Store images from the app screenshots: App Store frames (1206 x 2622, the
+// 6.3-inch iPhone size; a headline over the app's screen), the Google Play icon (512) and feature
 // graphic (1024 x 500).
 const sharp = require(process.argv[2]);
 const path = require('path');
@@ -27,10 +27,13 @@ const shots = [
 ];
 
 (async () => {
-  const W = 1320;
-  const H = 2868;
-  const shotW = 1180;
-  const radius = 56;
+  // Laid out at 1320 wide, then scaled to the 6.3-inch size.
+  const W = 1206;
+  const H = 2622;
+  const k = W / 1320;
+  const px = (n) => Math.round(n * k);
+  const shotW = px(1180);
+  const radius = px(56);
   for (const [i, [name, lines]] of shots.entries()) {
     // The app's screen without the phone's status bar and gesture handle.
     const src = sharp(path.join(dir, 'tall', `${name}.png`));
@@ -43,11 +46,11 @@ const shots = [
       .composite([{ input: Buffer.from(`<svg width="${shotW}" height="${shotH}"><rect width="${shotW}" height="${shotH}" rx="${radius}" fill="#fff"/></svg>`), blend: 'dest-in' }])
       .png()
       .toBuffer();
-    const y = H - shotH - 100;
+    const y = H - shotH - px(100);
     const x = (W - shotW) / 2;
     const caption = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
       <rect width="${W}" height="${H}" fill="#F3F4F2"/>
-      ${lines.map((l, n) => `<text x="${W / 2}" y="${250 + n * 104}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="86" fill="#111111">${esc(l)}</text>`).join('')}
+      ${lines.map((l, n) => `<text x="${W / 2}" y="${px(250 + n * 104)}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${px(86)}" fill="#111111">${esc(l)}</text>`).join('')}
       <rect x="${x - 1.5}" y="${y - 1.5}" width="${shotW + 3}" height="${shotH + 3}" rx="${radius + 1.5}" fill="none" stroke="#DADDD8" stroke-width="3"/>
     </svg>`;
     await sharp(Buffer.from(caption))

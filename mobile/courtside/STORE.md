@@ -67,7 +67,7 @@ Registration fees are for real-world events (tournament entry), which both store
 
 Ready in `store-assets/`, made from the app with made-up players (no real names):
 
-- `app-store/`: six 1320 × 2868 images (the 6.9-inch iPhone size App Store Connect asks for), each a short headline over the app's screen, in listing order.
+- `app-store/`: six 1206 × 2622 images (the 6.3-inch iPhone size; App Store Connect also takes 1179 × 2556 for 6.1-inch), each a short headline over the app's screen, in listing order.
 - `google-play/`: the same six screens as phone screenshots (1080 × 1920), `icon-512.png` (the Play icon) and `feature-graphic-1024x500.png`.
 
 To make them again after the app changes:

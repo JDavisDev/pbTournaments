@@ -5,16 +5,18 @@ import { BRAND, OPERATOR } from '@/lib/brand';
 
 export const metadata: Metadata = { title: 'Privacy Policy' };
 
-// A draft for legal review. Keep it in step with what the app collects
-// (registration form, accounts, device storage) and who it shares with.
+// A draft for legal review. Keep it in step with what the website and the
+// Courtside app collect (registration form, accounts, device storage, push
+// tokens) and who it shares with, and with the app's store privacy answers.
+// Bump `effective` when it changes.
 export default function PrivacyPage() {
   const name = BRAND.name;
   const operator = OPERATOR;
   return (
-    <LegalPage title="Privacy Policy">
+    <LegalPage title="Privacy Policy" effective="2026-12-05">
       <p>
-        This policy explains what {operator} (“{name}”, “we”) collects when you use {BRAND.domain}, our texts and emails (the
-        “Service”), how we use it, and the choices you have. It’s part of our <Link href="/terms">Terms of Service</Link>.
+        This policy explains what {operator} (“{name}”, “we”) collects when you use {BRAND.domain}, the {name} app for iPhone and
+        Android, our texts and emails (the “Service”), how we use it, and the choices you have. It’s part of our <Link href="/terms">Terms of Service</Link>.
         We don’t sell your information, and we don’t show ads.
       </p>
 
@@ -48,12 +50,18 @@ export default function PrivacyPage() {
         run and protect the Service. Your browser stores a few settings on your device, such as your sign-in session, text
         size, the team you follow and sections you’ve opened. We don’t use advertising cookies or third-party trackers.
       </p>
+      <p>
+        <b>In the app:</b> the app keeps your sign-in session and a few settings on your phone. If you allow notifications,
+        we store your device’s push token, linked to your account, so we can alert you when you’re called to a court. The
+        app uses your camera only to scan the check-in QR code at the tournament desk; it doesn’t save or send any images.
+        The app has no ads, no analytics and no third-party trackers.
+      </p>
 
       <h2>2. How we use it</h2>
       <ul>
         <li>to run tournaments: registration, eligibility, partners, waitlists, schedules, court calls, scores and results;</li>
         <li>to take payments, apply discounts, and handle credits and refunds;</li>
-        <li>to send texts and emails about the tournaments you’re in, and messages from their Directors;</li>
+        <li>to send texts, emails and app notifications about the tournaments you’re in, and messages from their Directors;</li>
         <li>to send results of DUPR-rated divisions to DUPR;</li>
         <li>to support you, keep the Service secure, prevent fraud, and meet legal obligations;</li>
         <li>to fix and improve the Service.</li>
@@ -74,7 +82,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           <b>Service providers</b> who process data for us to run the Service: Supabase (database and sign-in), Vercel
-          (website hosting), Stripe (payments), Twilio (text messages), our email delivery provider, and Cloudflare (domain).
+          (website hosting), Stripe (payments), Twilio (text messages), our email delivery provider, Cloudflare (domain), and Apple and Google (Firebase Cloud
+          Messaging) to deliver app notifications.
           They may use it only to provide their services to us.
         </li>
         <li>
@@ -93,7 +102,7 @@ export default function PrivacyPage() {
         We keep tournament records, including registrations, payments and results, for as long as needed to run the
         tournament, keep its results, meet accounting and legal requirements, and resolve disputes. Practice tournaments are
         deleted after about two weeks. You can ask us to delete your information sooner, subject to those requirements.
-        You can also delete your account yourself from your profile: we remove your login and your details (name, contact
+        You can also delete your account yourself from your profile, on the website or in the app: we remove your login and your details (name, contact
         details, birthday, gender, ratings and DUPR ID), your answers to registration questions and your messages. We keep
         tournament registration and payment records and results without your name; team names in past results stay as they
         were.
@@ -102,6 +111,7 @@ export default function PrivacyPage() {
       <h2>5. Your choices and rights</h2>
       <ul>
         <li>Reply STOP to any text to stop texts; you can follow your team’s page instead.</li>
+        <li>Turn app notifications or camera access off at any time in your phone’s settings.</li>
         <li>Ask us, or the tournament’s Director, to see, correct or delete your information.</li>
         <li>Depending on where you live, you may have more rights, such as to know what we collect, get a copy, correct or delete it, and not be treated differently for using these rights. Contact us to use them; we’ll verify your request first.</li>
       </ul>
