@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BRAND } from '@/lib/brand';
 import { faq, guides, type Guide } from '@/lib/guides';
 
 export const metadata = { title: 'Guides', description: 'How to play in and run tournaments on Courtside.' };
@@ -37,6 +38,16 @@ export default function DocsPage() {
           <Link href="/docs/faq" className="font-medium text-text underline">
             Read the FAQ
           </Link>
+        </p>
+      </section>
+      <section id="contact" className="flex flex-col gap-2">
+        <h2 className="text-3xl">Contact us</h2>
+        <p className="text-muted">
+          Questions about the website or the app, or about your account: email{' '}
+          <a href={`mailto:${BRAND.contactEmail}`} className="font-medium text-text underline">
+            {BRAND.contactEmail}
+          </a>
+          . For a tournament’s schedule, divisions or refunds, contact its director from the tournament’s page.
         </p>
       </section>
     </div>
