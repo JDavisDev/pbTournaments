@@ -4,7 +4,9 @@
 //           logged. Twilio reports delivery to /api/twilio/status (docs/twilio.md).
 //   Alerts: a text for a player whose phone turned on match alerts goes there
 //           instead, free: the website on the Home Screen (server/push.ts) or
-//           the app (server/appPush.ts); otherwise it's texted as above.
+//           the app (server/appPush.ts); otherwise it's texted as above. With
+//           texting off, only players with a phone for alerts get these
+//           (alert_only), and they're never texted.
 //   Emails: real with RESEND_API_KEY and EMAIL_FROM; otherwise logged.
 // Directors can read every message, sent or logged, on the Messages page.
 import { BRAND } from '@/lib/brand';
@@ -44,6 +46,8 @@ interface Claimed {
   report_code: string | null;
   player_id: string;
   tournament_id: string;
+  /** Texting is off: an alert or nothing, never a text. */
+  alert_only?: boolean;
 }
 
 const finish = (id: number, channel: string, to: string | null, body: string, error: string | null) =>
@@ -113,6 +117,7 @@ async function deliver(n: Claimed) {
   if (n.via === 'sms' && (await pushText(n, url).catch((e: Error) => (console.error(`Push failed: ${e.message}`), false)))) {
     return finish(n.id, 'push', null, body, null);
   }
+  if (n.alert_only) return finish(n.id, 'none', null, body, 'No phone took the alert');
 
   if (n.via === 'email') {
     if (!n.email) return finish(n.id, 'none', null, body, 'No email address');

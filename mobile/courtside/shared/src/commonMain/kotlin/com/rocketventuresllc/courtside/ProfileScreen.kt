@@ -196,6 +196,8 @@ fun ProfileScreen(nav: Navigator) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(if (saving) "Saving…" else if (saved) "Saved" else "Save") }
 
+            NotificationSettingsSection()
+
             PasswordSection()
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

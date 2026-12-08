@@ -18,6 +18,7 @@ import { setViewMode } from '@/lib/viewMode';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { EmailCode } from '@/components/EmailCode';
 import { MatchAlerts } from '@/components/MatchAlerts';
+import { NotificationSettings } from '@/components/NotificationSettings';
 import type { MyRegistration } from '@/lib/types';
 import { DeleteAccount } from './DeleteAccount';
 
@@ -56,6 +57,7 @@ export function ProfileForm() {
         {/* Keyed so a fake player from the Test menu shows up here too. */}
         <Details key={session.id} user={session} saved={profile} home={home} />
         <MatchAlerts />
+        <NotificationSettings />
         <MyTournaments />
         <PlatformAdmin />
         <ChangePassword />

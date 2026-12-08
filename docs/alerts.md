@@ -17,7 +17,27 @@ Signed-in players turn on **Match alerts** on their profile or after registering
 - **iPhone:** only once the site is on the Home Screen and opened from there (iOS 16.4 or later). The card says so and shows the steps.
 - Alerts are free and have no delivery reports: a sent alert can still go unseen on a muted phone.
 - A match call expires after 15 minutes if the phone is off.
-- Alerts go out with the text outbox (`/api/texts/send`), so a live site needs that scheduled the same as texts. Local mode sends automatically.
+- With texting off (the default), these messages are only queued for players with a phone for alerts, and they're never texted: no phone took it, no message.
+- Alerts go out with the message outbox (`/api/texts/send`), which needs calling on a schedule (below). Local mode sends automatically.
+
+### Notification settings
+
+Players choose how they hear about match day on their profile (website or app), for **court calls** (and court changes, matches called off), **division starting** and **messages from the desk**: a phone **alert**, an **email**, or both. Saved per account (`notification_settings`); a player follows the accounts linked to them or with their email. Defaults: alerts for all three, email for the desk's messages. Court calls keep at least one on.
+
+- Calls and starts with email chosen get an email copy (subject "<tournament>: your match is ready", with the score link).
+- The desk's messages go by email (texting off); players who want alerts for them get one too, and those who turned the desk's email off skip the email when an alert went to a phone.
+- `private.skip_disabled_texts` does the routing as each message is queued.
+
+### Sending the outbox
+
+The database calls the sender every 30 seconds when messages are waiting (pg_cron + pg_net, `private.send_outbox`). It's off until two secrets are in Supabase's Vault (SQL Editor):
+
+```sql
+select vault.create_secret('https://courtsidetournaments.com/api/texts/send', 'outbox_url');
+select vault.create_secret('<the website''s CRON_SECRET>', 'cron_secret');
+```
+
+`CRON_SECRET` must be set on the website host too (any long random string). Supabase → Integrations → Cron shows each run, and `select * from net._http_response order by id desc limit 5` the sender's replies.
 
 ### Setup
 

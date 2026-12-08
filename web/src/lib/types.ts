@@ -1073,3 +1073,13 @@ export interface StandingRow {
   wins_vs_tied: number;
   pool_rank: number;
 }
+
+/** How an account hears about match day (my_notification_settings): per kind, a phone alert and/or an email. */
+export interface NotificationSettings {
+  calls_alert: boolean;
+  calls_email: boolean;
+  starts_alert: boolean;
+  starts_email: boolean;
+  desk_alert: boolean;
+  desk_email: boolean;
+}

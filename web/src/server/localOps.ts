@@ -448,6 +448,9 @@ const ops: Record<string, Op> = {
   saveMyProfile: async (tx, profile: unknown) =>
     mapProfile((await one<{ p: Row | null }>(tx, 'select public.save_my_profile($1::jsonb) as p', [JSON.stringify(profile)])).p),
   getMyTournaments: (tx) => all(tx, 'select * from public.my_tournaments()'),
+  getNotificationSettings: async (tx) => (await one<{ s: unknown }>(tx, 'select public.my_notification_settings() as s')).s,
+  saveNotificationSettings: async (tx, settings: unknown) =>
+    (await one<{ s: unknown }>(tx, 'select public.save_notification_settings($1::jsonb) as s', [JSON.stringify(settings)])).s,
   getTournamentTeam: (tx, id: string) => all(tx, 'select * from public.tournament_team($1)', [id]),
   addTournamentStaff: async (tx, id: string, email: string, role: string) =>
     (await one<{ r: string }>(tx, 'select public.add_tournament_staff($1, $2, $3) as r', [id, email, role])).r,

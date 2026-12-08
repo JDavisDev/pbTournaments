@@ -45,6 +45,7 @@ import type {
   StaffMember,
   EventMerge,
   MyTournament,
+  NotificationSettings,
   CancelledTournament,
   RefundDue,
   TournamentRemoval,
@@ -613,6 +614,9 @@ export const getMyProfile = async () => mapProfile(await rpc<Record<string, unkn
 export const saveMyProfile = async (profile: PlayerProfile) =>
   mapProfile(await rpc<Record<string, unknown> | null>('save_my_profile', { p_profile: profile }));
 export const getMyTournaments = () => rpc<MyTournament[]>('my_tournaments', {});
+export const getNotificationSettings = () => rpc<NotificationSettings | null>('my_notification_settings', {});
+export const saveNotificationSettings = (settings: NotificationSettings) =>
+  rpc<NotificationSettings>('save_notification_settings', { p_settings: settings });
 export const getTournamentTeam = (tournamentId: string) =>
   rpc<StaffMember[]>('tournament_team', { p_tournament: tournamentId });
 /** Returns 'added', or 'invited' when they don't have an account yet. */

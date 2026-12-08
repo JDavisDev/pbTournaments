@@ -169,6 +169,8 @@ export const {
   getEventMerges,
   getMyProfile,
   saveMyProfile,
+  getNotificationSettings,
+  saveNotificationSettings,
   getMyTournaments,
   getTournamentTeam,
   addTournamentStaff,

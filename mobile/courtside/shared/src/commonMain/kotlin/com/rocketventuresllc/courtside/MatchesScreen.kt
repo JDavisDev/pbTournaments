@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -31,7 +29,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -39,14 +36,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -147,7 +142,7 @@ fun MatchesScreen(nav: Navigator) {
     }
 
     scoring?.let { match ->
-        ScoreDialog(match, onDismiss = { scoring = null }, onDone = {
+        ScoreSheet(match, onDismiss = { scoring = null }, onDone = {
             scoring = null
             reloads++
         })
@@ -316,78 +311,4 @@ private fun opponent(m: Match, mine: Set<String>) =
 fun ordinal(n: Int): String {
     val suffix = if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
     return "$n$suffix"
-}
-
-/** Points per game for both teams; the database checks they make a finished match. */
-@Composable
-private fun ScoreDialog(match: Match, onDismiss: () -> Unit, onDone: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val rows = remember { mutableStateListOf<Pair<String, String>>().apply { repeat(match.bestOf.coerceAtLeast(1)) { add("" to "") } } }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Enter the score") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(match.formatText.ifBlank { "Games to ${match.gamesTo}" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(match.team1Name, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                    Text(match.team2Name, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                }
-                rows.forEachIndexed { i, (a, b) ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val label = if (rows.size > 1) "Game ${i + 1}" else "Points"
-                        ScoreBox(a, { rows[i] = it to rows[i].second }, Modifier.weight(1f), label)
-                        ScoreBox(b, { rows[i] = rows[i].first to it }, Modifier.weight(1f), label)
-                    }
-                }
-                if (rows.size > 1) Text("Leave games you didn’t play empty.", style = MaterialTheme.typography.bodySmall)
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = !busy,
-                onClick = {
-                    val games = rows.filter { it.first.isNotBlank() || it.second.isNotBlank() }
-                        .map { (it.first.toIntOrNull() ?: -1) to (it.second.toIntOrNull() ?: -1) }
-                    if (games.isEmpty() || games.any { it.first < 0 || it.second < 0 }) {
-                        error = "Enter both teams’ points for each game you played."
-                        return@Button
-                    }
-                    busy = true
-                    error = null
-                    scope.launch {
-                        try {
-                            reportScore(match.id, games)
-                            onDone()
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Throwable) {
-                            error = e.readable()
-                        } finally {
-                            busy = false
-                        }
-                    }
-                },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(if (busy) "Saving…" else "Save score") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } },
-    )
-}
-
-@Composable
-private fun ScoreBox(value: String, onChange: (String) -> Unit, modifier: Modifier, label: String) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { v -> onChange(v.filter { it.isDigit() }.take(2)) },
-        label = { Text(label) },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.headlineSmall,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier,
-    )
 }

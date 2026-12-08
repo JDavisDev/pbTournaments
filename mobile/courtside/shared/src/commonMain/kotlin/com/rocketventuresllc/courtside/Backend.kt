@@ -125,6 +125,8 @@ data class Match(
     val forfeit: Boolean = false,
     @SerialName("best_of") val bestOf: Int = 1,
     @SerialName("games_to") val gamesTo: Int = 11,
+    /** A game ends at this score even when won by 1 (equal to games_to: win by 1). */
+    @SerialName("point_cap") val pointCap: Int? = null,
     @SerialName("format_text") val formatText: String = "",
     /** The engine's call order (a number). */
     @SerialName("queue_seq") val queueSeq: Double? = null,
@@ -361,6 +363,28 @@ suspend fun myProfile(): JsonObject? = supabase.postgrest.rpc("get_my_profile").
 suspend fun saveProfile(profile: JsonObject) {
     supabase.postgrest.rpc("save_my_profile", buildJsonObject { put("p_profile", profile) })
 }
+
+/** How the account hears about match day (my_notification_settings): per kind, a phone alert and/or an email. */
+@Serializable
+data class NotificationSettings(
+    @SerialName("calls_alert") val callsAlert: Boolean = true,
+    @SerialName("calls_email") val callsEmail: Boolean = false,
+    @SerialName("starts_alert") val startsAlert: Boolean = true,
+    @SerialName("starts_email") val startsEmail: Boolean = false,
+    @SerialName("desk_alert") val deskAlert: Boolean = true,
+    @SerialName("desk_email") val deskEmail: Boolean = true,
+)
+
+suspend fun myNotificationSettings(): NotificationSettings =
+    if (sampleData) NotificationSettings()
+    else supabase.postgrest.rpc("my_notification_settings").decodeAsOrNull<NotificationSettings>() ?: NotificationSettings()
+
+suspend fun saveNotificationSettings(settings: NotificationSettings): NotificationSettings =
+    if (sampleData) settings
+    else supabase.postgrest.rpc(
+        "save_notification_settings",
+        buildJsonObject { put("p_settings", Json.encodeToJsonElement(NotificationSettings.serializer(), settings)) },
+    ).decodeAs<NotificationSettings>()
 
 suspend fun setPassword(password: String) {
     supabase.auth.updateUser { this.password = password }

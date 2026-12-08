@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type Db, actAs, addPlayer, asRole, createDb, one, rows, signInAs } from './harness';
+import { type Db, actAs, addPlayer, asRole, createDb, createLiveTournament, one, rows, signInAs } from './harness';
 
 let db: Db;
 beforeEach(async () => {
@@ -63,5 +63,24 @@ describe('app push tokens', () => {
     const r = (await one(db, 'select public.app_push_sent($1::jsonb, $2::jsonb) as r', [JSON.stringify([token(1)]), JSON.stringify([token(2)])])).r;
     expect(r).toEqual({ sent: 1, gone: 1 });
     expect(await rows(db, 'select token from public.app_push_tokens where last_sent_at is not null')).toEqual([{ token: token(1) }]);
+  });
+
+  it('with texting off, still queues alerts for players with a phone for them, never to be texted', async () => {
+    const { tournamentId } = await createLiveTournament(db, { start: new Date(), courts: 1 });
+    expect((await one(db, 'select texts_enabled from public.tournaments where id = $1', [tournamentId])).texts_enabled).toBe(false);
+    const withApp = await signInAs(db, 'pat@x.test');
+    await save(token(1));
+    const pat = await addPlayer(db, 'Pat', 'Lee', withApp);
+    const sam = await addPlayer(db, 'Sam', 'Ortiz');
+    await actAs(db, null);
+    await db.query(
+      `insert into public.notifications (tournament_id, player_id, kind, body)
+       values ($1, $2, 'court_assigned', 'Your match is ready'), ($1, $3, 'court_assigned', 'Your match is ready')`,
+      [tournamentId, pat, sam],
+    );
+    const queued = await rows(db, 'select player_id, alert_only from public.notifications');
+    expect(queued).toEqual([{ player_id: pat, alert_only: true }]);
+    const claimed = (await one(db, 'select public.claim_notifications() as r')).r;
+    expect(claimed).toMatchObject([{ player_id: pat, alert_only: true }]);
   });
 });
