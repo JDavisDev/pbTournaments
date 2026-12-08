@@ -5,23 +5,22 @@ package com.rocketventuresllc.courtside
 // enter the score when they finish, which frees the court. Refreshes every
 // 20 seconds, or on a pull. Tapping a tournament opens it.
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -112,8 +111,8 @@ fun MatchesScreen(nav: Navigator) {
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = ScreenSide, end = ScreenSide, top = 8.dp, bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(40.dp),
             ) {
                 error?.let { item { ErrorBanner(it) } }
                 val list = days
@@ -176,49 +175,48 @@ fun AccountMenu(nav: Navigator) {
 @Composable
 private fun DayCard(day: Day, onOpen: () -> Unit, onScore: (Match) -> Unit, onCheckIn: () -> Unit) {
     val reg = day.registration
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // The tournament: tap for its page.
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 14.dp),
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onOpen).padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(reg.tournamentName, style = MaterialTheme.typography.titleLarge)
+                Text(reg.tournamentName, style = MaterialTheme.typography.headlineSmall)
                 Text(
                     listOf(formatDay(reg.startsOn), reg.events.joinToString(", ")).filter { it.isNotBlank() }.joinToString(" · "),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Icon(Icons.Chevron, contentDescription = "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Chevron, contentDescription = "Open", tint = MaterialTheme.colorScheme.outline)
         }
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Tournament day, before they've played: check in with the desk's QR code.
-            if (reg.status == "paid" && day.teamIds.isNotEmpty() && isTournamentDay(reg.startsOn) && day.matches.none { it.status == "completed" }) {
-                androidx.compose.material3.FilledTonalButton(onClick = onCheckIn, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Icon(Icons.Scan, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("Check in", modifier = Modifier.padding(start = 8.dp))
-                }
+        // Tournament day, before they've played: check in with the desk's QR code.
+        if (reg.status == "paid" && day.teamIds.isNotEmpty() && isTournamentDay(reg.startsOn) && day.matches.none { it.status == "completed" }) {
+            androidx.compose.material3.FilledTonalButton(
+                onClick = onCheckIn,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) {
+                Icon(Icons.Scan, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text("Check in", modifier = Modifier.padding(start = 10.dp))
             }
-            when {
-                reg.status == "pending" -> Note("Not paid yet", "Finish your registration on the website.", Tone.Warn)
-                reg.status == "waitlisted" -> Note("On the waitlist", "We’ll email you if a spot opens.", Tone.Neutral)
-                day.teamIds.isEmpty() -> Note("No team yet", "It’s set once your partner registers, or the desk pairs you.", Tone.Neutral)
-                day.matches.isEmpty() -> Note("Registered", "Your schedule shows up here when your division starts.", Tone.Good)
-                else -> Matches(day, onScore)
-            }
+        }
+        when {
+            reg.status == "pending" -> Note("Not paid yet", "Finish your registration on the website.", Tone.Warn)
+            reg.status == "waitlisted" -> Note("On the waitlist", "We’ll email you if a spot opens.", Tone.Neutral)
+            day.teamIds.isEmpty() -> Note("No team yet", "It’s set once your partner registers, or the desk pairs you.", Tone.Neutral)
+            day.matches.isEmpty() -> Note("Registered", "Your schedule shows up here when your division starts.", Tone.Good)
+            else -> Matches(day, onScore)
         }
     }
 }
 
 @Composable
 private fun Note(title: String, body: String, tone: Tone) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatusChip(title, tone)
-        Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    PaddedPanel(spacing = 6.dp) {
+        StatusText(title, tone)
+        Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -233,73 +231,72 @@ private fun Matches(day: Day, onScore: (Match) -> Unit) {
     now.forEach { m -> NowCard(m, mine, onScore) }
 
     if (waiting.isNotEmpty()) {
-        Text("Coming up", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        waiting.forEach { m ->
-            val place = day.inLine[m.id]
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("vs ${opponent(m, mine)}", style = MaterialTheme.typography.bodyLarge)
-                    Text(m.eventName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                }
-                when {
-                    place == 1 -> StatusChip("Next up", Tone.Good)
-                    place != null -> StatusChip("${ordinal(place)} in line")
-                    else -> StatusChip("Later")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Coming up")
+            Panel {
+                waiting.forEachIndexed { i, m ->
+                    if (i > 0) RowDivider()
+                    val place = day.inLine[m.id]
+                    ListRow("vs ${opponent(m, mine)}", subtitle = m.eventName, trailing = {
+                        when {
+                            place == 1 -> StatusText("Next up", Tone.Good)
+                            place != null -> StatusText("${ordinal(place)} in line")
+                            else -> StatusText("Later")
+                        }
+                    })
                 }
             }
         }
     }
 
     if (done.isNotEmpty()) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text("Results", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        done.forEach { m ->
-            val won = m.winnerTeamId != null && m.winnerTeamId in mine
-            val score = m.games.orEmpty().filter { it.size >= 2 }.joinToString("  ") { g ->
-                // Their side first.
-                if (m.team1Id in mine) "${g[0]}–${g[1]}" else "${g[1]}–${g[0]}"
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatusChip(if (won) "Won" else "Lost", if (won) Tone.Good else Tone.Neutral)
-                Column(Modifier.weight(1f)) {
-                    Text("vs ${opponent(m, mine)}", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        if (m.forfeit) "Forfeit" else score,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Results")
+            Panel {
+                done.forEachIndexed { i, m ->
+                    if (i > 0) RowDivider()
+                    val won = m.winnerTeamId != null && m.winnerTeamId in mine
+                    val score = m.games.orEmpty().filter { it.size >= 2 }.joinToString("   ") { g ->
+                        // Their side first.
+                        if (m.team1Id in mine) "${g[0]}–${g[1]}" else "${g[1]}–${g[0]}"
+                    }
+                    ListRow("vs ${opponent(m, mine)}", subtitle = if (m.forfeit) "Forfeit" else score, trailing = {
+                        StatusText(if (won) "Won" else "Lost", if (won) Tone.Good else Tone.Neutral)
+                    })
                 }
             }
         }
     }
 }
 
-/** Called to a court: where to go, who they play, and the score button. */
+/** Called to a court: the one thing to look at. Where to go, who they play, and the score button. */
 @Composable
 private fun NowCard(m: Match, mine: Set<String>, onScore: (Match) -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
-        shape = MaterialTheme.shapes.large,
+    val on = MaterialTheme.colorScheme.onPrimary
+    Surface(
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = on,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Court, contentDescription = null, modifier = Modifier.size(22.dp))
-                Text("Play now", style = MaterialTheme.typography.labelLarge)
+                Surface(shape = CircleShape, color = on, modifier = Modifier.size(8.dp)) {}
+                Text("Play now", style = MaterialTheme.typography.labelLarge, color = on.copy(alpha = 0.85f))
             }
-            Text(m.courtName ?: "Your court", style = MaterialTheme.typography.headlineLarge)
-            Text("vs ${opponent(m, mine)}", style = MaterialTheme.typography.titleMedium)
+            Text(m.courtName ?: "Your court", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 10.dp))
+            Text("vs ${opponent(m, mine)}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
             Text(
                 listOf(m.eventName, m.formatText).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
+                color = on.copy(alpha = 0.8f),
+                modifier = Modifier.padding(top = 2.dp),
             )
-            Spacer(Modifier.width(0.dp).heightIn(min = 8.dp))
             Button(
                 onClick = { onScore(m) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.onPrimary,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                ),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = on, contentColor = MaterialTheme.colorScheme.primary),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.padding(top = 22.dp).fillMaxWidth().heightIn(min = 56.dp),
             ) { Text("Enter the score") }
         }
     }

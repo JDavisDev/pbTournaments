@@ -14,13 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -95,8 +91,8 @@ fun FindScreen(nav: Navigator) {
                 .filter { q.isEmpty() || "${it.name} ${it.venue.orEmpty()} ${it.city} ${it.state}".lowercase().contains(q) }
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = ScreenSide, end = ScreenSide, top = 8.dp, bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item {
                     OutlinedTextField(
@@ -105,12 +101,13 @@ fun FindScreen(nav: Navigator) {
                         placeholder = { Text("Search by name, city or state") },
                         leadingIcon = { Icon(Icons.Search, contentDescription = null) },
                         singleLine = true,
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shape = MaterialTheme.shapes.medium,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.surface,
+                            unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -126,15 +123,28 @@ fun FindScreen(nav: Navigator) {
                         )
                     }
                     else -> {
+                        // Each group in one panel, like a settings list: easier to scan than a stack of cards.
                         if (ours.isNotEmpty()) {
-                            item { SectionTitle("On Courtside") }
-                            items(ours, key = { it.id }) { t ->
-                                CourtsideCard(t) { nav.open(Route.Tournament(t.id, t.name)) }
+                            item { SectionTitle("On Courtside", Modifier.padding(top = 14.dp)) }
+                            item {
+                                Panel {
+                                    ours.forEachIndexed { i, t ->
+                                        if (i > 0) RowDivider()
+                                        CourtsideRow(t) { nav.open(Route.Tournament(t.id, t.name)) }
+                                    }
+                                }
                             }
                         }
                         if (theirs.isNotEmpty()) {
-                            item { SectionTitle("More tournaments") }
-                            items(theirs, key = { it.id }) { ListingCard(it) }
+                            item { SectionTitle("More tournaments", Modifier.padding(top = 14.dp)) }
+                            item {
+                                Panel {
+                                    theirs.forEachIndexed { i, l ->
+                                        if (i > 0) RowDivider()
+                                        ListingRow(l)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -143,54 +153,60 @@ fun FindScreen(nav: Navigator) {
     }
 }
 
+/** Name, when and where, and whether it's open; tap for its page. */
 @Composable
-private fun CourtsideCard(t: TournamentInfo, onOpen: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+private fun CourtsideRow(t: TournamentInfo, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(t.name, style = MaterialTheme.typography.titleLarge)
-                IconLine(Icons.Matches, formatDay(t.startsOn))
-                if (t.place.isNotBlank()) IconLine(Icons.Place, t.place)
-                Box(Modifier.padding(top = 4.dp)) {
-                    when {
-                        t.registrationOpen() -> StatusChip("Registration open", Tone.Good)
-                        t.status == "live" -> StatusChip("Playing now", Tone.Live)
-                        else -> StatusChip("Registration closed")
-                    }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(t.name, style = MaterialTheme.typography.titleMedium)
+            Text(
+                listOf(formatDay(t.startsOn), t.place).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Box(Modifier.padding(top = 4.dp)) {
+                when {
+                    t.registrationOpen() -> StatusText("Registration open", Tone.Good)
+                    t.status == "live" -> StatusText("Playing now", Tone.Live)
+                    else -> StatusText("Registration closed")
                 }
             }
-            Icon(Icons.Chevron, contentDescription = "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Icon(Icons.Chevron, contentDescription = "Open", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(22.dp))
     }
 }
 
+/** A tournament on another site: tap to sign up there. */
 @Composable
-private fun ListingCard(l: Listing) {
+private fun ListingRow(l: Listing) {
     val uri = LocalUriHandler.current
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = "Sign up on their site") { runCatching { uri.openUri(l.signupUrl) } }
+            .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(l.name, style = MaterialTheme.typography.titleLarge)
-            IconLine(Icons.Matches, formatDays(l.startsOn, l.endsOn))
-            IconLine(Icons.Place, listOfNotNull(l.venue, l.city, l.state).filter { it.isNotBlank() }.joinToString(", "))
-            Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    l.priceCents?.let { formatDollars(it) }?.let { "From $it" } ?: "",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FilledTonalButton(onClick = { runCatching { uri.openUri(l.signupUrl) } }) {
-                    Text("Sign up")
-                    Icon(Icons.OpenIn, contentDescription = "Opens their site", modifier = Modifier.padding(start = 8.dp).size(18.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(l.name, style = MaterialTheme.typography.titleMedium)
+            Text(
+                listOf(formatDays(l.startsOn, l.endsOn), listOfNotNull(l.city, l.state).filter { it.isNotBlank() }.joinToString(", "))
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            l.venue?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Sign up", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Icon(Icons.OpenIn, contentDescription = "Opens their site", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                l.priceCents?.let { formatDollars(it) }?.let {
+                    Text("· From $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

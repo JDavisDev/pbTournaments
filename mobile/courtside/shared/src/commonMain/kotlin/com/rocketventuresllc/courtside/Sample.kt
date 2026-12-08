@@ -119,10 +119,10 @@ object Sample {
     fun courts(tournamentId: String): List<CourtNow> = if (tournamentId != LIVE) emptyList() else listOf(
         CourtNow("Court 1", matchId = "c1", eventName = "Mixed 3.5", team1Name = "Kim/Owens", team2Name = "Vega/Stone", startedAt = ago(14)),
         CourtNow("Court 2", matchId = "c2", eventName = "Women's 4.0", team1Name = "Hart/Lowe", team2Name = "Ames/Quinn", startedAt = ago(9)),
-        CourtNow("Court 3", matchId = "c3", eventName = "Men's 3.5", team1Name = "Webb/Ford", team2Name = "Lopez/Shaw", startedAt = ago(17)),
+        CourtNow("Court 3", matchId = "c3", eventName = "Men's 3.5", team1Name = "Webb/Ford", team2Name = "Lopez/Shaw", startedAt = ago(17), stage = "bracket", roundKey = "final"),
         CourtNow("Court 4", matchId = "m3", eventName = "Men's 3.5", team1Name = "Rivera/Chen", team2Name = "Okafor/Lind", startedAt = ago(3)),
         CourtNow("Court 5", matchId = "c5", eventName = "Mixed 3.5", team1Name = "Reyes/Fox", team2Name = "Bell/Young", startedAt = ago(11)),
-        CourtNow("Court 6", matchId = "c6", eventName = "Women's 4.0", team1Name = "Singh/Park", team2Name = "Ross/Mills", startedAt = ago(6)),
+        CourtNow("Court 6", matchId = "c6", eventName = "Women's 4.0", team1Name = "Singh/Park", team2Name = "Ross/Mills", startedAt = ago(6), stage = "bracket", roundKey = "bronze"),
         CourtNow("Court 7"),
         CourtNow("Court 8"),
     )

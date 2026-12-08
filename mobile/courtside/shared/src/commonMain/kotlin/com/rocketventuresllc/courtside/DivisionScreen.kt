@@ -13,17 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,17 +67,7 @@ fun DivisionScreen(tournamentId: String, division: Division, nav: Navigator) {
 
     DetailScreen(division.name, onBack = nav::back) { frame ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(frame), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf("Standings", "Matches").forEachIndexed { i, label ->
-                        SegmentedButton(
-                            selected = view == i,
-                            onClick = { view = i },
-                            shape = SegmentedButtonDefaults.itemShape(i, 2),
-                        ) { Text(label) }
-                    }
-                }
-            }
+            item { Segmented(listOf("Standings", "Matches"), view, onSelect = { view = it }, Modifier.padding(bottom = 8.dp)) }
             error?.let { item { ErrorBanner(it) } }
             val d = data
             if (d == null) {
@@ -113,12 +95,12 @@ fun DivisionScreen(tournamentId: String, division: Division, nav: Navigator) {
                 val bracket = d.matches.filter { it.stage == "bracket" }
                     .sortedWith(compareBy<Match>({ sideOrder[it.side] ?: 0 }, { it.round }, { it.position }))
                 bracket.groupBy { (sideOrder[it.side] ?: 0) * 100 + it.round }.values.forEach { round ->
-                    item { SectionTitle(roundTitle(round.first().label)) }
+                    item { SectionTitle(roundTitle(round.first().label), Modifier.padding(top = 8.dp)) }
                     item { MatchList(round) }
                 }
                 val pools = d.matches.filter { it.stage == "pool" && !it.isBye }.groupBy { it.poolLetter ?: "" }.entries.sortedBy { it.key }
                 pools.forEach { (letter, matches) ->
-                    item { SectionTitle(if (pools.size > 1 && letter.isNotBlank()) "Pool $letter" else "Pool play") }
+                    item { SectionTitle(if (pools.size > 1 && letter.isNotBlank()) "Pool $letter" else "Pool play", Modifier.padding(top = 8.dp)) }
                     item { MatchList(matches.sortedBy { statusOrder[it.status] ?: 9 }) }
                 }
             }
@@ -128,31 +110,31 @@ fun DivisionScreen(tournamentId: String, division: Division, nav: Navigator) {
 
 @Composable
 private fun PoolCard(rows: List<Standing>, showTitle: Boolean) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(vertical = 12.dp)) {
-            if (showTitle) {
-                Text(
-                    "Pool ${rows.first().poolLetter ?: rows.first().pool}",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                )
-            }
-            Row(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
-                Text("Team", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (showTitle) SectionTitle("Pool ${rows.first().poolLetter ?: rows.first().pool}", Modifier.padding(top = 8.dp))
+        Panel {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp)) {
+                Text("Team", Modifier.weight(1f).padding(start = 36.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("W–L", Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
                 Text("+/−", Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
             }
             rows.sortedBy { it.poolRank }.forEach { s ->
-                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (s.poolRank == 1) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) { Text("${s.poolRank}", style = MaterialTheme.typography.labelMedium) }
-                    }
-                    Text(s.teamName, Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                RowDivider(start = 56.dp)
+                val leader = s.poolRank == 1
+                Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // The rank, plain; the leader in green.
+                    Text(
+                        "${s.poolRank}",
+                        Modifier.width(36.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (leader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        s.teamName,
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (leader) FontWeight.SemiBold else FontWeight.Normal,
+                    )
                     Text("${s.wins}–${s.losses}", Modifier.width(56.dp), textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (s.pointDiff > 0) "+${s.pointDiff}" else "${s.pointDiff}",
@@ -168,9 +150,9 @@ private fun PoolCard(rows: List<Standing>, showTitle: Boolean) {
 
 @Composable
 private fun MatchList(matches: List<Match>) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Panel {
         matches.forEachIndexed { i, m ->
-            if (i > 0) HorizontalDivider(Modifier.padding(start = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            if (i > 0) RowDivider()
             MatchRow(m)
         }
     }
@@ -179,18 +161,18 @@ private fun MatchList(matches: List<Match>) {
 /** Both teams, the winner in bold, and the score or where the match stands. */
 @Composable
 private fun MatchRow(m: Match) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             TeamLine(m.team1Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team1Id, m.games?.mapNotNull { it.getOrNull(0) })
             TeamLine(m.team2Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team2Id, m.games?.mapNotNull { it.getOrNull(1) })
         }
         Box(Modifier.padding(start = 12.dp)) {
             when (m.status) {
-                "assigned", "in_progress" -> StatusChip(m.courtName ?: "On court", Tone.Live)
-                "queued" -> StatusChip("Up next")
-                "waiting" -> StatusChip("Later")
-                "completed" -> if (m.forfeit) StatusChip("Forfeit")
-                "cancelled" -> StatusChip(if (m.isBye) "Bye" else "Not played")
+                "assigned", "in_progress" -> StatusText(m.courtName ?: "On court", Tone.Live)
+                "queued" -> StatusText("Up next")
+                "waiting" -> StatusText("Later")
+                "completed" -> if (m.forfeit) StatusText("Forfeit")
+                "cancelled" -> StatusText(if (m.isBye) "Bye" else "Not played")
             }
         }
     }
@@ -203,14 +185,16 @@ private fun TeamLine(name: String, won: Boolean, points: List<Int>?) {
             name,
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (won) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (won) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (won || points.isNullOrEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         points?.forEach { p ->
             Text(
                 "$p",
-                Modifier.width(32.dp),
+                Modifier.width(34.dp),
                 textAlign = TextAlign.End,
-                fontWeight = if (won) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (won) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (won) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

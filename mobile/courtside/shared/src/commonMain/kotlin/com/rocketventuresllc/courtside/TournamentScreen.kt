@@ -4,7 +4,6 @@ package com.rocketventuresllc.courtside
 // the partner list (on the website), Live courts (every court and the queue)
 // once play starts, and its divisions (tap for standings and matches).
 // Refreshes every 20 seconds.
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -89,7 +85,7 @@ fun TournamentScreen(id: String, name: String, nav: Navigator) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = listPadding(frame),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             error?.let { item { ErrorBanner(it) } }
             if (d == null) {
@@ -108,10 +104,11 @@ fun TournamentScreen(id: String, name: String, nav: Navigator) {
                 item {
                     androidx.compose.material3.FilledTonalButton(
                         onClick = { nav.open(Route.CheckIn(id, t.name)) },
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) {
                         Icon(Icons.Scan, contentDescription = null, modifier = Modifier.size(22.dp))
-                        Text("Check in", modifier = Modifier.padding(start = 8.dp))
+                        Text("Check in", modifier = Modifier.padding(start = 10.dp))
                     }
                 }
             }
@@ -128,11 +125,11 @@ fun TournamentScreen(id: String, name: String, nav: Navigator) {
             }
 
             if (d.divisions.isNotEmpty()) {
-                item { SectionTitle("Divisions") }
+                item { SectionTitle("Divisions", Modifier.padding(top = 10.dp)) }
                 item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Panel {
                         d.divisions.forEachIndexed { i, division ->
-                            if (i > 0) HorizontalDivider(Modifier.padding(start = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                            if (i > 0) RowDivider()
                             DivisionRow(division) { nav.open(Route.Division(id, division)) }
                         }
                     }
@@ -140,8 +137,10 @@ fun TournamentScreen(id: String, name: String, nav: Navigator) {
             }
 
             t.details?.takeIf { it.isNotBlank() }?.let { details ->
-                item { SectionTitle("About") }
-                item { Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp)) }
+                item { SectionTitle("About", Modifier.padding(top = 10.dp)) }
+                item {
+                    PaddedPanel { Text(details, style = MaterialTheme.typography.bodyMedium) }
+                }
             }
         }
     }
@@ -149,16 +148,18 @@ fun TournamentScreen(id: String, name: String, nav: Navigator) {
 
 @Composable
 private fun Header(t: TournamentInfo) {
-    Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconLine(Icons.Matches, formatDay(t.startsOn))
-        if (t.place.isNotBlank()) IconLine(Icons.Place, t.place)
-        Box(Modifier.padding(top = 4.dp)) {
+    Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(formatDay(t.startsOn), style = MaterialTheme.typography.titleMedium)
+        if (t.place.isNotBlank()) {
+            Text(t.place, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Box(Modifier.padding(top = 6.dp)) {
             when {
-                t.status == "complete" -> StatusChip("Finished")
-                t.status == "cancelled" -> StatusChip("Cancelled", Tone.Bad)
-                t.registrationOpen() -> StatusChip("Registration open", Tone.Good)
-                t.status == "live" -> StatusChip("Playing now", Tone.Live)
-                else -> StatusChip("Registration closed")
+                t.status == "complete" -> StatusText("Finished")
+                t.status == "cancelled" -> StatusText("Cancelled", Tone.Bad)
+                t.registrationOpen() -> StatusText("Registration open", Tone.Good)
+                t.status == "live" -> StatusText("Playing now", Tone.Live)
+                else -> StatusText("Registration closed")
             }
         }
     }
@@ -167,11 +168,9 @@ private fun Header(t: TournamentInfo) {
 /** The organizer's notice for last-minute changes. */
 @Composable
 private fun Announcement(text: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("From the organizers", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer)
-            Text(text, color = MaterialTheme.colorScheme.onTertiaryContainer)
-        }
+    PaddedPanel(color = MaterialTheme.colorScheme.tertiaryContainer, spacing = 6.dp) {
+        Text("From the organizers", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer)
+        Text(text, color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -179,13 +178,21 @@ private fun Announcement(text: String) {
 @Composable
 private fun Actions(t: TournamentInfo, divisions: List<Division>, open: (String) -> Unit) {
     if (!t.registrationOpen()) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-        Button(onClick = { open("/t/${t.id}/register") }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(
+            onClick = { open("/t/${t.id}/register") },
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        ) {
             Text("Register")
             Icon(Icons.OpenIn, contentDescription = null, modifier = Modifier.padding(start = 8.dp).width(18.dp))
         }
         if (divisions.any { it.kind == "doubles" && it.startedAt == null }) {
-            OutlinedButton(onClick = { open("/t/${t.id}/partners") }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            OutlinedButton(
+                onClick = { open("/t/${t.id}/partners") },
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) {
                 Text("Find a partner")
             }
         }
@@ -201,38 +208,25 @@ private fun Actions(t: TournamentInfo, divisions: List<Division>, open: (String)
 /** Opens Live courts, with how many matches are on court and waiting. */
 @Composable
 private fun LiveCourtsButton(playing: Int, waiting: Int, onOpen: () -> Unit) {
-    Card(
-        onClick = onOpen,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-    ) {
-        Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Live courts", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${if (playing == 1) "1 match" else "$playing matches"} on court · $waiting waiting",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(Icons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    Panel {
+        ListRow(
+            "Live courts",
+            subtitle = "${if (playing == 1) "1 match" else "$playing matches"} on court · $waiting waiting",
+            onClick = onOpen,
+            leading = {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(10.dp)) {}
+            },
+        )
     }
 }
 
 @Composable
 private fun DivisionRow(d: Division, onOpen: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(d.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    ListRow(d.name, onClick = onOpen, trailing = {
         when {
-            d.finalizedAt != null -> Text("Final", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            d.startedAt != null -> Text("Playing", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            d.finalizedAt != null -> StatusText("Final")
+            d.startedAt != null -> StatusText("Playing", Tone.Live)
             else -> {}
         }
-        Icon(Icons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    })
 }

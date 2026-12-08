@@ -10,10 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -87,15 +84,10 @@ fun NotificationSettingsSection() {
         }
     }
 
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Notifications", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "How you hear about match day. Alerts come to this phone when notifications are allowed.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Notifications")
+        Panel {
+            Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("", Modifier.weight(1f))
                 listOf("Alert", "Email").forEach {
                     Text(
@@ -107,10 +99,10 @@ fun NotificationSettingsSection() {
                     )
                 }
             }
-            kinds.forEach { k ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+            kinds.forEachIndexed { i, k ->
+                if (i > 0) RowDivider()
+                Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(k.label, style = MaterialTheme.typography.bodyLarge)
                         k.hint?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -132,8 +124,14 @@ fun NotificationSettingsSection() {
                     )
                 }
             }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
+        Text(
+            "Alerts come to this phone when notifications are allowed.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp)) }
     }
 }
 
@@ -164,6 +162,7 @@ fun TestNotificationButton() {
                 }
             },
             enabled = !busy,
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) { Text(if (busy) "Sending…" else "Send test notification (debug)") }
         result?.let {

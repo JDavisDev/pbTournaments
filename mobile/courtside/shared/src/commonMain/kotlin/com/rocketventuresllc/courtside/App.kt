@@ -16,6 +16,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
@@ -66,7 +69,7 @@ fun App(startScreen: String? = null) {
             Modifier.fillMaxSize().windowInsetsPadding(
                 androidx.compose.foundation.layout.WindowInsets.displayCutout.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal),
             ),
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.background,
         ) {
             if (sampleData) {
                 if (startScreen == "welcome") SignInScreen() else SignedIn(startScreen)
@@ -116,7 +119,7 @@ private fun SignedIn(startScreen: String? = null) {
     Box(Modifier.fillMaxSize()) {
         Tabs(tab, onTab = { tab = it }, nav)
         nav.stack.lastOrNull()?.let { top ->
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 when (top) {
                     is Route.Tournament -> TournamentScreen(top.id, top.name, nav)
                     is Route.Division -> DivisionScreen(top.tournamentId, top.division, nav)
@@ -132,15 +135,27 @@ private fun SignedIn(startScreen: String? = null) {
 @Composable
 private fun Tabs(tab: Tab, onTab: (Tab) -> Unit, nav: Navigator) {
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { onTab(t) },
-                        icon = { Icon(if (t == Tab.Matches) Icons.Matches else Icons.Search, contentDescription = null) },
-                        label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
-                    )
+            // Flat, on the page color with a hairline above; the open tab in green.
+            Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
+                    Tab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = tab == t,
+                            onClick = { onTab(t) },
+                            icon = { Icon(if (t == Tab.Matches) Icons.Matches else Icons.Search, contentDescription = null) },
+                            label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = Color.Transparent,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
                 }
             }
         },

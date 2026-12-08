@@ -179,7 +179,22 @@ data class CourtNow(
     @SerialName("team2_name") val team2Name: String? = null,
     val label: String? = null,
     @SerialName("started_at") val startedAt: String? = null,
-)
+    /** "pool" or "bracket". */
+    val stage: String? = null,
+    /** The bracket round: final, grand_final, bronze, semifinal, ... */
+    @SerialName("round_key") val roundKey: String? = null,
+) {
+    /** Gold or bronze when this is a medal match (the website's matchType), else null. */
+    val medal: Medal?
+        get() = when {
+            stage != "bracket" -> null
+            roundKey == "final" || roundKey == "grand_final" -> Medal.Gold
+            roundKey == "bronze" -> Medal.Bronze
+            else -> null
+        }
+}
+
+enum class Medal { Gold, Bronze }
 
 /** A team's line in its pool (the standings view). */
 @Serializable

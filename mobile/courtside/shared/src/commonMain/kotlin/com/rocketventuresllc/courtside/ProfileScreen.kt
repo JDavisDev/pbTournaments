@@ -4,6 +4,7 @@ package com.rocketventuresllc.courtside
 // password, signing out, and deleting the account, which Apple and Google
 // require inside any app that makes accounts. Deleting goes through the
 // website (/api/account/delete), the same as its profile page.
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,19 +19,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -130,8 +125,8 @@ fun ProfileScreen(nav: Navigator) {
 
     DetailScreen("Your profile", onBack = nav::back) { frame ->
         Column(
-            Modifier.fillMaxSize().padding(frame).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxSize().padding(frame).imePadding().verticalScroll(rememberScrollState()).padding(start = ScreenSide, end = ScreenSide, top = 8.dp, bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             loadError?.let { ErrorBanner(it) }
             val f = form
@@ -149,17 +144,14 @@ fun ProfileScreen(nav: Navigator) {
                 }
                 Field("Mobile number", f.phone, { set(f.copy(phone = it)) }, keyboard = KeyboardType.Phone)
                 Text("Gender", style = MaterialTheme.typography.labelLarge)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf("male" to "Male", "female" to "Female").forEachIndexed { i, (value, label) ->
-                        SegmentedButton(
-                            selected = f.gender == value,
-                            onClick = { set(f.copy(gender = if (f.gender == value) "" else value)) },
-                            shape = SegmentedButtonDefaults.itemShape(i, 2),
-                        ) { Text(label) }
-                    }
-                }
+                val genders = listOf("male" to "Male", "female" to "Female")
+                // Tapping the chosen one again clears it.
+                Segmented(genders.map { it.second }, genders.indexOfFirst { it.first == f.gender }, onSelect = { i ->
+                    val value = genders[i].first
+                    set(f.copy(gender = if (f.gender == value) "" else value))
+                })
                 Text("For men’s, women’s and mixed divisions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                OutlinedButton(onClick = { picking = true }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Text(if (f.birthDate.isBlank()) "Add your date of birth" else "Born ${formatLongDate(f.birthDate)}")
                 }
             }
@@ -194,20 +186,22 @@ fun ProfileScreen(nav: Navigator) {
                     }
                 },
                 enabled = !saving && f.first.isNotBlank() && f.last.isNotBlank(),
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(if (saving) "Saving…" else if (saved) "Saved" else "Save") }
 
             NotificationSettingsSection()
             if (isDebugBuild) TestNotificationButton()
 
+            AppearanceSection()
+
             PasswordSection()
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            OutlinedButton(
-                onClick = { scope.launch { signOut() } },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text("Sign out") }
-            DeleteAccount()
+            Panel {
+                AccountRow("Sign out", MaterialTheme.colorScheme.onSurface) { scope.launch { signOut() } }
+                RowDivider()
+                DeleteAccount()
+            }
         }
     }
 
@@ -226,14 +220,37 @@ fun ProfileScreen(nav: Navigator) {
     }
 }
 
+/** A titled group: the title above, the fields in a panel. */
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(title)
+        PaddedPanel(spacing = 14.dp) { content() }
     }
+}
+
+/** Light or dark, or as the phone is set. Kept on this phone. */
+@Composable
+private fun AppearanceSection() {
+    Section("Appearance") {
+        Segmented(ThemeMode.entries.map { it.label }, Appearance.mode.ordinal, onSelect = { Appearance.choose(ThemeMode.entries[it]) })
+        Text(
+            "Automatic follows your phone’s light or dark setting.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** A plain tappable line in a panel: Sign out, Delete my account. */
+@Composable
+private fun AccountRow(text: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    Text(
+        text,
+        color = color,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 16.dp),
+    )
 }
 
 @Composable
@@ -261,6 +278,7 @@ private fun PasswordSection() {
         Text(
             "Optional. With a password you can log in without waiting for an emailed code.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
         )
         androidx.compose.material3.OutlinedSecureTextField(
             state = password,
@@ -290,7 +308,8 @@ private fun PasswordSection() {
                 }
             },
             enabled = !busy && password.text.length >= 8,
-            modifier = Modifier.heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) { Text(if (busy) "Saving…" else "Save password") }
     }
 }
@@ -303,11 +322,7 @@ private fun DeleteAccount() {
     var typed by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    TextButton(
-        onClick = { asking = true; typed = ""; error = null },
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-    ) { Text("Delete my account") }
+    AccountRow("Delete my account", MaterialTheme.colorScheme.error) { asking = true; typed = ""; error = null }
     if (asking) {
         AlertDialog(
             onDismissRequest = { if (!busy) asking = false },

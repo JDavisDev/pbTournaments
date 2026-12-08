@@ -1,7 +1,26 @@
 package com.rocketventuresllc.courtside
 
 // The app's shared pieces: icons (Material Symbols paths, so no icon library),
-// screen frames, section titles, status chips, empty states and dates.
+// screen frames, panels and rows, section titles, status labels and empty states.
+//
+// Layout: screens sit on the page color with 20dp sides; content is grouped
+// in panels (rounded, no border) with rows of at least 64dp, and sections are
+// 28dp apart with a quiet title above. Status is colored text, not boxes.
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -98,12 +117,12 @@ fun TabScreen(
                 actions = { actions() },
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
                 ),
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         content = content,
     )
@@ -130,60 +149,176 @@ fun DetailScreen(
                 actions = { actions() },
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
                 ),
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
         content = content,
     )
 }
 
+/** The space at a screen's sides. */
+val ScreenSide = 20.dp
+
+/** Between sections (a panel and the next section's title). */
+val SectionGap = 28.dp
+
 /** Padding for a list inside a screen frame: the frame's, plus room at the sides and bottom. */
 fun listPadding(frame: PaddingValues) = PaddingValues(
-    start = 16.dp,
-    end = 16.dp,
-    top = frame.calculateTopPadding() + 4.dp,
-    bottom = frame.calculateBottomPadding() + 24.dp,
+    start = ScreenSide,
+    end = ScreenSide,
+    top = frame.calculateTopPadding() + 8.dp,
+    bottom = frame.calculateBottomPadding() + 40.dp,
 )
 
 // Pieces -----------------------------------------------------------------------
 
+/** A group of content: a rounded panel on the page. Rows inside bring their own padding. */
+@Composable
+fun Panel(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surface,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(color = color, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
+        Column(content = content)
+    }
+}
+
+/** A panel with padding, for text and buttons rather than rows. */
+@Composable
+fun PaddedPanel(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surface,
+    spacing: Dp = 12.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Panel(modifier, color) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+    }
+}
+
+/** The hairline between rows in a panel, from where the text starts. */
+@Composable
+fun RowDivider(start: Dp = 20.dp) {
+    HorizontalDivider(Modifier.padding(start = start), color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+/**
+ * A row in a panel: a title, a quieter line under it, and something on the
+ * right (a status, a score). Tappable rows end in a chevron.
+ */
+@Composable
+fun ListRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .heightIn(min = 64.dp)
+            .padding(start = 20.dp, end = if (onClick != null) 12.dp else 20.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        leading?.invoke()
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            subtitle?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        trailing?.invoke()
+        if (onClick != null) {
+            Icon(Icons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+/** A quiet heading above a panel: "Coming up", "Results". */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.padding(top = 12.dp, bottom = 4.dp, start = 4.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
     )
 }
 
 enum class Tone { Neutral, Good, Live, Warn, Bad }
 
+@Composable
+private fun toneColor(tone: Tone): Color {
+    val c = MaterialTheme.colorScheme
+    return when (tone) {
+        Tone.Good, Tone.Live -> c.primary
+        Tone.Warn -> c.tertiary
+        Tone.Bad -> c.error
+        Tone.Neutral -> c.onSurfaceVariant
+    }
+}
+
+/** Status as colored text: "Next up" in green, "3rd in line" in gray. Live has a dot. */
+@Composable
+fun StatusText(text: String, tone: Tone = Tone.Neutral) {
+    val color = toneColor(tone)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (tone == Tone.Live) {
+            Surface(shape = CircleShape, color = color, modifier = Modifier.size(8.dp)) {}
+        }
+        Text(text, style = MaterialTheme.typography.labelMedium, color = color)
+    }
+}
+
 /**
- * A small status label: "Registration open", "Won". Live is plain green text
- * after a dot, not a filled pill, so a list of them stays quiet.
+ * A status that should stand out a little: a soft pill for good, warning and
+ * bad news; neutral and live are plain text (StatusText) so lists stay quiet.
  */
 @Composable
 fun StatusChip(text: String, tone: Tone = Tone.Neutral) {
     val c = MaterialTheme.colorScheme
-    if (tone == Tone.Live) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Surface(shape = androidx.compose.foundation.shape.CircleShape, color = c.primary, modifier = Modifier.size(8.dp)) {}
-            Text(text, style = MaterialTheme.typography.labelMedium, color = c.primary)
-        }
-        return
-    }
     val (bg, fg) = when (tone) {
         Tone.Good -> c.primaryContainer to c.onPrimaryContainer
         Tone.Warn -> c.tertiaryContainer to c.onTertiaryContainer
         Tone.Bad -> c.errorContainer to c.onErrorContainer
-        else -> c.surfaceContainerHigh to c.onSurfaceVariant
+        else -> return StatusText(text, tone)
     }
-    Surface(color = bg, contentColor = fg, shape = MaterialTheme.shapes.extraSmall) {
-        Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+    Surface(color = bg, contentColor = fg, shape = CircleShape) {
+        Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+    }
+}
+
+/** A choice of two or three: a gray track with the chosen one raised. */
+@Composable
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val dark = c.background.luminance() < 0.5f
+    val track = if (dark) c.surfaceContainerLow else c.surfaceContainerHigh
+    val chosen = if (dark) c.surfaceContainerHighest else c.surface
+    Row(modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(track).padding(3.dp)) {
+        options.forEachIndexed { i, label ->
+            val on = i == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .shadow(if (on && !dark) 1.dp else 0.dp, RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (on) chosen else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) c.onSurface else c.onSurfaceVariant)
+            }
+        }
     }
 }
 
@@ -200,7 +335,7 @@ fun IconLine(icon: ImageVector, text: String) {
 @Composable
 fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
+        modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -211,8 +346,8 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun ErrorBanner(text: String) {
-    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Text(text, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(16.dp))
+    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Text(text, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
     }
 }
 

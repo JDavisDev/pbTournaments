@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -126,12 +124,10 @@ private fun Done(s: CheckinState.Done, onDone: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Text(s.tournament, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                s.players.forEach { p ->
-                    Text("${p.firstName} ${p.lastName}", style = MaterialTheme.typography.titleMedium)
-                    p.teams.forEach { team -> IconLine(Icons.Court, team) }
-                }
+        PaddedPanel(spacing = 10.dp) {
+            s.players.forEach { p ->
+                Text("${p.firstName} ${p.lastName}", style = MaterialTheme.typography.titleMedium)
+                p.teams.forEach { team -> IconLine(Icons.Court, team) }
             }
         }
         Text(
