@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type Db, actAs, addPlayer, asRole, createDb, createLiveTournament, one, rows, signInAs } from './harness';
+import { type Db, actAs, addEvent, addPair, addPlayer, addTeam, asRole, checkIn, createDb, createLiveTournament, generate, one, rows, signInAs } from './harness';
 
 let db: Db;
 beforeEach(async () => {
@@ -81,7 +81,7 @@ describe('app push tokens', () => {
     const queued = await rows(db, 'select player_id, alert_only from public.notifications');
     expect(queued).toEqual([{ player_id: pat, alert_only: true }]);
     const claimed = (await one(db, 'select public.claim_notifications() as r')).r;
-    expect(claimed).toMatchObject([{ player_id: pat, alert_only: true }]);
+    expect(claimed).toMatchObject([{ player_id: pat, alert_only: true, tournament_name: 'Test Open', court_name: null }]);
   });
 
   it('lists only the signed-in account’s own phones', async () => {
@@ -93,5 +93,22 @@ describe('app push tokens', () => {
     expect(mine).toEqual([{ token: token(2), platform: 'ios' }]);
     await actAs(db, null);
     await expect(asRole(db, 'anon', () => db.query('select public.my_app_push_tokens()'))).rejects.toThrow(/permission denied/);
+  });
+
+  it('gives the sender the court, division and opponent for a court call', async () => {
+    const { tournamentId, director } = await createLiveTournament(db, { start: new Date(), courts: 1 });
+    const event = await addEvent(db, tournamentId, 'Mixed 3.5');
+    const user = await signInAs(db, 'pat@x.test');
+    await save(token(1));
+    const mine = await addTeam(db, event, [await addPlayer(db, 'Pat', 'Lee', user), await addPlayer(db, 'Jo', 'Kim')]);
+    const theirs = await addPair(db, event, ['Smith', 'Jones']);
+    await actAs(db, director);
+    await checkIn(db, mine);
+    await checkIn(db, theirs);
+    await generate(db, event);
+    const claimed = (await one(db, 'select public.claim_notifications() as r')).r;
+    expect(claimed).toContainEqual(
+      expect.objectContaining({ kind: 'court_assigned', court_name: 'Court 1', event_name: 'Mixed 3.5', opponent: 'Smith/Jones', alert_only: true }),
+    );
   });
 });

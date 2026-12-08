@@ -52,5 +52,4 @@ export async function sendPush(targets: PushTarget[], message: PushMessage) {
   return { sent, gone };
 }
 
-/** A text's wording for an alert: the link is the tap, so it comes out of the words. */
-export const alertText = (body: string) => body.replace(/:?\s*\{url\}/g, '').replace(/\s+/g, ' ').trim();
+export { alertMessage, alertText, type AlertSource } from './alertMessage';

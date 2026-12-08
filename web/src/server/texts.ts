@@ -11,7 +11,7 @@
 // Directors can read every message, sent or logged, on the Messages page.
 import { BRAND } from '@/lib/brand';
 import { appPushConfigured, sendAppPush, type AppPushTarget } from './appPush';
-import { alertText, pushConfigured, sendPush, type PushTarget } from './push';
+import { alertMessage, pushConfigured, sendPush, type PushTarget } from './push';
 import { appUrl, serverRpc } from './serverRpc';
 
 export type DeliveryMode = 'live' | 'log';
@@ -48,6 +48,11 @@ interface Claimed {
   tournament_id: string;
   /** Texting is off: an alert or nothing, never a text. */
   alert_only?: boolean;
+  // For the alert's title (alertMessage).
+  tournament_name?: string | null;
+  court_name?: string | null;
+  event_name?: string | null;
+  opponent?: string | null;
 }
 
 const finish = (id: number, channel: string, to: string | null, body: string, error: string | null) =>
@@ -89,7 +94,7 @@ async function sendEmail(to: string, subject: string, body: string): Promise<str
 
 /** Sends a text as an alert to the player's phones, website and app. True when at least one took it. */
 async function pushText(n: Claimed, url: string) {
-  const message = { title: BRAND.name, body: alertText(n.body), url, tag: n.kind };
+  const message = { ...alertMessage(n, BRAND.name), url, tag: n.kind };
   let delivered = false;
   if (pushConfigured()) {
     const targets = (await serverRpc<PushTarget[]>('push_targets', { p_player: n.player_id })) ?? [];
