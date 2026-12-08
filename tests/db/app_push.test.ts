@@ -83,4 +83,15 @@ describe('app push tokens', () => {
     const claimed = (await one(db, 'select public.claim_notifications() as r')).r;
     expect(claimed).toMatchObject([{ player_id: pat, alert_only: true }]);
   });
+
+  it('lists only the signed-in account’s own phones', async () => {
+    await signInAs(db, 'pat@x.test');
+    await save(token(1));
+    await signInAs(db, 'sam@x.test');
+    await save(token(2), 'ios');
+    const mine = await asRole(db, 'authenticated', async () => (await one(db, 'select public.my_app_push_tokens() as r')).r);
+    expect(mine).toEqual([{ token: token(2), platform: 'ios' }]);
+    await actAs(db, null);
+    await expect(asRole(db, 'anon', () => db.query('select public.my_app_push_tokens()'))).rejects.toThrow(/permission denied/);
+  });
 });

@@ -410,6 +410,30 @@ suspend fun deleteAccount() {
     runCatching { supabase.auth.signOut() }
 }
 
+/** Debug builds: a test notification to this account's phones (/api/push/app-test). Returns what happened. */
+suspend fun sendTestNotification(): String {
+    val session = supabase.auth.currentSessionOrNull() ?: error("Log in first")
+    val client = io.ktor.client.HttpClient()
+    try {
+        val res = client.post(siteUrl("/api/push/app-test")) {
+            header("authorization", "Bearer ${session.accessToken}")
+        }
+        val json = runCatching { Json.parseToJsonElement(res.bodyAsText()).jsonObjectOrNull }.getOrNull()
+        fun field(key: String) = json?.get(key)?.jsonPrimitive?.contentOrNull
+        fun count(key: String) = field(key)?.toIntOrNull() ?: 0
+        if (res.status.value !in 200..299) error(field("error") ?: "Test failed (${res.status.value})")
+        if (json == null) error("Unexpected reply from ${siteUrl("")} (${res.status.value})")
+        val failed = (json["failed"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
+        return buildString {
+            append("Sent to ${count("sent")} of ${count("phones")} phones.")
+            if (count("gone") > 0) append(" ${count("gone")} no longer registered (removed).")
+            if (failed.isNotEmpty()) append(" Failed: ${failed.joinToString("; ")}")
+        }
+    } finally {
+        client.close()
+    }
+}
+
 private val kotlinx.serialization.json.JsonElement.jsonObjectOrNull get() = this as? JsonObject
 
 /** A page on the website, e.g. "/t/<id>/register". */

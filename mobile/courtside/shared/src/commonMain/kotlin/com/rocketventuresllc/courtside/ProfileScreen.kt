@@ -197,6 +197,7 @@ fun ProfileScreen(nav: Navigator) {
             ) { Text(if (saving) "Saving…" else if (saved) "Saved" else "Save") }
 
             NotificationSettingsSection()
+            if (isDebugBuild) TestNotificationButton()
 
             PasswordSection()
 

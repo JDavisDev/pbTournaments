@@ -7,3 +7,8 @@ class AndroidPlatform : Platform {
 }
 
 actual fun getPlatform(): Platform = AndroidPlatform()
+
+/** Set by the app at start (CourtsideApp): whether this build is debuggable. */
+var androidDebuggable = false
+
+actual val isDebugBuild: Boolean get() = androidDebuggable

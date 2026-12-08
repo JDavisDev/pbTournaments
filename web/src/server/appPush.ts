@@ -3,8 +3,10 @@
 // called directly with their HTTP APIs. Each is on when its keys are set:
 //   Android: FCM_SERVICE_ACCOUNT, the Firebase service account's JSON key.
 //   iPhone:  APNS_KEY (the .p8 key's text), APNS_KEY_ID, APNS_TEAM_ID;
-//            APNS_BUNDLE_ID (default the app's ID); APNS_SANDBOX=1 for builds
-//            run from Xcode (development), unset for TestFlight and the App Store.
+//            APNS_BUNDLE_ID (default the app's ID). Builds from Xcode (sandbox
+//            tokens) and TestFlight/App Store (production) both work: a token
+//            the first service calls bad is tried on the other. APNS_SANDBOX=1
+//            only changes which is tried first.
 // docs/alerts.md has the setup.
 import { createSign, sign as signData } from 'node:crypto';
 import { connect, type ClientHttp2Session } from 'node:http2';
@@ -107,6 +109,10 @@ function apnsToken() {
   return apnsJwt.token;
 }
 
+const APNS_HOST = 'https://api.push.apple.com';
+const APNS_SANDBOX_HOST = 'https://api.sandbox.push.apple.com';
+
+/** 'sent', 'gone' or 'gone:BadDeviceToken' (forget it), or an error to log. */
 function sendApns(session: ClientHttp2Session, token: string, message: PushMessage): Promise<'sent' | 'gone' | string> {
   return new Promise((resolve) => {
     const req = session.request({
@@ -133,7 +139,9 @@ function sendApns(session: ClientHttp2Session, token: string, message: PushMessa
           return '';
         }
       })();
-      if (status === 410 || reason === 'BadDeviceToken' || reason === 'Unregistered' || reason === 'DeviceTokenNotForTopic') {
+      // A bad token may be a sandbox one; sendAppPush tries those on the sandbox before forgetting them.
+      if (reason === 'BadDeviceToken') return resolve('gone:BadDeviceToken');
+      if (status === 410 || reason === 'Unregistered' || reason === 'DeviceTokenNotForTopic') {
         return resolve('gone');
       }
       resolve(`APNs ${status}: ${reason || 'error'}`);
@@ -150,30 +158,52 @@ function sendApns(session: ClientHttp2Session, token: string, message: PushMessa
 
 // Both --------------------------------------------------------------------------
 
-/** Sends to each phone. `gone`: tokens to forget. */
+/** Sends each phone a message over one connection. */
+async function sendApnsAll(host: string, tokens: string[], message: PushMessage) {
+  const session = connect(host);
+  session.on('error', (e) => console.error(`APNs connection: ${e.message}`));
+  try {
+    return await Promise.all(tokens.map(async (token) => ({ token, result: await sendApns(session, token, message) })));
+  } finally {
+    session.close();
+  }
+}
+
+/** Sends to each phone. `gone`: tokens to forget; `failed`: why the others didn't go. */
 export async function sendAppPush(targets: AppPushTarget[], message: PushMessage) {
   const sent: string[] = [];
   const gone: string[] = [];
+  const failed: string[] = [];
   const note = (token: string, result: 'sent' | 'gone' | string) => {
     if (result === 'sent') sent.push(token);
     else if (result === 'gone') gone.push(token);
-    else console.error(`App alert failed: ${result}`);
+    else {
+      failed.push(result);
+      console.error(`App alert failed: ${result}`);
+    }
   };
 
   const android = fcmConfigured() ? targets.filter((t) => t.platform === 'android') : [];
   const ios = apnsConfigured() ? targets.filter((t) => t.platform === 'ios') : [];
+  // Phones whose service has no keys on this site (reported, not logged: it's the setup, not an error).
+  if (!fcmConfigured() && targets.some((t) => t.platform === 'android')) failed.push('Android: FCM isn’t set up (FCM_SERVICE_ACCOUNT)');
+  if (!apnsConfigured() && targets.some((t) => t.platform === 'ios')) failed.push('iPhone: APNs isn’t set up (APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID)');
 
   await Promise.all(android.map(async (t) => note(t.token, await sendFcm(t.token, message).catch((e: Error) => e.message))));
 
   if (ios.length > 0) {
-    const host = process.env.APNS_SANDBOX === '1' ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
-    const session = connect(host);
-    session.on('error', (e) => console.error(`APNs connection: ${e.message}`));
-    try {
-      await Promise.all(ios.map(async (t) => note(t.token, await sendApns(session, t.token, message))));
-    } finally {
-      session.close();
+    // Builds from Xcode have sandbox tokens; TestFlight and the App Store, production ones. Each is a
+    // bad token to the other service, so a bad token is tried on the other before it's forgotten.
+    const [first, other] = process.env.APNS_SANDBOX === '1' ? [APNS_SANDBOX_HOST, APNS_HOST] : [APNS_HOST, APNS_SANDBOX_HOST];
+    const results = await sendApnsAll(first, ios.map((t) => t.token), message);
+    const retry = results.filter((r) => r.result === 'gone:BadDeviceToken').map((r) => r.token);
+    const retried = new Map(retry.length ? (await sendApnsAll(other, retry, message)).map((r) => [r.token, r.result]) : []);
+    for (const r of results) {
+      const again = retried.get(r.token);
+      // Retried: sent there, or gone (whatever the other service said, the first called it bad).
+      const result = again === undefined ? r.result : again === 'sent' ? 'sent' : 'gone';
+      note(r.token, result.startsWith('gone') ? 'gone' : result);
     }
   }
-  return { sent, gone };
+  return { sent, gone, failed };
 }

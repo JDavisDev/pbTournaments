@@ -60,7 +60,8 @@ The app (`mobile/courtside`) gets the same alerts as the website: once a player 
 ### iPhone: Apple Push Notification service
 
 1. [developer.apple.com](https://developer.apple.com/account/resources/authkeys/list) → Certificates, Identifiers & Profiles → **Keys** → + → **Apple Push Notifications service (APNs)**. Download the `.p8` file (you can only download it once) and note its **Key ID** and your **Team ID** (top right, or Membership).
-2. **The server:** `APNS_KEY` (the `.p8` file's text; line breaks may be written as `\n`), `APNS_KEY_ID`, `APNS_TEAM_ID`. `APNS_BUNDLE_ID` defaults to `com.rocketventuresllc.courtside`. Set `APNS_SANDBOX=1` while testing builds run from Xcode; leave it unset for TestFlight and the App Store.
+2. **The server:** `APNS_KEY` (the `.p8` file's text; line breaks may be written as `\n`), `APNS_KEY_ID`, `APNS_TEAM_ID`. `APNS_BUNDLE_ID` defaults to `com.rocketventuresllc.courtside`. Leave `APNS_SANDBOX` unset: builds run from Xcode (sandbox tokens) and TestFlight/App Store builds both get alerts, since a token one Apple service rejects is tried on the other.
+4. **Test:** debug builds of the app have **Send test notification (debug)** on the profile. It sends to the account's phones (`/api/push/app-test`) and shows what happened to each.
 3. **The app** already has the Push Notifications entitlement (`iosApp/iosApp.entitlements`). With automatic signing, Xcode turns the capability on for the App ID; if signing complains, turn on **Push Notifications** for the App ID under Identifiers.
 
 Alerts need a real phone: Android emulators with Google Play work for Firebase, but the iPhone Simulator can't get Apple push tokens.
