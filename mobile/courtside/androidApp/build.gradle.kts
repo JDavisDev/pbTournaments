@@ -15,6 +15,8 @@ dependencies {
     implementation(project(":shared"))
 
     implementation(libs.androidx.activity.compose)
+    // Play services (through Firebase) still asks for fragment 1.1.0, which Play flags as outdated.
+    implementation(libs.androidx.fragment)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
 
@@ -42,8 +44,8 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // Raise versionCode for every upload to Google Play; versionName is what people see.
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
     signingConfigs {
         if (releaseStore != null) {
@@ -65,8 +67,11 @@ android {
             // Signed when local.properties has the upload key; otherwise unsigned (Android Studio's
             // Build > Generate Signed App Bundle can sign it instead).
             signingConfigs.findByName("release")?.let { signingConfig = it }
-            // Off for now: Ktor and kotlinx.serialization need keep rules before shrinking is safe.
-            isMinifyEnabled = false
+            // R8: shrinks, optimizes and obfuscates (Play's DEX optimization check). Libraries
+            // (Ktor, kotlinx.serialization, Supabase, Firebase) bring their own keep rules; ours
+            // are in proguard-rules.pro. The mapping file goes into the bundle for Play.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
