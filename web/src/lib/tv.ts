@@ -1,7 +1,7 @@
 import type { TvScreen, TvSettings } from './types';
 
 export const tvScreens: { key: TvScreen; label: string; hint: string }[] = [
-  { key: 'courts', label: 'Live courts', hint: 'Every court, what’s up next and recent results' },
+  { key: 'courts', label: 'Live courts', hint: 'Every court and who’s on it, filling the screen' },
   { key: 'standings', label: 'Division standings', hint: 'One screen per division: pool standings, then the live bracket once pool play is done' },
   { key: 'schedule', label: 'Division schedule', hint: 'Each division’s matches by round, with scores and courts' },
 ];

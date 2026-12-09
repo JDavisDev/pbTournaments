@@ -1,11 +1,10 @@
 package com.rocketventuresllc.courtside
 
-// Live courts, like the gym's TV board. "Live" shows the courts in play, one
-// full-width card each with the match and how long it's been on, then the
-// queue (the matches that go on next, in order). "All courts" lists every
-// court, open ones included. A search box narrows the courts by number.
-// Refreshes every 15 seconds, or on a pull.
-import androidx.compose.foundation.BorderStroke
+// Live courts. "Live" lists the courts in play, a compact row each with the
+// match and how long it's been on, then the queue (the matches that go on
+// next, in order). "All courts" lists every court, open ones included. A
+// search box narrows the courts by number. Refreshes every 15 seconds, or on
+// a pull.
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -138,11 +136,7 @@ fun LiveCourtsScreen(tournamentId: String, name: String, nav: Navigator) {
                     shown.isEmpty() -> item {
                         PaddedPanel { Text("No matches on court right now.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    else -> shown.forEach { c ->
-                        item {
-                            if (c.matchId != null) CourtCard(c) else OpenCourtCard(c)
-                        }
-                    }
+                    else -> item { Courts(shown) }
                 }
 
                 // The queue belongs with the live board; it's noise while looking up a court.
@@ -209,83 +203,78 @@ private fun Medal.color() = if (this == Medal.Gold) GoldColor else BronzeColor
 private fun Medal.onColor() = if (this == Medal.Gold) Color.Black else Color.White
 private fun Medal.title() = if (this == Medal.Gold) "Gold medal match" else "Bronze medal match"
 
+/** The courts, one row each, in a single panel. */
+@Composable
+private fun Courts(courts: List<CourtNow>) {
+    Panel {
+        courts.forEachIndexed { i, c ->
+            if (i > 0) RowDivider()
+            CourtRow(c)
+        }
+    }
+}
+
 /**
- * A court in play, full width: the court's name in full with how long the
- * match has been on beside it, the two teams, then the division (wrapping
- * rather than cut off). A gold or bronze match gets a border and a tag in
- * its medal's color so it stands out on the board.
+ * One court: its name on the left, then the two teams and the division (or
+ * open/closed when nothing's on it), and how long the match has been on at
+ * the right. A gold or bronze match is tagged in its medal's color.
  */
 @Composable
-private fun CourtCard(c: CourtNow) {
+private fun CourtRow(c: CourtNow) {
     val medal = c.medal
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large,
-        border = medal?.let { BorderStroke(2.dp, it.color()) },
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
-                    shape = CircleShape,
-                    color = medal?.color() ?: MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 7.dp).size(8.dp),
-                ) {}
-                Text(
-                    c.courtName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
-                minutesSince(c.startedAt)?.let {
-                    Text(
-                        "$it min",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
-            medal?.let {
-                Surface(color = it.color(), contentColor = it.onColor(), shape = CircleShape, modifier = Modifier.padding(top = 4.dp)) {
-                    Text(
-                        it.title(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.size(4.dp))
-            Text(c.team1Name.orEmpty(), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("vs", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(c.team2Name.orEmpty(), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            c.courtName,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (c.matchId != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(76.dp).padding(top = 1.dp),
+        )
+        if (c.matchId == null) {
+            Spacer(Modifier.weight(1f))
+            if (c.outOfService) StatusText("Closed", Tone.Bad) else StatusText("Open")
+            return@Row
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                "${c.team1Name.orEmpty()} vs ${c.team2Name.orEmpty()}",
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             val division = listOfNotNull(c.eventName, c.label).filter { it.isNotBlank() }.joinToString(" · ")
             if (division.isNotEmpty()) {
                 Text(
                     division,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
+            medal?.let {
+                Surface(color = it.color(), contentColor = it.onColor(), shape = CircleShape, modifier = Modifier.padding(top = 4.dp)) {
+                    Text(
+                        it.title(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
         }
-    }
-}
-
-/** A court with nothing on it (All courts): one line, open or closed. */
-@Composable
-private fun OpenCourtCard(c: CourtNow) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(c.courtName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (c.outOfService) StatusText("Closed", Tone.Bad) else StatusText("Open")
+        minutesSince(c.startedAt)?.let {
+            Text(
+                "$it min",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
 }

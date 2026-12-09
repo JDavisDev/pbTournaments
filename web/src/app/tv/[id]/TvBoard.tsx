@@ -6,22 +6,21 @@ import { ConnectNotice } from '@/components/ConnectNotice';
 import { courtState, type CourtState } from '@/components/desk/CourtCard';
 import { MatchTags } from '@/components/MatchTag';
 import { LiveDot } from '@/components/StreamEmbed';
-import { getCourtBoard, getEvents, getMatches, getQueue, getStandings, getTournament } from '@/lib/api';
+import { getCourtBoard, getEvents, getMatches, getStandings, getTournament } from '@/lib/api';
 import { bracketSeeds, formatScore, formatTime, isPlayable, minutesSince } from '@/lib/format';
 import { useLiveTournament, useNow } from '@/lib/hooks';
 import { tvSettings } from '@/lib/tv';
-import type { CourtBoardRow, MatchDetails, QueueRow, StandingRow, TournamentEvent } from '@/lib/types';
+import type { CourtBoardRow, MatchDetails, StandingRow, TournamentEvent } from '@/lib/types';
 
 async function load(id: string) {
-  const [tournament, courts, queue, matches, events, standings] = await Promise.all([
+  const [tournament, courts, matches, events, standings] = await Promise.all([
     getTournament(id),
     getCourtBoard(id),
-    getQueue(id),
     getMatches(id),
     getEvents(id),
     getStandings(id),
   ]);
-  return { tournament, courts, queue, matches, events, standings };
+  return { tournament, courts, matches, events, standings };
 }
 
 type Data = Awaited<ReturnType<typeof load>>;
@@ -76,31 +75,63 @@ const caption: Record<CourtState, string> = {
 
 const fits = (el: HTMLElement) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
 
+/** The `tv` variant in globals.css: a landscape screen tall enough to lay out as a board. */
+const TV_MEDIA = '(orientation: landscape) and (min-height: 500px)';
+
+/** The largest text scale (--fit on el) between lo and hi at which ok() holds; left set on el. */
+function largestScale(el: HTMLElement, ok: () => boolean, lo: number, hi: number) {
+  const at = (scale: number) => {
+    el.style.setProperty('--fit', String(scale));
+    return ok();
+  };
+  if (at(hi)) return hi;
+  for (let i = 0; i < 9; i++) {
+    const mid = (lo + hi) / 2;
+    if (at(mid)) lo = mid;
+    else hi = mid;
+  }
+  at(lo);
+  return lo;
+}
+
+type FitGrid = { maxCols: number; fillRows: boolean; ok: (grid: HTMLElement) => boolean; lo: number; hi: number };
+
 /**
- * TVs differ in size and names in length, so the court tiles' text is sized
- * to the screen: the largest scale (--fit, on the grid) at which every tile
- * shows its names whole. One scale for all tiles keeps the board even.
+ * TVs differ in size and names in length, so a board's text is sized to the
+ * screen (--fit, one scale for the whole grid so it stays even) and, on a TV,
+ * so is its number of columns: each column count is tried and the one that
+ * allows the largest text wins (4 courts fill the screen 2 by 2, 10 courts 4
+ * by 3 or 5 by 2, whichever reads bigger), ties going to fewer empty cells.
+ * fillRows stretches the rows to the screen's height (the court tiles).
  */
-function useFitCourts(deps: unknown[]) {
+function useFitGrid(count: number, { maxCols, fillRows, ok, lo, hi }: FitGrid, deps: unknown[]) {
   const grid = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = grid.current;
     if (!el) return;
+    const layout = (cols: number) => {
+      el.style.gridTemplateColumns = cols ? `repeat(${cols}, minmax(0, 1fr))` : '';
+      el.style.gridTemplateRows = cols && fillRows ? `repeat(${Math.ceil(count / cols)}, minmax(0, 1fr))` : '';
+    };
     const fit = () => {
-      const tiles = [...el.children] as HTMLElement[];
-      const allFit = (scale: number) => {
-        el.style.setProperty('--fit', String(scale));
-        return tiles.every(fits);
-      };
-      let lo = 0.35;
-      let hi = 2;
-      if (allFit(hi)) return;
-      for (let i = 0; i < 9; i++) {
-        const mid = (lo + hi) / 2;
-        if (allFit(mid)) lo = mid;
-        else hi = mid;
+      if (!window.matchMedia(TV_MEDIA).matches || count === 0) {
+        // A phone or a portrait screen: the page scrolls and the classes lay it out.
+        layout(0);
+        largestScale(el, () => ok(el), lo, hi);
+        return;
       }
-      allFit(lo);
+      let best = { cols: 1, scale: -1, empty: 0 };
+      for (let cols = 1; cols <= Math.min(count, maxCols); cols++) {
+        const rows = Math.ceil(count / cols);
+        // As many rows as with a column fewer: only narrower, never better.
+        if (cols > 1 && rows === Math.ceil(count / (cols - 1))) continue;
+        layout(cols);
+        const scale = largestScale(el, () => ok(el), lo, hi);
+        const empty = rows * cols - count;
+        if (scale > best.scale + 0.01 || (scale > best.scale - 0.01 && empty < best.empty)) best = { cols, scale, empty };
+      }
+      layout(best.cols);
+      el.style.setProperty('--fit', String(best.scale));
     };
     fit();
     const observer = new ResizeObserver(fit);
@@ -117,21 +148,7 @@ function useFitBox(deps: unknown[]) {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const fit = () => {
-      const fitsAt = (scale: number) => {
-        el.style.setProperty('--fit', String(scale));
-        return fits(el);
-      };
-      let lo = 0.3;
-      let hi = 2;
-      if (fitsAt(hi)) return;
-      for (let i = 0; i < 9; i++) {
-        const mid = (lo + hi) / 2;
-        if (fitsAt(mid)) lo = mid;
-        else hi = mid;
-      }
-      fitsAt(lo);
-    };
+    const fit = () => largestScale(el, () => fits(el), 0.3, 2);
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(el);
@@ -141,27 +158,7 @@ function useFitBox(deps: unknown[]) {
   return box;
 }
 
-/** Shows only the list items that fit whole; the rest wait their turn off screen. */
-function useWholeItems(deps: unknown[]) {
-  const list = useRef<HTMLOListElement>(null);
-  useLayoutEffect(() => {
-    const el = list.current;
-    const box = el?.parentElement;
-    if (!el || !box) return;
-    const trim = () => {
-      const items = [...el.children] as HTMLElement[];
-      items.forEach((li) => (li.hidden = false));
-      const bottom = box.getBoundingClientRect().bottom;
-      items.forEach((li) => (li.hidden = li.getBoundingClientRect().bottom > bottom + 1));
-    };
-    trim();
-    const observer = new ResizeObserver(trim);
-    observer.observe(box);
-    return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return list;
-}
+const allTilesFit = (grid: HTMLElement) => ([...grid.children] as HTMLElement[]).every(fits);
 
 export function TvBoard({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -205,7 +202,7 @@ export function TvBoard({ params }: { params: Promise<{ id: string }> }) {
       </header>
 
       {slide.kind === 'courts' ? (
-        <CourtsScreen courts={data.courts} queue={data.queue} matches={data.matches} now={now} />
+        <CourtsScreen courts={data.courts} now={now} />
       ) : slide.kind === 'bracket' ? (
         <BracketScreen key={slide.key} matches={data.matches.filter((m) => m.event_id === slide.event.id && m.stage === 'bracket')} />
       ) : slide.kind === 'standings' ? (
@@ -217,117 +214,66 @@ export function TvBoard({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-/** Every court, what's up next and what just finished. */
-function CourtsScreen({ courts, queue, matches, now }: { courts: CourtBoardRow[]; queue: QueueRow[]; matches: MatchDetails[]; now: number }) {
-  const grid = useFitCourts([courts]);
-  const upNextList = useWholeItems([queue]);
-  const upNext = queue.slice(0, 10);
-  const recent = matches
-    .filter((m) => m.status === 'completed' && !m.is_bye)
-    .sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
-    .slice(0, 6);
-  const cols = courts.length > 12 ? 'tv:grid-cols-4' : courts.length > 6 ? 'tv:grid-cols-3' : 'tv:grid-cols-2';
+/**
+ * Every court, filling the screen. The queue isn't on the TV: it's on the
+ * website and in the app, where players look up their own match.
+ */
+function CourtsScreen({ courts, now }: { courts: CourtBoardRow[]; now: number }) {
+  const grid = useFitGrid(courts.length, { maxCols: 6, fillRows: true, ok: allTilesFit, lo: 0.35, hi: 3 }, [courts]);
+  if (courts.length === 0) return <p className="text-2xl text-muted">No courts set up yet.</p>;
 
   return (
-      <div className="grid min-h-0 flex-1 gap-5 tv:grid-cols-[1fr_min(24rem,30%)]">
-        <div
-          ref={grid}
-          className={`grid min-h-0 gap-3 sm:grid-cols-2 tv:auto-rows-fr ${cols}`}
-          style={{ fontSize: 'calc(var(--fit, 1) * 1rem)' }}
-        >
-          {courts.map((c) => {
-            const state = courtState(c);
-            return (
-              <div key={c.court_id} className={`flex min-h-0 flex-col overflow-hidden rounded-2xl border-2 p-4 ${tile[state]}`}>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span className="flex items-center gap-2 font-display text-[2.25em] leading-none font-extrabold whitespace-nowrap uppercase">
-                    {c.court_name}
-                    {c.stream_url && (
-                      <span className="flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[0.33em] tracking-wide text-white" title="Streaming on YouTube">
-                        <LiveDot className="h-2 w-2" /> LIVE
-                      </span>
-                    )}
+    <div ref={grid} className="grid min-h-0 flex-1 gap-3 sm:grid-cols-2" style={{ fontSize: 'calc(var(--fit, 1) * 1rem)' }}>
+      {courts.map((c) => {
+        const state = courtState(c);
+        return (
+          <div key={c.court_id} className={`flex min-h-0 flex-col overflow-hidden rounded-2xl border-2 p-4 ${tile[state]}`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="flex items-center gap-2 font-display text-[2.25em] leading-none font-extrabold whitespace-nowrap uppercase">
+                {c.court_name}
+                {c.stream_url && (
+                  <span className="flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[0.33em] tracking-wide text-white" title="Streaming on YouTube">
+                    <LiveDot className="h-2 w-2" /> LIVE
                   </span>
-                  <span
-                    className={`text-[0.75em] font-semibold tracking-wide whitespace-nowrap uppercase ${
-                      state === 'playing' ? 'text-live' : 'text-muted'
-                    }`}
-                  >
-                    {caption[state]}
-                    {state === 'playing' && ` · ${minutesSince(c.started_at, now)}m`}
-                  </span>
-                </div>
-                {c.match_id && (
-                  <div className="mt-1 flex min-h-0 flex-1 flex-col justify-center">
-                    <p className="font-display text-[1.875em] leading-tight font-bold whitespace-nowrap uppercase">{c.team1_name}</p>
-                    <p className="text-[0.75em] text-muted">vs</p>
-                    <p className="font-display text-[1.875em] leading-tight font-bold whitespace-nowrap uppercase">{c.team2_name}</p>
-                    <div className="mt-1 flex items-center gap-1.5 text-[0.75em]">
-                      <MatchTags stage={c.stage} roundKey={c.round_key} />
-                      <p className="truncate text-muted">
-                        {c.event_name} · {c.label}
-                        {c.format_text ? ` · ${c.format_text}` : ''}
-                      </p>
-                    </div>
-                  </div>
                 )}
-              </div>
-            );
-          })}
-        </div>
-
-        <aside className="flex min-h-0 flex-col gap-5">
-          <section className="min-h-0 flex-1 overflow-hidden">
-            <h2 className="mb-3 text-2xl text-muted">Up next</h2>
-            <ol ref={upNextList} className="flex flex-col gap-2">
-              {upNext.map((q) => (
-                <li
-                  key={q.match_id}
-                  className={`rounded-xl border px-3 py-2 ${q.blocked_reason ? 'border-border' : 'border-accent bg-accent-soft'}`}
-                >
-                  <div className="flex items-baseline gap-2">
-                    <span className="tnum font-display text-xl font-bold text-muted">{q.queue_rank}</span>
-                    <span className="flex shrink-0 gap-1 text-xs">
-                      <MatchTags stage={q.stage} roundKey={q.round_key} championship={q.championship} />
-                    </span>
-                    <span className="truncate text-xs text-muted">
-                      {q.event_name} · {q.label}
-                    </span>
-                  </div>
-                  <p className="font-display text-xl leading-tight font-bold uppercase">
-                    {q.team1_name} <span className="text-muted">v</span> {q.team2_name}
+              </span>
+              <span
+                className={`text-[0.75em] font-semibold tracking-wide whitespace-nowrap uppercase ${
+                  state === 'playing' ? 'text-live' : 'text-muted'
+                }`}
+              >
+                {caption[state]}
+                {state === 'playing' && ` · ${minutesSince(c.started_at, now)}m`}
+              </span>
+            </div>
+            {c.match_id && (
+              <div className="mt-1 flex min-h-0 flex-1 flex-col justify-center">
+                <p className="font-display text-[1.875em] leading-tight font-bold whitespace-nowrap uppercase">{c.team1_name}</p>
+                <p className="text-[0.75em] text-muted">vs</p>
+                <p className="font-display text-[1.875em] leading-tight font-bold whitespace-nowrap uppercase">{c.team2_name}</p>
+                <div className="mt-1 flex items-center gap-1.5 text-[0.75em]">
+                  <MatchTags stage={c.stage} roundKey={c.round_key} />
+                  <p className="truncate text-muted">
+                    {c.event_name} · {c.label}
+                    {c.format_text ? ` · ${c.format_text}` : ''}
                   </p>
-                </li>
-              ))}
-              {upNext.length === 0 && <li className="text-muted">Queue is empty</li>}
-            </ol>
-          </section>
-          <section>
-            <h2 className="mb-3 text-2xl text-muted">Just finished</h2>
-            <ul className="flex flex-col gap-1.5">
-              {recent.map((m) => (
-                <li key={m.id} className="text-sm">
-                  <span className={m.winner_team_id === m.team1_id ? 'font-semibold' : 'text-muted'}>{m.team1_name}</span>
-                  <span className="text-muted"> v </span>
-                  <span className={m.winner_team_id === m.team2_id ? 'font-semibold' : 'text-muted'}>{m.team2_name}</span>
-                  <span className="tnum ml-2">{formatScore(m)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </aside>
-      </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
 /** A division's standings, a table per pool; the places that go to the bracket are marked. */
 function StandingsScreen({ event, rows }: { event: TournamentEvent; rows: StandingRow[] }) {
-  const box = useFitBox([rows]);
   const pools = [...new Set(rows.map((r) => r.pool))].sort((a, b) => a - b);
+  const box = useFitGrid(pools.length, { maxCols: 4, fillRows: false, ok: fits, lo: 0.3, hi: 2.5 }, [rows]);
   const advance = event.format === 'pools_to_bracket' ? Math.floor(bracketSeeds(event) / Math.max(1, pools.length)) : 0;
-  const cols = pools.length > 2 ? 'tv:grid-cols-3' : pools.length > 1 ? 'tv:grid-cols-2' : '';
   return (
-    <div ref={box} className={`grid min-h-0 flex-1 content-start gap-5 overflow-hidden ${cols}`} style={{ fontSize: 'calc(var(--fit, 1) * 1rem)' }}>
+    <div ref={box} className="grid min-h-0 flex-1 content-start gap-5 overflow-hidden" style={{ fontSize: 'calc(var(--fit, 1) * 1rem)' }}>
       {pools.map((pool) => {
         const table = rows.filter((r) => r.pool === pool).sort((a, b) => a.pool_rank - b.pool_rank);
         return (
