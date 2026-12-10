@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { auth, isGuest } from '@/lib/auth';
+import { BRAND } from '@/lib/brand';
 import { isDemoMode } from '@/lib/config';
 import { useSession } from '@/lib/hooks';
 import { AddToHomeButton, menuItem } from './AddToHome';
@@ -59,6 +60,11 @@ export function PhoneMenu() {
             <Icon name="pen" className="h-5 w-5" />
             Guides
           </Link>
+          <a href={BRAND.shopUrl} target="_blank" rel="noopener" className={menuItem} onClick={close}>
+            <Icon name="bag" className="h-5 w-5" />
+            Shop
+            <Icon name="external" className="ml-auto h-4 w-4 text-muted" />
+          </a>
           <div className="px-1 py-2">
             <TextSizeButton labelled />
           </div>

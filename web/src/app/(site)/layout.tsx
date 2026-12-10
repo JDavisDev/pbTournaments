@@ -21,6 +21,9 @@ export default function SiteLayout({ children }: LayoutProps<'/'>) {
             <Link href="/planner" className="hover:text-text hover:underline">
               Tournament Planner
             </Link>
+            <a href={BRAND.shopUrl} target="_blank" rel="noopener" className="hover:text-text hover:underline">
+              Shop
+            </a>
             <Link href="/terms" className="hover:text-text hover:underline">
               Terms of Service
             </Link>
