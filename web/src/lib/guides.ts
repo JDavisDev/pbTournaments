@@ -109,6 +109,47 @@ export const guides: Guide[] = [
     ],
   },
   {
+    slug: 'team-events',
+    audience: 'directors',
+    title: 'Running a team event',
+    summary: 'Teams of four or more play matches of women’s, men’s and mixed doubles games, with a singles tiebreaker. Free.',
+    sections: [
+      {
+        heading: 'What a team event is',
+        body: 'Each match is one team against another, played as several doubles games on one court. By default that’s a women’s game, a men’s game and two mixed games, each to 11, win by 2. The team that wins more games wins the match. If it ends 2–2, one player from each team plays a singles tiebreaker to 21, rally scoring, with each team’s players taking turns, a new one every 4 points.',
+      },
+      {
+        heading: 'Start one',
+        body: 'On the home page, tap Start a team event, or on your organization’s page choose Team event. Team events are free: there’s no registration or payment, and you enter the teams yourself. You get one division called Teams, played as pools then a bracket. Add more divisions in Setup if you need them, for example by skill level.',
+        screenshot: 'Setup for a new team event',
+      },
+      {
+        heading: 'Choose the games',
+        body: 'In a division’s settings, Each match picks the games: women’s, men’s and 2 mixed (the default), women’s, men’s and mixed, 4 mixed games, or 4 games anyone can play. You can also set each game yourself, up to 9. With an even number of games, choose the tiebreaker under When the games are tied: singles to 11, 15 or 21. Once a match has a score, the games can’t change.',
+        screenshot: 'A team division’s Each match setting',
+      },
+      {
+        heading: 'Enter the teams',
+        body: 'Under the division, paste the rosters into Add teams: a team per block, its name first, then one player per line with M or F after the name. Courtside counts the players and warns about anything that doesn’t fit, such as a team without two women for a women’s game. Tap a team later to edit its roster. A team can have up to 16 players. On the public pages, players show as first name and last initial.',
+        screenshot: 'Add teams, with two pasted rosters',
+      },
+      {
+        heading: 'Lineups',
+        body: 'Every team match has its own page: tap it in the schedule. There, set each team’s lineup with the team’s Lineup button: who plays each game and the order for the tiebreaker. It starts filled in from the roster, so check it and save. Players must fit the game: two women for women’s, two men for men’s, one of each for mixed.',
+        screenshot: 'Team match page with lineups',
+      },
+      {
+        heading: 'Scores, game by game',
+        body: 'The court desk calls team matches to courts like any other match. On the match page, staff tap Enter scores and type each game as it ends, then Save games so far. Everyone following sees the games so far, such as “Games 2–1 · now Mixed doubles 1”, on the tournament’s page, the TV board and the app. After the last game, or the tiebreaker if it’s 2–2, tap Submit and confirm the winner. To fix a finished match, use Correct score.',
+        screenshot: 'Entering a team match’s games',
+      },
+      {
+        heading: 'Standings',
+        body: 'Teams are ranked by the share of matches they won, then by head-to-head, then by games won minus games lost, then by points won minus points lost. The standings show each team’s games won and lost, so a 3–1 win helps more than a win in the tiebreaker. The tiebreaker decides the match but isn’t counted as a game.',
+      },
+    ],
+  },
+  {
     slug: 'results-and-finance',
     audience: 'directors',
     title: 'Results, DUPR and finance',
@@ -136,6 +177,10 @@ export const faq: { group: string; items: { q: string; a?: string }[] }[] = [
     items: [
       { q: 'What does Courtside cost?', a: 'A setup fee per tournament and a fee per player; see Pricing.' },
       { q: 'Where does the money go?', a: 'Into your own Stripe account. Courtside’s fee comes out of each payment.' },
+      {
+        q: 'Can I run a team league night or club team event?',
+        a: 'Yes, for free: tap Start a team event on the home page. Teams play women’s, men’s and mixed doubles games, with a singles tiebreaker. See Running a team event.',
+      },
       { q: 'Can I run a tournament registered somewhere else?' },
       { q: 'What happens if the internet goes down?' },
     ],

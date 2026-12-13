@@ -48,6 +48,7 @@ const sections = [
   ['late', 'Running late or can’t play'],
   ['register', 'Registering'],
   ['rules', 'Division rules'],
+  ['teams', 'Team events'],
   ['home', 'Home Screen'],
   ['alerts', 'Match alerts'],
   ['texts', 'Texts and emails'],
@@ -150,6 +151,20 @@ export function HelpContent() {
         />
       </Section>
 
+      <Section id="teams">
+        <Answers
+          items={[
+            [
+              'How a match works',
+              'Your team plays the other team in several doubles games on one court, usually a women’s game, a men’s game and two mixed. The team that wins more games wins the match. At 2–2, one player from each team plays a singles tiebreaker to 21, taking turns every 4 points.',
+            ],
+            ['Who plays which game', 'The director sets each team’s lineup. Tap the match in the schedule to see it.'],
+            ['Following the score', 'The match page fills in game by game, and the courts and TV board show the games so far.'],
+            ['Standings', 'By matches won, then head-to-head, then games won minus games lost.'],
+          ]}
+        />
+      </Section>
+
       <Section id="home">
         <p className="text-muted">{BRAND.name} then opens like an app, full screen. It’s free and takes no space.</p>
         <h4 className="font-semibold">iPhone</h4>
@@ -208,6 +223,15 @@ export function HelpContent() {
         <Answers
           items={[
             ['Start one', 'Tap Create Tournament on the home page. You own every tournament you create.'],
+            [
+              'Team events',
+              <>
+                Tap Start a team event on the home page: free, with rosters you enter and matches of women’s, men’s and mixed games.{' '}
+                <Link href="/docs/team-events" className="font-medium text-text underline">
+                  How it works
+                </Link>
+              </>,
+            ],
             ['Your tournaments', 'Your profile lists them under Tournaments you run.'],
             ['Help running it', 'Add managers under Managers in Setup (Settings, once registration opens). They use their own accounts.'],
             [
