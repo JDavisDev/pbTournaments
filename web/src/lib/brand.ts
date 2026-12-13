@@ -15,7 +15,7 @@ export const BRAND = {
   /** The merch store (Fourthwall), linked from the footer and the phone Menu. */
   shopUrl: 'https://courtside-tournaments-shop.fourthwall.com',
   /** The Terms and Privacy Policy's effective date (YYYY-MM-DD); change it with them. */
-  legalUpdated: '2026-11-02',
+  legalUpdated: '2026-12-13',
 };
 
 /** Who the Terms and Privacy Policy are with: "Rocket Ventures, LLC d/b/a Courtside". */
