@@ -247,6 +247,9 @@ private fun CourtRow(c: CourtNow) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            c.teamLine()?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            }
             val division = listOfNotNull(c.eventName, c.label).filter { it.isNotBlank() }.joinToString(" · ")
             if (division.isNotEmpty()) {
                 Text(

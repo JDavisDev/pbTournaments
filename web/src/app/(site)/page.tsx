@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { LogoStacked } from '@/components/Logo';
 import { Badge, Button, Card, Empty, ErrorText, LinkButton, Spinner } from '@/components/ui';
-import { getLiveTournaments, getMyOrganizations, newTournament } from '@/lib/api';
+import { getLiveTournaments, getMyOrganizations, newTeamEvent, newTournament } from '@/lib/api';
 import { auth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { useAction, useLoad, useSession } from '@/lib/hooks';
@@ -29,12 +29,15 @@ export default function Home() {
   const direct = isDemoMode || (session && orgs.data && orgs.data.length <= 1);
   // Basic tournaments need no organization, so any signed-in account can start one.
   const directBasic = isDemoMode || !!session;
-  const start = (simple: boolean) =>
+  const start = (kind: boolean | 'team') =>
     create.run(async () => {
       if (!session) await auth.signInAsGuest();
       setViewMode('admin');
-      // Basic: standalone (no organization); its Setup can't take payments anyway.
-      const t = await newTournament(isDemoMode || simple ? null : (orgs.data?.[0]?.id ?? null), simple);
+      // Basic and team events: standalone (no organization); their Setup can't take payments anyway.
+      const t =
+        kind === 'team'
+          ? await newTeamEvent(null)
+          : await newTournament(isDemoMode || kind ? null : (orgs.data?.[0]?.id ?? null), kind);
       setOpening(true);
       router.push(`/t/${t.id}/setup`);
     });
@@ -87,6 +90,25 @@ export default function Home() {
             </Link>
           )}{' '}
           paste in the teams, check players in if you like, and players follow their courts on the tournament page. No registration or payments.
+        </p>
+        <p className="mt-2 text-muted">
+          Running team play?{' '}
+          {directBasic ? (
+            <button
+              type="button"
+              disabled={create.busy || opening || session === undefined}
+              onClick={() => start('team')}
+              className="font-medium text-text underline underline-offset-4 hover:text-brand"
+            >
+              Start a team event for free:
+            </button>
+          ) : (
+            <Link href="/profile?mode=login" className="font-medium text-text underline underline-offset-4 hover:text-brand">
+              Start a team event for free:
+            </Link>
+          )}{' '}
+          teams of four or more play women’s, men’s and mixed doubles games against each other, with a singles tiebreaker when it’s tied.
+          Scores update live game by game.
         </p>
         <p className="mt-2 text-muted">
           Taking sign-ups somewhere else?{' '}

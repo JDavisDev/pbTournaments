@@ -1,6 +1,6 @@
 'use client';
 
-import { correctScore, forfeitMatch, reopenMatch, reportScore } from '@/lib/api';
+import { correctScore, forfeitMatch, reopenMatch, reportScore, saveGameScores } from '@/lib/api';
 import { correctionNote } from '@/lib/format';
 import { useAction } from '@/lib/hooks';
 import { rulesOf, type ScoringRules } from '@/lib/scoring';
@@ -63,6 +63,15 @@ export function ScoreDialog({
             onDone();
             onClose();
           }}
+          onSaveProgress={
+            target.rules.team && target.mode === 'report'
+              ? async (games) => {
+                  await saveGameScores(target.matchId, games);
+                  onDone();
+                  onClose();
+                }
+              : undefined
+          }
         />
       )}
       {target?.onMore && (

@@ -53,8 +53,8 @@ export function SetupHeader({ tournament, events, onChanged }: { tournament: Tou
   if (tournament.status === 'draft') {
     if (simple) {
       note = ready
-        ? 'Only directors can see it. Publish it when the teams are in, so players can find their names. Start each division from its page.'
-        : 'Only directors can see it. Set up the tournament and add a division with its teams, then publish it.';
+        ? `Only directors can see it. Publish it when the teams are in, so players can find their ${tournament.team_play ? 'team, roster and matches' : 'names'}. Start each division from its page.`
+        : `Only directors can see it. Set up the ${tournament.team_play ? 'team event' : 'tournament'} and add a division with its teams, then publish it.`;
     } else {
       note = ready
         ? 'Only directors can see it. Open registration when you’re ready; Check-in and Players show up then, and this page moves to More → Settings.'

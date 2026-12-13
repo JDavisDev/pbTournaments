@@ -10,6 +10,8 @@ import { Expandable } from '@/components/Expandable';
 import { QueueStatus } from '@/components/desk/QueuePanel';
 import { MatchRow } from '@/components/MatchRow';
 import { StandingsTable } from '@/components/StandingsTable';
+import { TeamMatchBoard } from '@/components/TeamMatchBoard';
+import { rosterNames } from '@/lib/teamPlay';
 import { Icon } from '@/components/Icon';
 import { CourtSign, FormatLine, MatchSteps, useMyTeam, useScoreCode } from '@/components/MatchDay';
 import { ScoreEntry } from '@/components/ScoreEntry';
@@ -26,6 +28,8 @@ import {
   getTournament,
   reportScore,
   reportScoreByCode,
+  saveGameScores,
+  getTeamRosters,
 } from '@/lib/api';
 import { bracketSeeds, formatTime, isPlayable, minutesSince, ordinal, poolName } from '@/lib/format';
 import { useLiveTournament, useLoad, useNow, useSession, useStaffAccess } from '@/lib/hooks';
@@ -44,7 +48,9 @@ async function load(id: string) {
     getQueue(id),
     getCourtBoard(id),
   ]);
-  return { tournament, events, teams, matches, standings, queue, courts };
+  // Team events show the roster and who plays each game.
+  const roster = tournament.team_play ? await getTeamRosters(id) : [];
+  return { tournament, events, teams, matches, standings, queue, courts, roster };
 }
 
 const statusOrder: Record<MatchDetails['status'], number> = {
@@ -160,6 +166,21 @@ export function TeamView({ params }: { params: Promise<{ id: string; teamId: str
         now={now}
       />
 
+      {event.team_games.length > 0 && <TeamRoster players={data.roster.filter((r) => r.team_id === teamId)} />}
+
+      {/* A team match on court: the games so far and who plays each. */}
+      {onCourt && onCourt.team_games.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-2xl">On court now</h3>
+            <Link href={`/t/${id}/matches/${onCourt.id}`} className="text-sm font-medium underline">
+              Match page
+            </Link>
+          </div>
+          <TeamMatchBoard match={onCourt} names={rosterNames(data.roster)} />
+        </section>
+      )}
+
       <Expandable
         id="my-schedule"
         title="Your schedule"
@@ -175,9 +196,15 @@ export function TeamView({ params }: { params: Promise<{ id: string; teamId: str
           <Empty>No matches yet.</Empty>
         ) : (
           <div className="-mx-1 divide-y divide-border">
-            {mine.map((m) => (
-              <MatchRow key={m.id} match={m} queueRow={queueById.get(m.id)} timeZone={tz} perspectiveTeamId={teamId} />
-            ))}
+            {mine.map((m) =>
+              m.team_games.length > 0 ? (
+                <Link key={m.id} href={`/t/${id}/matches/${m.id}`} className="block hover:bg-surface-2">
+                  <MatchRow match={m} queueRow={queueById.get(m.id)} timeZone={tz} perspectiveTeamId={teamId} showStream={false} />
+                </Link>
+              ) : (
+                <MatchRow key={m.id} match={m} queueRow={queueById.get(m.id)} timeZone={tz} perspectiveTeamId={teamId} />
+              ),
+            )}
           </div>
         )}
       </Expandable>
@@ -193,6 +220,7 @@ export function TeamView({ params }: { params: Promise<{ id: string; teamId: str
             tournamentId={id}
             advance={event.format === 'pools_to_bracket' ? Math.floor(bracketSeeds(event) / event.pool_count) : 0}
             highlightTeamId={teamId}
+            teamPlay={event.team_games.length > 0}
           />
         </Expandable>
       )}
@@ -208,6 +236,23 @@ export function TeamView({ params }: { params: Promise<{ id: string; teamId: str
       )}
       {data.tournament.is_demo && <DemoInbox tournamentId={id} teamId={teamId} timeZone={tz} />}
     </div>
+  );
+}
+
+/** A team event's roster: everyone on the team. */
+function TeamRoster({ players }: { players: { player_id: string; name: string }[] }) {
+  if (players.length === 0) return null;
+  return (
+    <section aria-label="Roster">
+      <h3 className="mb-2 text-sm font-medium text-muted">Roster</h3>
+      <ul className="flex flex-wrap gap-2">
+        {players.map((p) => (
+          <li key={p.player_id} className="rounded-full bg-surface-2 px-3 py-1.5">
+            {p.name}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -286,6 +331,11 @@ function MatchDayPanel({
       : onCourt && (staff.role || scoreEntry === 'anyone' || myPlayer)
         ? (games: [number, number][]) => reportScore(onCourt.id, games)
         : null;
+  // Team matches can be saved game by game, signed in (a text's link reports the finished score).
+  const saveProgress =
+    onCourt?.team_games.length && enterScore && !(scoreCode && scoreEntry !== 'staff')
+      ? (games: [number, number][]) => saveGameScores(onCourt.id, games)
+      : undefined;
   const allDone = mine.length > 0 && mine.every((m) => m.status === 'completed');
   const step = allDone ? 4 : onCourt ? 2 : !team.checked_in_at ? 0 : 1;
   const capitalized = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
@@ -354,7 +404,9 @@ function MatchDayPanel({
                 team1={onCourt.team1_name ?? ''}
                 team2={onCourt.team2_name ?? ''}
                 rules={rulesOf(onCourt)}
+                initial={onCourt.games}
                 onSubmit={enterScore}
+                onSaveProgress={saveProgress}
               />
             </div>
           ) : (

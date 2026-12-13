@@ -1,4 +1,5 @@
 import { formatScore, formatTime } from '@/lib/format';
+import { isTeamMatch, teamGameShort } from '@/lib/teamPlay';
 import type { MatchDetails, QueueRow } from '@/lib/types';
 import { QueueStatus } from './desk/QueuePanel';
 import { MatchTags } from './MatchTag';
@@ -38,6 +39,7 @@ export function MatchRow({
           <span className="text-muted"> v </span>
           <span className={m.winner_team_id === m.team2_id ? 'font-semibold' : ''}>{m.team2_name}</span>
         </p>
+        {isTeamMatch(m) && !!m.games?.length && <TeamGamesLine match={m} />}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1 text-right">
         {m.status === 'completed' ? (
@@ -48,6 +50,7 @@ export function MatchRow({
           </>
         ) : m.status === 'in_progress' || m.status === 'assigned' ? (
           <>
+            {isTeamMatch(m) && !!m.games?.length && <span className="tnum text-sm font-semibold">{formatScore(m)}</span>}
             {m.status === 'in_progress' ? (
               <Badge tone="live">Playing · {m.court_name}</Badge>
             ) : (
@@ -67,5 +70,18 @@ export function MatchRow({
         )}
       </div>
     </div>
+  );
+}
+
+/** A team match's games so far: "WD 11–7 · MD 9–11 · MX1 11–5", team 1 first. */
+function TeamGamesLine({ match: m }: { match: MatchDetails }) {
+  return (
+    <p className="tnum mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">
+      {(m.games ?? []).map(([a, b], i) => (
+        <span key={i} className="whitespace-nowrap">
+          {i < m.team_games.length ? teamGameShort(m.team_games, i) : 'TB'} {a}–{b}
+        </span>
+      ))}
+    </p>
   );
 }

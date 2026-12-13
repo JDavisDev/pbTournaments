@@ -22,6 +22,7 @@ import { formatDate, formatTime, isPlayable, priceSummary, registrationOpen, ven
 import type { ArchivedTournament, CancelledTournament } from '@/lib/types';
 import { useLiveTournament, useLoad, useNow, useStaffAccess } from '@/lib/hooks';
 import { rulesOf } from '@/lib/scoring';
+import { courtTeamLine } from '@/lib/teamPlay';
 import { imageUrl } from '@/lib/image';
 
 async function load(id: string) {
@@ -294,6 +295,11 @@ export function Overview({ params }: { params: Promise<{ id: string }> }) {
                       <p className="mt-0.5 text-sm">
                         {c.team1_name} <span className="text-muted">v</span> {c.team2_name}
                       </p>
+                      {courtTeamLine(c) && (
+                        <Link href={`/t/${id}/matches/${c.match_id}`} className="text-sm font-semibold text-live underline-offset-4 hover:underline">
+                          {courtTeamLine(c)}
+                        </Link>
+                      )}
                       <p className="text-sm text-muted">
                         {c.event_name} · {c.label}
                       </p>
@@ -307,6 +313,7 @@ export function Overview({ params }: { params: Promise<{ id: string }> }) {
                               team1: c.team1_name ?? '',
                               team2: c.team2_name ?? '',
                               rules: rulesOf(c),
+                              games: c.games,
                               mode: 'report',
                             })
                           }

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { Badge, Button, Card, Empty, ErrorText, Input, PageTitle, Spinner } from '@/components/ui';
-import { addOrganizationMember, getMyOrganizations, getOrganizationBySlug, getOrganizationTournaments, newTournament } from '@/lib/api';
+import { addOrganizationMember, getMyOrganizations, getOrganizationBySlug, getOrganizationTournaments, newTeamEvent, newTournament } from '@/lib/api';
 import { formatDate, tournamentStatusText, tournamentStatusTone } from '@/lib/format';
 import { useAction, useLoad, useSession } from '@/lib/hooks';
 import { isBackendConfigured } from '@/lib/config';
@@ -34,9 +34,9 @@ export function OrganizationView({ params }: { params: Promise<{ slug: string }>
   if (!org.data) return <Spinner />;
   const organization = org.data;
   const member = !!mine.data?.some((o) => o.id === organization.id);
-  const start = (simple: boolean) =>
+  const start = (kind: boolean | 'team') =>
     create.run(async () => {
-      const t = await newTournament(organization.id, simple);
+      const t = await (kind === 'team' ? newTeamEvent(organization.id) : newTournament(organization.id, kind));
       setOpening(true);
       router.push(`/t/${t.id}/setup`);
     });
@@ -87,6 +87,13 @@ export function OrganizationView({ params }: { params: Promise<{ slug: string }>
                 Basic tournament (free)
               </Button>
               <p className="text-sm text-muted">Basic: paste in the teams and run pools and brackets, with optional check-in. No registration or payments.</p>
+              <Button disabled={create.busy || opening} onClick={() => start('team')}>
+                Team event (free)
+              </Button>
+              <p className="text-sm text-muted">
+                Team event: teams of four or more play matches of women’s, men’s and mixed doubles games, with a singles tiebreaker. Enter the
+                rosters; no registration or payments.
+              </p>
             </Card>
 
             <Card className="p-5">

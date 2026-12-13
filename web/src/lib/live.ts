@@ -302,6 +302,8 @@ const SHARED: Record<string, readonly LiveArea[]> = {
   getChampionshipHolds: ['tournament', 'events', 'courts', 'matches'],
   getMatches: ['matches', 'team_names', 'match_deletes', 'events', 'courts'],
   getStandings: ['matches', 'teams'],
+  // Roster changes always touch the team row (save_team_roster renames it) or check players in.
+  getTeamRosters: ['teams', 'checkins'],
 };
 
 // Matches: after a change to matches alone, only the ones that changed are

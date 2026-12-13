@@ -49,6 +49,32 @@ Tournament settings (`no_show_minutes`, `checkin_grace_minutes`, `overdue_after_
 
 **Simple tournaments** (`tournaments.simple`, set only by `new_simple_tournament`): free, with no registration, payments or texts, like a bracket site. The director pastes in the teams (`add_teams`) and runs pools and brackets on the same engine; players find their names on the court board. `registration` status means published (public, not taking sign-ups). The database enforces it: registrations are refused, no notifications of any kind are created, the setup and per-player fees are zero, and every player put on a team is checked in at once (there's no check-in). `anyone_scores` (staff update it directly): anyone with the link, signed in or not, may `report_score` a match on court; corrections stay with staff.
 
+### Team events
+
+A team event (`tournaments.team_play`, set only by `new_team_event`) is a simple tournament whose divisions play team matches: teams with rosters (usually two men and two women) meet in matches made of several doubles games, by default women's, men's and two mixed, played one after another on the same court. A match takes one court and goes through the same queue, pools and brackets as any other. Every division of a team event is a team division and no other tournament's is (`events.team_games` is filled in or cleared by trigger).
+
+| Column / view | |
+|---|---|
+| `events.team_games` text[] | The games of each match, in order: `womens`, `mens`, `mixed`, `open` (doubles, anyone). Empty: not a team division. Staff may update it (with `tiebreaker_to`) until a game is scored |
+| `events.tiebreaker_to` int | Tied on games: a singles tiebreaker to 11, 15 or 21 (rally scoring; each team's players take turns, a new one every 4 points). Required when the number of games is even; null otherwise means no tiebreaker. A team division plays `best_of` 1 and no `round_formats` |
+| `matches.games` | One `[team1, team2]` score per game in `team_games` order, then the tiebreaker's score when it was played. Every game is played; more games won wins, the tiebreaker decides a tie |
+| `matches.lineups` jsonb | `{"1": [[player, player], …], "2": […]}` by team slot: one list per game, then the tiebreaker's playing order. An empty list is a game not set |
+| `match_details` | Also `team_games`, `tiebreaker_to`, `lineups`; `format_text` reads e.g. "4 games (women's, men's, mixed, mixed) to 11, win by 2; if tied, a singles tiebreaker to 21" |
+| `court_board` | Also `games` (so far), `team_games`, `tiebreaker_to` |
+| `standings` | Also `games_won`, `games_lost` (every division). In a team division these and the points count the team games alone, not the tiebreaker, and teams rank by win %, head-to-head, games won − lost, point differential |
+
+| Function | Who | |
+|---|---|---|
+| `new_team_event(p_organization = null)` → tournament | Signed in | A team event draft (as `new_simple_tournament`) with one "Teams" division: women's, men's and 2 mixed, tiebreaker to 21, pool play then a 4-team bracket, 70-minute matches |
+| `add_team_rosters(p_event, p_teams, p_first_seed)` → int | Staff | Teams with rosters, all or none: `[{"name": "Kitchen Kings", "players": [{"first_name", "last_name", "gender": "male"/"female"/null}, …]}]` (1–128 teams of 1–16 players), seeded from `p_first_seed` |
+| `save_team_roster(p_team, p_name, p_players)` | Staff | A team's name and whole roster: players with an `id` are updated (unless they have an account), new ones added, the rest removed (and taken out of lineups of matches not finished) |
+| `team_rosters(p_tournament)` → rows | Anyone who can see it | `team_id, player_id, name, first_name, last_name, gender`. The public gets `name` as "Pat D." and nulls for the rest; staff get full names and genders |
+| `set_lineup(p_match, p_team, p_lineup)` → match | Staff | One team's lineup: a list of player ids per game (two, or empty), then optionally the tiebreaker order. Players must be on the team and fit a women's, men's or mixed game when their gender is known. Null clears it |
+| `save_game_scores(p_match, p_games)` → match | As `report_score` | A team match on court: the games so far (any number, in order). Puts it in progress; once the games decide it (or the tiebreaker is in) the match finishes like `report_score`. An empty list clears them. A match sent back to the queue loses its saved games |
+| `add_mock_rosters(p_event, p_count = 4)` → int | Staff, practice tournaments | Made-up teams of two men and two women |
+
+`report_score`, `report_score_by_code` and `correct_score` take a team match's full score: every game, plus the tiebreaker when tied 2–2.
+
 ## Events
 
 Event fields: `dupr_rated` (results go to DUPR; `dupr_results` leaves the rest out), `format` (`round_robin`, `pools_to_bracket`, `single_elim`), `pool_count`, `advance_per_pool`, `games_to`, `best_of`, optional `playoff_games_to`/`playoff_best_of` for the bracket, an optional `not_before` start time, and `court_ids`, the event's court section (empty = any court; see below).

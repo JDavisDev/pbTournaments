@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
 import { Bracket } from '@/components/Bracket';
 import { ConnectNotice } from '@/components/ConnectNotice';
@@ -13,6 +14,7 @@ import { correctionTarget, ScoreDialog, type ScoreTarget } from '@/components/de
 import { MatchRow } from '@/components/MatchRow';
 import { Podium } from '@/components/Podium';
 import { StandingsTable } from '@/components/StandingsTable';
+import { RosterList } from '@/components/TeamRosters';
 import { SchedulePreview } from '@/components/SchedulePreview';
 import { DivisionPrep } from '@/components/DivisionPrep';
 import { StartDivision } from '@/components/StartDivision';
@@ -28,6 +30,7 @@ import {
   getQueue,
   getStandings,
   getTeamRoster,
+  getTeamRosters,
   getTeams,
   getTournament,
   placeTeamInPool,
@@ -44,6 +47,7 @@ import { describeDivision } from '@/lib/eligibility';
 import { advanceRule, bracketSeeds, formatSummary, formatTime, isPlayable, podium, poolName, shortFormat, wasPlayed } from '@/lib/format';
 import { useAction, useLiveTournament, useLoad, useNow, useStaffAccess } from '@/lib/hooks';
 import { rulesOf } from '@/lib/scoring';
+import { isTeamMatch } from '@/lib/teamPlay';
 import type { CourtBoardRow, MatchDetails, QueueRow, Team } from '@/lib/types';
 import { usesCheckin } from '@/lib/types';
 
@@ -57,7 +61,9 @@ async function load(id: string) {
     getQueue(id),
     getCourtBoard(id),
   ]);
-  return { tournament, events, teams, matches, standings, queue, courts };
+  // Team events show each team's players.
+  const roster = tournament.team_play ? await getTeamRosters(id) : [];
+  return { tournament, events, teams, matches, standings, queue, courts, roster };
 }
 
 type Tab = 'standings' | 'bracket' | 'matches' | 'teams' | 'queue';
@@ -76,6 +82,7 @@ export function EventView({ params }: { params: Promise<{ id: string; eventId: s
   const [score, setScore] = useState<ScoreTarget | null>(null);
   const [courtActions, setCourtActions] = useState<CourtBoardRow | null>(null);
   const [queuedMatch, setQueuedMatch] = useState<MatchDetails | null>(null);
+  const router = useRouter();
 
   if (error === 'not-configured') return <ConnectNotice />;
   if (error) return <Empty>{error}</Empty>;
@@ -144,6 +151,8 @@ export function EventView({ params }: { params: Promise<{ id: string; eventId: s
   // Directors open a match from the bracket or the Matches tab: fix it if it's
   // finished, score it if it's on a court, send it out or hold it if it's queued.
   const openMatch = (m: MatchDetails) => {
+    // A team match opens its own page: its games, lineups and scores.
+    if (isTeamMatch(m)) return router.push(`/t/${id}/matches/${m.id}`);
     if (m.status === 'completed') return setScore(correctionTarget(m, data.matches));
     if (m.status === 'queued') return setQueuedMatch(m);
     const court = data.courts.find((c) => c.match_id === m.id);
@@ -157,7 +166,8 @@ export function EventView({ params }: { params: Promise<{ id: string; eventId: s
       onMore: () => (setScore(null), setCourtActions(court)),
     });
   };
-  const onOpen = isDirector ? openMatch : undefined;
+  const teamPlay = event.team_games.length > 0;
+  const onOpen = isDirector || teamPlay ? openMatch : undefined;
   // What can still be backed out of. A bracket can be reset until its second round starts.
   const open = !!event.started_at && !event.finalized_at;
   const canUnstart = open && !all.some((m) => m.status === 'completed' && wasPlayed(m));
@@ -494,7 +504,7 @@ export function EventView({ params }: { params: Promise<{ id: string; eventId: s
               {pools.map((pool) => (
                 <div key={pool}>
                   {pools.length > 1 && <h4 className="mb-2 font-display text-xl font-bold uppercase">{poolName(pool)}</h4>}
-                  <StandingsTable rows={standings.filter((s) => s.pool === pool)} tournamentId={id} advance={advance} />
+                  <StandingsTable rows={standings.filter((s) => s.pool === pool)} tournamentId={id} advance={advance} teamPlay={teamPlay} />
                 </div>
               ))}
             </div>
@@ -547,7 +557,11 @@ export function EventView({ params }: { params: Promise<{ id: string; eventId: s
             {isDirector && canChangePools && (
               <PoolChanges eventId={eventId} poolCount={event.pool_count} teams={teams} onChanged={reload} />
             )}
-            <TeamList tournamentId={id} eventId={eventId} teams={teams} director={isDirector} started={!!event.started_at} onChanged={reload} />
+            {teamPlay ? (
+              <RosterList tournamentId={id} teams={teams} roster={data.roster} director={isDirector} locked={all.length > 0} onChanged={reload} />
+            ) : (
+              <TeamList tournamentId={id} eventId={eventId} teams={teams} director={isDirector} started={!!event.started_at} onChanged={reload} />
+            )}
           </>
         )}
 
@@ -758,13 +772,19 @@ function MatchList({
     <div className="divide-y divide-border rounded-xl border border-border bg-surface">
       <h4 className="px-3 py-2 font-display text-lg font-bold uppercase">{title}</h4>
       {matches.map((m) => {
-        const opens = onOpen && m.status !== 'waiting' && m.status !== 'cancelled';
-        const row = <MatchRow match={m} queueRow={queueById.get(m.id)} timeZone={timeZone} showStream={!opens} />;
+        // A team match has its own page (games, lineups, and staff tools there).
+        const teamPage = isTeamMatch(m) && !m.is_bye && m.status !== 'cancelled';
+        const opens = !teamPage && onOpen && m.status !== 'waiting' && m.status !== 'cancelled';
+        const row = <MatchRow match={m} queueRow={queueById.get(m.id)} timeZone={timeZone} showStream={!opens && !teamPage} />;
         const cancels = onCancel && m.stage === 'pool' && (m.status === 'waiting' || m.status === 'queued');
         const restores = onRestore && m.status === 'cancelled';
         return (
           <div key={m.id}>
-            {opens ? (
+            {teamPage ? (
+              <Link href={`/t/${m.tournament_id}/matches/${m.id}`} className="block hover:bg-surface-2">
+                {row}
+              </Link>
+            ) : opens ? (
               <button type="button" title="Score or change this match" className="block w-full text-left hover:bg-surface-2" onClick={() => onOpen(m)}>
                 {row}
               </button>

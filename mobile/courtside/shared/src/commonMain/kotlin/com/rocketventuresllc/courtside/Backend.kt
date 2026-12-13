@@ -137,6 +137,10 @@ data class Match(
     val position: Int = 0,
     @SerialName("pool_letter") val poolLetter: String? = null,
     @SerialName("is_bye") val isBye: Boolean = false,
+    /** A team match (team events): its games in order, e.g. womens, mens, mixed, mixed. Empty otherwise. */
+    @SerialName("team_games") val teamGames: List<String> = emptyList(),
+    /** Team matches: the singles tiebreaker's game score when the games are tied. */
+    @SerialName("tiebreaker_to") val tiebreakerTo: Int? = null,
 )
 
 /** A tournament run on Courtside (the tournaments table; public once out of draft). */
@@ -151,6 +155,8 @@ data class TournamentInfo(
     val details: String? = null,
     val announcement: String? = null,
     val simple: Boolean = false,
+    /** A team event: teams with rosters play matches of several doubles games. */
+    @SerialName("team_play") val teamPlay: Boolean = false,
     @SerialName("is_demo") val isDemo: Boolean = false,
     @SerialName("registration_reopened") val registrationReopened: Boolean = false,
     @SerialName("registration_closes_at") val registrationClosesAt: String? = null,
@@ -166,6 +172,8 @@ data class Division(
     val kind: String = "doubles",
     @SerialName("started_at") val startedAt: String? = null,
     @SerialName("finalized_at") val finalizedAt: String? = null,
+    /** A team division: the games of each match. Empty otherwise. */
+    @SerialName("team_games") val teamGames: List<String> = emptyList(),
 )
 
 /** A court and what's on it now (the court_board view). */
@@ -183,6 +191,10 @@ data class CourtNow(
     val stage: String? = null,
     /** The bracket round: final, grand_final, bronze, semifinal, ... */
     @SerialName("round_key") val roundKey: String? = null,
+    /** Scores so far: team matches save them game by game. */
+    val games: List<List<Int>>? = null,
+    @SerialName("team_games") val teamGames: List<String>? = null,
+    @SerialName("tiebreaker_to") val tiebreakerTo: Int? = null,
 ) {
     /** Gold or bronze when this is a medal match (the website's matchType), else null. */
     val medal: Medal?
@@ -208,6 +220,9 @@ data class Standing(
     val losses: Int = 0,
     @SerialName("point_diff") val pointDiff: Int = 0,
     @SerialName("pool_rank") val poolRank: Int = 0,
+    /** Games won and lost (team divisions count these after the match record). */
+    @SerialName("games_won") val gamesWon: Int = 0,
+    @SerialName("games_lost") val gamesLost: Int = 0,
 )
 
 /** A tournament that takes sign-ups on another site (tournament_listings). */

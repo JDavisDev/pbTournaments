@@ -6,9 +6,11 @@ import type {
   PoolPlay,
   RoundFormat,
   RoundKey,
+  TeamGame,
   Tournament,
   TournamentStatus,
 } from './types';
+import { teamGameShort, teamTally } from './teamPlay';
 
 /** A tournament's status, for its badge. */
 export const tournamentStatusText: Record<TournamentStatus, string> = {
@@ -177,8 +179,18 @@ export function podium(bracket: MatchDetails[]): Podium | null {
 }
 
 /** "Bo3 to 15" style shorthand for a round's format. */
-export function shortFormat(f: { games_to: number; best_of: number; point_cap?: number | null }) {
+export function shortFormat(f: {
+  games_to: number;
+  best_of: number;
+  point_cap?: number | null;
+  team_games?: TeamGame[] | null;
+  tiebreaker_to?: number | null;
+}) {
   const cap = !f.point_cap ? '' : f.point_cap === f.games_to ? ' (win by 1)' : ` (cap ${f.point_cap})`;
+  if (f.team_games?.length) {
+    const games = f.team_games.map((_, i) => teamGameShort(f.team_games!, i)).join(', ');
+    return `${games} to ${f.games_to}${cap}${f.tiebreaker_to ? `, tiebreaker to ${f.tiebreaker_to}` : ''}`;
+  }
   return `${f.best_of === 1 ? '1 game' : `Bo${f.best_of}`} to ${f.games_to}${cap}`;
 }
 
@@ -221,9 +233,14 @@ export const championshipModes: { value: ChampionshipMode; label: string; hint: 
 ];
 
 /** "11-7, 9-11, 11-5" with team 1 first. */
-export function formatScore(m: Pick<MatchDetails, 'games' | 'forfeit'>) {
+export function formatScore(m: Pick<MatchDetails, 'games' | 'forfeit'> & { team_games?: TeamGame[] | null }) {
   if (m.forfeit) return 'Forfeit';
   if (!m.games) return '';
+  // A team match: games won, team 1 first ("3-1", "2-2, TB 21-18").
+  if (m.team_games?.length) {
+    const { wins, tiebreaker } = teamTally({ games: m.games, team_games: m.team_games });
+    return `${wins[0]}-${wins[1]}${tiebreaker ? `, TB ${tiebreaker[0]}-${tiebreaker[1]}` : ''}`;
+  }
   return m.games.map(([a, b]) => `${a}-${b}`).join(', ');
 }
 

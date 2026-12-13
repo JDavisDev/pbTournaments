@@ -6,6 +6,7 @@ import { postJson } from './http';
 import { mapProfile } from './profileTypes';
 import { supabase } from './supabase';
 import { pastedTeams } from './teamText';
+import type { RosterPlayer } from './teamRosters';
 import type {
   AdminTournament,
   ArchivedTournament,
@@ -55,6 +56,8 @@ import type {
   StandingRow,
   StartedEvent,
   Team,
+  Lineups,
+  RosterEntry,
   TeamRosterRow,
   TextLogRow,
   Tournament,
@@ -202,11 +205,19 @@ export const createTournament = (organizationId: string, name: string, startsOn:
 export const newTournament = (organizationId: string | null, simple = false) =>
   rpc<Tournament>(simple ? 'new_simple_tournament' : 'new_tournament', { p_organization: organizationId });
 
+/** A team event: a free draft (no registration or payments) with one team division, ready for Setup. */
+export const newTeamEvent = (organizationId: string | null) =>
+  rpc<Tournament>('new_team_event', { p_organization: organizationId });
+
 /** A new division with every setting of this one (not its teams). */
 export const copyEvent = (eventId: string) => rpc<TournamentEvent>('copy_event', { p_event: eventId });
 
 /** Practice tournaments: made-up teams who fit the division. */
 export const addMockTeams = (eventId: string, count = 4) => rpc<number>('add_mock_teams', { p_event: eventId, p_count: count });
+
+/** Practice team events: teams of two men and two women with made-up names. */
+export const addMockRosters = (eventId: string, count = 4) =>
+  rpc<number>('add_mock_rosters', { p_event: eventId, p_count: count });
 
 export const setTournamentStatus = (tournamentId: string, status: TournamentStatus) =>
   rpc<Tournament>('set_tournament_status', { p_tournament: tournamentId, p_status: status });
@@ -277,6 +288,17 @@ export async function deleteEvent(id: string) {
 export const addTeamsFromText = (eventId: string, text: string, firstSeed: number) =>
   rpc<number>('add_teams', { p_event: eventId, p_teams: pastedTeams(text), p_first_seed: firstSeed });
 
+/** Team events: teams with their rosters (parsed from the pasted text by lib/teamRosters.ts), all or none. */
+export const addTeamRosters = (eventId: string, teams: { name: string; players: RosterPlayer[] }[], firstSeed: number) =>
+  rpc<number>('add_team_rosters', { p_event: eventId, p_teams: teams, p_first_seed: firstSeed });
+
+/** Team events: a team's name and full roster (players left out come off the team). */
+export const saveTeamRoster = (teamId: string, name: string, players: (RosterPlayer & { id?: string })[]) =>
+  rpc<void>('save_team_roster', { p_team: teamId, p_name: name, p_players: players });
+
+/** Team events: every team's players (the public sees "Pat D."; staff full names and genders). */
+export const getTeamRosters = (tournamentId: string) => rpcAll<RosterEntry>('team_rosters', { p_tournament: tournamentId });
+
 export async function deleteTeam(id: string) {
   await select(supabase().from('teams').delete().eq('id', id).select('id'));
 }
@@ -319,6 +341,12 @@ export const reportScore = (matchId: string, games: [number, number][]) =>
   rpc('report_score', { p_match: matchId, p_games: games });
 export const correctScore = (matchId: string, games: [number, number][]) =>
   rpc('correct_score', { p_match: matchId, p_games: games });
+/** A team match's games so far; finishes the match once they decide it. */
+export const saveGameScores = (matchId: string, games: [number, number][]) =>
+  rpc('save_game_scores', { p_match: matchId, p_games: games });
+/** Staff: who plays each game for one team in a team match (null clears it). */
+export const setLineup = (matchId: string, teamId: string, lineup: string[][] | null) =>
+  rpc<{ lineups: Lineups | null }>('set_lineup', { p_match: matchId, p_team: teamId, p_lineup: lineup });
 export const forfeitMatch = (matchId: string, winnerTeamId: string) =>
   rpc('forfeit_match', { p_match: matchId, p_winner_team: winnerTeamId });
 export const requeueMatch = (matchId: string, absentTeamId: string | null, hold = false) =>

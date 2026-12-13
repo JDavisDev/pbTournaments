@@ -7,6 +7,7 @@ import { courtState, type CourtState } from '@/components/desk/CourtCard';
 import { MatchTags } from '@/components/MatchTag';
 import { LiveDot } from '@/components/StreamEmbed';
 import { getCourtBoard, getEvents, getMatches, getStandings, getTournament } from '@/lib/api';
+import { courtTeamLine } from '@/lib/teamPlay';
 import { bracketSeeds, formatScore, formatTime, isPlayable, minutesSince } from '@/lib/format';
 import { useLiveTournament, useNow } from '@/lib/hooks';
 import { tvSettings } from '@/lib/tv';
@@ -251,6 +252,7 @@ function CourtsScreen({ courts, now }: { courts: CourtBoardRow[]; now: number })
                 <p className="font-display text-[1.875em] leading-tight font-bold whitespace-nowrap uppercase">{c.team1_name}</p>
                 <p className="text-[0.75em] text-muted">vs</p>
                 <p className="font-display text-[1.875em] leading-tight font-bold whitespace-nowrap uppercase">{c.team2_name}</p>
+                {courtTeamLine(c) && <p className="text-[0.9em] font-semibold text-live">{courtTeamLine(c)}</p>}
                 <div className="mt-1 flex items-center gap-1.5 text-[0.75em]">
                   <MatchTags stage={c.stage} roundKey={c.round_key} />
                   <p className="truncate text-muted">
@@ -285,6 +287,7 @@ function StandingsScreen({ event, rows }: { event: TournamentEvent; rows: Standi
                   <th className="w-[2em] pb-[0.4em] font-semibold">#</th>
                   <th className="pb-[0.4em] font-semibold">Team</th>
                   <th className="pb-[0.4em] text-right font-semibold">W–L</th>
+                  {event.team_games.length > 0 && <th className="pb-[0.4em] text-right font-semibold">Games</th>}
                   <th className="pb-[0.4em] text-right font-semibold">+/−</th>
                 </tr>
               </thead>
@@ -296,6 +299,11 @@ function StandingsScreen({ event, rows }: { event: TournamentEvent; rows: Standi
                     <td className="py-[0.3em] pl-[0.75em] text-right font-semibold whitespace-nowrap">
                       {r.wins}–{r.losses}
                     </td>
+                    {event.team_games.length > 0 && (
+                      <td className="py-[0.3em] pl-[0.75em] text-right whitespace-nowrap">
+                        {r.games_won}–{r.games_lost}
+                      </td>
+                    )}
                     <td className="py-[0.3em] pr-[0.2em] pl-[0.75em] text-right whitespace-nowrap text-muted">
                       {r.point_diff > 0 ? `+${r.point_diff}` : r.point_diff}
                     </td>

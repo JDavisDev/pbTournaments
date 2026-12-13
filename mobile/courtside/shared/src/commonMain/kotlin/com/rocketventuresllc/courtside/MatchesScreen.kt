@@ -256,7 +256,11 @@ private fun Matches(day: Day, onScore: (Match) -> Unit) {
                 done.forEachIndexed { i, m ->
                     if (i > 0) RowDivider()
                     val won = m.winnerTeamId != null && m.winnerTeamId in mine
-                    val score = m.games.orEmpty().filter { it.size >= 2 }.joinToString("   ") { g ->
+                    val score = if (m.isTeamMatch) {
+                        // Games won, their side first.
+                        val (a, b) = teamWins(m.games, m.teamGames)
+                        if (m.team1Id in mine) "Games $a–$b" else "Games $b–$a"
+                    } else m.games.orEmpty().filter { it.size >= 2 }.joinToString("   ") { g ->
                         // Their side first.
                         if (m.team1Id in mine) "${g[0]}–${g[1]}" else "${g[1]}–${g[0]}"
                     }
@@ -292,12 +296,21 @@ private fun NowCard(m: Match, mine: Set<String>, onScore: (Match) -> Unit) {
                 color = on.copy(alpha = 0.8f),
                 modifier = Modifier.padding(top = 2.dp),
             )
-            Button(
-                onClick = { onScore(m) },
-                colors = ButtonDefaults.buttonColors(containerColor = on, contentColor = MaterialTheme.colorScheme.primary),
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.padding(top = 22.dp).fillMaxWidth().heightIn(min = 56.dp),
-            ) { Text("Enter the score") }
+            if (m.isTeamMatch) {
+                // Team matches are scored game by game on the website or at the desk.
+                Text(
+                    if (m.games.isNullOrEmpty()) "Scores go in at the desk, game by game." else m.teamGamesLine(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 18.dp),
+                )
+            } else {
+                Button(
+                    onClick = { onScore(m) },
+                    colors = ButtonDefaults.buttonColors(containerColor = on, contentColor = MaterialTheme.colorScheme.primary),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.padding(top = 22.dp).fillMaxWidth().heightIn(min = 56.dp),
+                ) { Text("Enter the score") }
+            }
         }
     }
 }

@@ -6,11 +6,14 @@ export function StandingsTable({
   tournamentId,
   advance = 0,
   highlightTeamId,
+  teamPlay = false,
 }: {
   rows: StandingRow[];
   tournamentId: string;
   advance?: number;
   highlightTeamId?: string;
+  /** A team division: wins and losses are matches, and games won–lost count next. */
+  teamPlay?: boolean;
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-surface">
@@ -22,6 +25,11 @@ export function StandingsTable({
             <th className="px-2 py-2 text-right font-medium" title="Wins">W</th>
             <th className="px-2 py-2 text-right font-medium" title="Losses">L</th>
             <th className="px-2 py-2 text-right font-medium max-sm:hidden" title="Win percentage">W%</th>
+            {teamPlay && (
+              <th className="px-2 py-2 text-right font-medium" title="Games won–lost">
+                Games
+              </th>
+            )}
             <th className="px-2 py-2 text-right font-medium" title="Point differential">+/−</th>
             <th className="px-2 py-2 text-right font-medium max-sm:hidden" title="Points for">PF</th>
             <th className="px-3 py-2 text-right font-medium max-sm:hidden" title="Points against">PA</th>
@@ -51,6 +59,11 @@ export function StandingsTable({
               <td className="px-2 py-2 text-right">{r.wins}</td>
               <td className="px-2 py-2 text-right">{r.losses}</td>
               <td className="px-2 py-2 text-right text-muted max-sm:hidden">{Number(r.win_pct).toFixed(3).replace(/^0/, '')}</td>
+              {teamPlay && (
+                <td className="px-2 py-2 text-right whitespace-nowrap">
+                  {r.games_won}–{r.games_lost}
+                </td>
+              )}
               <td className="px-2 py-2 text-right">{r.point_diff > 0 ? `+${r.point_diff}` : r.point_diff}</td>
               <td className="px-2 py-2 text-right text-muted max-sm:hidden">{r.points_for}</td>
               <td className="px-3 py-2 text-right text-muted max-sm:hidden">{r.points_against}</td>

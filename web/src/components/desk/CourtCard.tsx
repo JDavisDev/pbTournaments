@@ -5,6 +5,7 @@ import { assignMatchToCourt, setCourtPaused } from '@/lib/api';
 import { championshipRankLabel, minutesSince, shortFormat } from '@/lib/format';
 import { useAction } from '@/lib/hooks';
 import type { CourtBoardRow, QueueRow } from '@/lib/types';
+import { courtTeamLine } from '@/lib/teamPlay';
 import { MatchTags } from '../MatchTag';
 import { Badge, Button, ErrorText, Select } from '../ui';
 
@@ -78,11 +79,20 @@ export function CourtCard({
             </p>
           </div>
           {court.best_of && court.games_to && (
-            <p className="truncate text-xs text-muted">{shortFormat({ games_to: court.games_to, best_of: court.best_of, point_cap: court.point_cap })}</p>
+            <p className="truncate text-xs text-muted">
+              {shortFormat({
+                games_to: court.games_to,
+                best_of: court.best_of,
+                point_cap: court.point_cap,
+                team_games: court.team_games,
+                tiebreaker_to: court.tiebreaker_to,
+              })}
+            </p>
           )}
           <p className="mt-1 font-display text-2xl leading-none font-bold uppercase">{court.team1_name}</p>
           <p className="text-xs text-muted">vs</p>
           <p className="font-display text-2xl leading-none font-bold uppercase">{court.team2_name}</p>
+          {courtTeamLine(court) && <p className="mt-1 text-sm font-semibold text-live">{courtTeamLine(court)}</p>}
         </div>
       ) : (
         <div className="flex flex-1 items-center justify-center text-sm text-muted">

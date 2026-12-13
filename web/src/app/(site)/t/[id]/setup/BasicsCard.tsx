@@ -57,7 +57,9 @@ export function BasicsCard({ tournament, startHere = false }: { tournament: Tour
       title={startHere ? 'Start here' : 'Basics'}
       description={
         startHere
-          ? tournament.simple
+          ? tournament.team_play
+            ? 'Name your team event and set its date and courts. Then set the format of a team match and paste in the teams and their players.'
+            : tournament.simple
             ? 'Name your tournament and set its date and courts. Then add divisions and paste in the teams.'
             : tournament.is_demo
             ? 'A practice tournament dated today, so you can run it right away. Rename it if you like, then fill the division with mock players and build its schedule.'

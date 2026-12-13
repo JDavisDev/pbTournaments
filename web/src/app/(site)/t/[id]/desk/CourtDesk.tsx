@@ -281,6 +281,7 @@ export function CourtDesk({ params }: { params: Promise<{ id: string }> }) {
                       team1: c.team1_name!,
                       team2: c.team2_name!,
                       rules: rulesOf(c),
+                      games: c.games,
                       mode: 'report',
                     })
                   }

@@ -9,6 +9,7 @@ import { CourtSign, FormatLine, MatchSteps, rememberScoreCode } from '@/componen
 import { ScoreEntry } from '@/components/ScoreEntry';
 import { Card, Empty, Spinner } from '@/components/ui';
 import { getMatchByCode, reportScoreByCode } from '@/lib/api';
+import { rulesOf } from '@/lib/scoring';
 import { formatScore } from '@/lib/format';
 import { useLoad } from '@/lib/hooks';
 
@@ -83,7 +84,8 @@ export function ReportScore({ params }: { params: Promise<{ code: string }> }) {
           <ScoreEntry
             team1={m.team1_name}
             team2={m.team2_name}
-            rules={{ gamesTo: m.games_to, bestOf: m.best_of, cap: m.point_cap }}
+            rules={rulesOf(m)}
+            initial={m.games}
             onSubmit={async (games) => {
               await reportScoreByCode(code, games);
               reload();

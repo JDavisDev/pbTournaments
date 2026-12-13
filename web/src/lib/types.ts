@@ -136,6 +136,8 @@ export interface Tournament {
   score_entry: ScoreEntryMode;
   /** Simple (Basic) tournaments: players check in at the desk, as at a full tournament. */
   basic_checkin: boolean;
+  /** A team event: teams with rosters play matches of several doubles games (see TeamGame). Always simple too. */
+  team_play: boolean;
 }
 
 /** Whether the tournament uses check-in: always, except Basic tournaments that haven't turned it on. */
@@ -920,6 +922,27 @@ export interface TournamentEvent {
   round_formats: RoundFormat[];
   /** Court section: this division plays only here (and holds these courts until it's done). Empty = any open court. */
   court_ids: string[];
+  /** A team division: the games of each match, in order. Empty = not a team division. */
+  team_games: TeamGame[];
+  /** Team divisions: the singles tiebreaker's game score when the games are tied; null = no tiebreaker. */
+  tiebreaker_to: number | null;
+}
+
+/** One game of a team match: women's, men's or mixed doubles, or open doubles (anyone). */
+export type TeamGame = 'womens' | 'mens' | 'mixed' | 'open';
+
+/** Who plays each game, by team slot: one list of player ids per game, then the tiebreaker's order. */
+export type Lineups = Partial<Record<'1' | '2', string[][]>>;
+
+/** A player on a team event's roster (team_rosters). Staff also get the full name and gender. */
+export interface RosterEntry {
+  team_id: string;
+  player_id: string;
+  /** "Pat D." for the public, "Pat Davis" for staff. */
+  name: string;
+  first_name: string | null;
+  last_name: string | null;
+  gender: 'male' | 'female' | null;
 }
 
 export interface Team {
@@ -963,6 +986,10 @@ export interface CourtBoardRow {
   /** 1 = the Main championship court, 2 = the next, ...; null = an ordinary court. */
   championship_rank: number | null;
   round_key: RoundKey | null;
+  /** Scores so far (team matches save them game by game). */
+  games: [number, number][] | null;
+  team_games: TeamGame[] | null;
+  tiebreaker_to: number | null;
 }
 
 export interface QueueRow {
@@ -1047,6 +1074,10 @@ export interface MatchDetails {
   format_text: string;
   /** When the match last changed (live screens fetch only what changed). */
   updated_at?: string;
+  /** A team match's games (empty otherwise); its games hold one score per game, then the tiebreaker. */
+  team_games: TeamGame[];
+  tiebreaker_to: number | null;
+  lineups: Lineups | null;
 }
 
 /** The match behind a score link. */
@@ -1072,6 +1103,9 @@ export interface StandingRow {
   point_diff: number;
   wins_vs_tied: number;
   pool_rank: number;
+  /** Games won and lost (team divisions: the team games, not the tiebreaker). */
+  games_won: number;
+  games_lost: number;
 }
 
 /** How an account hears about match day (my_notification_settings): per kind, a phone alert and/or an email. */

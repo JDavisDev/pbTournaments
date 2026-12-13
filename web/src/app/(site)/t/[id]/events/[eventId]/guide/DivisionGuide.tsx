@@ -16,6 +16,7 @@ import { advanceRule, bracketSeeds, formatTime, isPlayable, poolName, toZonedInp
 import { useLiveTournament } from '@/lib/hooks';
 import { previewSchedule } from '@/lib/preview';
 import { describeRules } from '@/lib/scoring';
+import { teamGameLabel } from '@/lib/teamPlay';
 import type { MatchDetails, RoundKey, Team, Tournament, TournamentEvent } from '@/lib/types';
 import { usesCheckin } from '@/lib/types';
 
@@ -168,13 +169,31 @@ function roundRules(e: TournamentEvent, key: RoundKey) {
     gamesTo: f?.games_to ?? e.playoff_games_to ?? e.games_to,
     bestOf: f?.best_of ?? e.playoff_best_of ?? e.best_of,
     cap: f?.point_cap ?? e.playoff_point_cap ?? e.point_cap,
+    team: teamRules(e),
   }).toLowerCase();
+}
+
+const teamRules = (e: TournamentEvent) => (e.team_games.length ? { games: e.team_games, tiebreakerTo: e.tiebreaker_to } : null);
+
+/** A team division's match, in plain words. */
+function teamMatchLine(e: TournamentEvent) {
+  const names = e.team_games.map((_, i) => teamGameLabel(e.team_games, i).toLowerCase());
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  const half = e.team_games.length / 2;
+  return (
+    `Each match against another team is ${e.team_games.length} games: ${list}, one after another on the same court. ` +
+    'Every game is played, and the team that wins more games wins the match.' +
+    (e.tiebreaker_to
+      ? ` Tied ${half}–${half}: a singles tiebreaker to ${e.tiebreaker_to} (rally scoring) decides it, each team’s players taking turns, a new player every 4 points.`
+      : '')
+  );
 }
 
 /** The division's format in plain words, a line per step. */
 function formatItems(e: TournamentEvent, teamCount: number): string[] {
   const lines: string[] = [];
-  const poolRules = describeRules({ gamesTo: e.games_to, bestOf: e.best_of, cap: e.point_cap });
+  const poolRules = describeRules({ gamesTo: e.games_to, bestOf: e.best_of, cap: e.point_cap, team: teamRules(e) });
+  if (e.team_games.length) lines.push(teamMatchLine(e));
   const swiss = e.pool_play === 'swiss';
   const pools = Math.max(1, e.pool_count);
 
@@ -199,7 +218,11 @@ function formatItems(e: TournamentEvent, teamCount: number): string[] {
     }
     lines.push(`Pool matches: ${poolRules.toLowerCase()}.`);
     lines.push(timeouts(e));
-    lines.push('Standings: win percentage, then head-to-head among tied teams, then point differential.');
+    lines.push(
+      e.team_games.length
+        ? 'Standings: matches won, then head-to-head among tied teams, then games won minus lost, then point differential (tiebreaker points don’t count).'
+        : 'Standings: win percentage, then head-to-head among tied teams, then point differential.',
+    );
   }
 
   if (e.format === 'round_robin') {

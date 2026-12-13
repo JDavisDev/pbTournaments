@@ -86,7 +86,7 @@ fun DivisionScreen(tournamentId: String, division: Division, nav: Navigator) {
                 } else {
                     val pools = d.standings.groupBy { it.pool }.entries.sortedBy { it.key }
                     pools.forEach { pool ->
-                        item { PoolCard(pool.value, showTitle = pools.size > 1) }
+                        item { PoolCard(pool.value, showTitle = pools.size > 1, teamPlay = division.teamGames.isNotEmpty()) }
                     }
                 }
             } else {
@@ -109,14 +109,15 @@ fun DivisionScreen(tournamentId: String, division: Division, nav: Navigator) {
 }
 
 @Composable
-private fun PoolCard(rows: List<Standing>, showTitle: Boolean) {
+private fun PoolCard(rows: List<Standing>, showTitle: Boolean, teamPlay: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showTitle) SectionTitle("Pool ${rows.first().poolLetter ?: rows.first().pool}", Modifier.padding(top = 8.dp))
         Panel {
             Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp)) {
                 Text("Team", Modifier.weight(1f).padding(start = 36.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("W–L", Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
-                Text("+/−", Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+                // Team divisions: games won–lost rank next, so they replace +/−.
+                Text(if (teamPlay) "Games" else "+/−", Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
             }
             rows.sortedBy { it.poolRank }.forEach { s ->
                 RowDivider(start = 56.dp)
@@ -137,8 +138,8 @@ private fun PoolCard(rows: List<Standing>, showTitle: Boolean) {
                     )
                     Text("${s.wins}–${s.losses}", Modifier.width(56.dp), textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (s.pointDiff > 0) "+${s.pointDiff}" else "${s.pointDiff}",
-                        Modifier.width(56.dp),
+                        if (teamPlay) "${s.gamesWon}–${s.gamesLost}" else if (s.pointDiff > 0) "+${s.pointDiff}" else "${s.pointDiff}",
+                        Modifier.width(64.dp),
                         textAlign = TextAlign.End,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -163,8 +164,18 @@ private fun MatchList(matches: List<Match>) {
 private fun MatchRow(m: Match) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            TeamLine(m.team1Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team1Id, m.games?.mapNotNull { it.getOrNull(0) })
-            TeamLine(m.team2Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team2Id, m.games?.mapNotNull { it.getOrNull(1) })
+            if (m.isTeamMatch) {
+                // A team match: games won by each team, then each game's score below.
+                val wins = if (m.games.isNullOrEmpty()) null else teamWins(m.games, m.teamGames)
+                TeamLine(m.team1Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team1Id, wins?.let { listOf(it.first) })
+                TeamLine(m.team2Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team2Id, wins?.let { listOf(it.second) })
+                if (!m.games.isNullOrEmpty()) {
+                    Text(m.teamGamesLine(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                TeamLine(m.team1Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team1Id, m.games?.mapNotNull { it.getOrNull(0) })
+                TeamLine(m.team2Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team2Id, m.games?.mapNotNull { it.getOrNull(1) })
+            }
         }
         Box(Modifier.padding(start = 12.dp)) {
             when (m.status) {

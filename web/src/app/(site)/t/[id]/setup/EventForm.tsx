@@ -6,8 +6,8 @@ import { saveEvent, setBracketSize } from '@/lib/api';
 import { ratingLimits, suggestEventName } from '@/lib/eligibility';
 import { bracketSeeds, defaultRoundFormats, fromZonedInput, toZonedInput } from '@/lib/format';
 import { useAction } from '@/lib/hooks';
-import type { BracketType, CourtBoardRow, EventFormat, PoolPlay, TournamentEvent } from '@/lib/types';
-import { DivisionFields, FormatFields, GuideFields, ScoringFields } from './EventFields';
+import type { BracketType, CourtBoardRow, EventFormat, PoolPlay, TeamGame, TournamentEvent } from '@/lib/types';
+import { DivisionFields, FormatFields, GuideFields, ScoringFields, TeamFormatFields } from './EventFields';
 import { CourtPicker, hundredths, optionalNumber, Section } from './fields';
 
 /** A division's settings as the form edits them: strings for optional numbers. */
@@ -55,6 +55,8 @@ function draftOf(event: TournamentEvent | undefined, timeZone: string, simple: b
     round_formats: event?.round_formats ?? defaultRoundFormats,
     not_before: toZonedInput(event?.not_before, timeZone),
     court_ids: event?.court_ids ?? [],
+    team_games: event?.team_games?.length ? event.team_games : (['womens', 'mens', 'mixed', 'mixed'] as TeamGame[]),
+    tiebreaker_to: event ? event.tiebreaker_to : 21,
   };
 }
 
@@ -73,9 +75,12 @@ export function EventForm({
   scheduled = false,
   firstEventIncluded = false,
   simple = false,
+  teamPlay = false,
   onDone,
   onCancel,
 }: {
+  /** A team event's division: teams with rosters play matches of several games. */
+  teamPlay?: boolean;
   tournamentId: string;
   timeZone: string;
   courts: CourtBoardRow[];
@@ -113,7 +118,7 @@ export function EventForm({
     team_rating_max: form.kind === 'doubles' ? optionalNumber(form.team_rating_max) : null,
     team_age_min: form.kind === 'doubles' ? optionalNumber(form.team_age_min) : null,
   };
-  const suggested = suggestEventName(division);
+  const suggested = teamPlay ? 'Team play' : suggestEventName(division);
   const limits = ratingLimits(division);
 
   return (
@@ -163,6 +168,10 @@ export function EventForm({
               playoff_point_cap: form.playoff_point_cap,
               not_before: form.not_before ? new Date(fromZonedInput(form.not_before, timeZone)).toISOString() : null,
               court_ids: form.court_ids.filter((c) => courts.some((x) => x.court_id === c)),
+              // Set once games are scored (the database refuses a change then).
+              ...(teamPlay && !(event?.team_games.join() === form.team_games.join() && event?.tiebreaker_to === form.tiebreaker_to)
+                ? { team_games: form.team_games, tiebreaker_to: form.tiebreaker_to }
+                : {}),
             } as Partial<TournamentEvent> & { tournament_id: string });
         }, onDone);
       }}
@@ -178,7 +187,11 @@ export function EventForm({
         )}
       </div>
 
-      <DivisionFields form={form} set={set} scheduled={scheduled} limits={limits} firstEventIncluded={firstEventIncluded} simple={simple} />
+      {teamPlay ? (
+        <TeamFormatFields form={form} set={set} />
+      ) : (
+        <DivisionFields form={form} set={set} scheduled={scheduled} limits={limits} firstEventIncluded={firstEventIncluded} simple={simple} />
+      )}
       <FormatFields form={form} set={set} setForm={setForm} scheduled={scheduled} event={event} pools={pools} />
       <GuideFields form={form} set={set} />
       <Section title="Courts">
@@ -186,7 +199,7 @@ export function EventForm({
           <CourtPicker courts={courts} value={form.court_ids} onChange={(ids) => set('court_ids', ids)} />
         </div>
       </Section>
-      <ScoringFields form={form} set={set} />
+      <ScoringFields form={form} set={set} teamPlay={teamPlay} />
 
       <ErrorText>{error}</ErrorText>
       <div className="flex justify-end gap-2">

@@ -6,18 +6,10 @@
 import { useState } from 'react';
 import { checkScore, describeRules, winnerScoreline, type ScoringRules } from '@/lib/scoring';
 import { Icon } from './Icon';
+import { TeamScoreEntry } from './TeamScoreEntry';
 import { Button, ErrorText } from './ui';
 
-export function ScoreEntry({
-  team1,
-  team2,
-  rules,
-  initial,
-  confirmLabel = 'Confirm score',
-  initialStep = 'enter',
-  onCancel,
-  onSubmit,
-}: {
+type ScoreEntryProps = {
   team1: string;
   team2: string;
   rules: ScoringRules;
@@ -27,7 +19,28 @@ export function ScoreEntry({
   initialStep?: 'enter' | 'confirm';
   onCancel?: () => void;
   onSubmit: (games: [number, number][]) => Promise<unknown>;
-}) {
+  /** Team matches: save the games so far while it's on court. */
+  onSaveProgress?: (games: [number, number][]) => Promise<unknown>;
+  /** Team matches: who plays each game, per team. */
+  lineups?: [string | null, string | null][];
+};
+
+export function ScoreEntry(props: ScoreEntryProps) {
+  // A team match has a row per game instead of a column.
+  if (props.rules.team) return <TeamScoreEntry {...props} />;
+  return <GamesScoreEntry {...props} />;
+}
+
+function GamesScoreEntry({
+  team1,
+  team2,
+  rules,
+  initial,
+  confirmLabel = 'Confirm score',
+  initialStep = 'enter',
+  onCancel,
+  onSubmit,
+}: ScoreEntryProps) {
   // scores[team][game]
   const [scores, setScores] = useState<string[][]>(() =>
     [0, 1].map((t) => Array.from({ length: rules.bestOf }, (_, g) => (initial?.[g] ? String(initial[g][t]) : ''))),

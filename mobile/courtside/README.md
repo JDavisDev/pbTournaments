@@ -10,7 +10,7 @@ For players, in Material 3 with the website's brand green (light and dark), larg
 - **My matches** (tab): each tournament coming up or going on, with the court to go to now, their place in line, and results. **Enter the score** for a match on court, which frees the court. Refreshes every 20 seconds, or pull down.
 - **Tournaments** (tab): Courtside tournaments taking sign-ups or being played, and tournaments on other sites (Sign up opens their page). Search by name, city or state.
 - **A tournament:** date, place, the organizer's announcement, who's on court now, its divisions, and Register and Find a partner (the website's pages, where payment happens).
-- **A division:** standings by pool, and matches (the bracket by round, then each pool) with scores and courts.
+- **A division:** standings by pool, and matches (the bracket by round, then each pool) with scores and courts. Team events show games won and each game's score (WD 11–7 · MD 9–11 …), and standings by games won–lost; live courts show a team match's score game by game. Team match scores are entered on the website.
 - **Live courts:** every court in play with its match and how long it's been on, the queue in order, and the open courts.
 - **Check in:** on tournament day, scan the QR code at the desk and every one of the account's entries in that tournament is checked in (the website's self check-in). Android uses Google's code scanner (no camera permission); iPhone a camera preview.
 - **Match alerts:** after signing in the app asks to show notifications; court calls and messages from the desk arrive as alerts (Firebase on Android, Apple's push service on iPhone; setup in [docs/alerts.md](../../docs/alerts.md)).

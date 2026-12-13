@@ -3,7 +3,8 @@
 // The sections of a division's form (EventForm), each editing part of its draft.
 import { Check, Field, Input, Select, Textarea } from '@/components/ui';
 import { advanceRule } from '@/lib/format';
-import type { BracketType, EventFormat, PoolPlay, TournamentEvent } from '@/lib/types';
+import type { BracketType, EventFormat, PoolPlay, TeamGame, TournamentEvent } from '@/lib/types';
+import { TEAM_FORMATS, TEAM_GAME_KINDS, teamFormatKey, teamGameKindName } from '@/lib/teamPlay';
 import { ratingText, type ratingLimits } from '@/lib/eligibility';
 import type { EventDraft } from './EventForm';
 import { LEVELS, optionalNumber, Section } from './fields';
@@ -209,6 +210,105 @@ export function DivisionFields({
   );
 }
 
+/** A team division: the games each match is made of, and the singles tiebreaker. */
+export function TeamFormatFields({ form, set }: FieldsProps) {
+  const preset = teamFormatKey(form.team_games, form.tiebreaker_to);
+  const even = form.team_games.length % 2 === 0;
+  const setGames = (games: TeamGame[]) => {
+    set('team_games', games);
+    // An even number of games can tie, so it needs the tiebreaker.
+    if (games.length % 2 === 0 && form.tiebreaker_to === null) set('tiebreaker_to', 21);
+  };
+  return (
+    <Section title="Team matches">
+      <div className="sm:col-span-2">
+        <Field
+          label="Each match"
+          hint="Played one after another on the same court. Every game is played; the team that wins more games wins the match."
+        >
+          <Select
+            value={preset}
+            onChange={(e) => {
+              const f = TEAM_FORMATS.find((x) => x.key === e.target.value);
+              if (f) {
+                set('team_games', f.games);
+                set('tiebreaker_to', f.tiebreaker);
+              }
+            }}
+          >
+            {TEAM_FORMATS.map((f) => (
+              <option key={f.key} value={f.key}>
+                {f.label}
+              </option>
+            ))}
+            {preset === 'custom' && <option value="custom">Custom</option>}
+          </Select>
+        </Field>
+      </div>
+      <div className="flex flex-col gap-2 sm:col-span-2">
+        <span className="text-sm font-medium">Games, in order</span>
+        {form.team_games.map((g, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <span className="tnum w-6 text-right text-sm text-muted">{i + 1}</span>
+            <Select
+              aria-label={`Game ${i + 1}`}
+              className="max-w-xs"
+              value={g}
+              onChange={(e) => setGames(form.team_games.map((x, j) => (j === i ? (e.target.value as TeamGame) : x)))}
+            >
+              {TEAM_GAME_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {teamGameKindName(k)}
+                  {k === 'open' ? ' (anyone)' : ''}
+                </option>
+              ))}
+            </Select>
+            {form.team_games.length > 1 && (
+              <button
+                type="button"
+                className="text-sm text-muted hover:text-late"
+                onClick={() => setGames(form.team_games.filter((_, j) => j !== i))}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        ))}
+        {form.team_games.length < 9 && (
+          <button
+            type="button"
+            className="self-start text-sm font-medium underline"
+            onClick={() => setGames([...form.team_games, 'mixed'])}
+          >
+            + Add a game
+          </button>
+        )}
+      </div>
+      <Field
+        label="When the games are tied"
+        hint={
+          even
+            ? 'Singles to this score, rally scoring. Each team’s players take turns, a new one every 4 points.'
+            : 'An odd number of games can’t end tied.'
+        }
+      >
+        <Select
+          value={form.tiebreaker_to ?? ''}
+          disabled={!even && form.tiebreaker_to === null}
+          onChange={(e) => set('tiebreaker_to', optionalNumber(e.target.value))}
+        >
+          {!even && <option value="">No tiebreaker needed</option>}
+          {[21, 15, 11].map((n) => (
+            <option key={n} value={n}>
+              Singles tiebreaker to {n}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </Section>
+  );
+}
+
 /** Format and pools, then the bracket. */
 export function FormatFields({
   form,
@@ -406,7 +506,7 @@ export function GuideFields({ form, set }: FieldsProps) {
 }
 
 /** Game formats: pools, the bracket, and each bracket round. */
-export function ScoringFields({ form, set }: FieldsProps) {
+export function ScoringFields({ form, set, teamPlay = false }: FieldsProps & { teamPlay?: boolean }) {
   const hasPools = form.format !== 'single_elim';
   const hasBracket = form.format !== 'round_robin';
   // Win by 1 is a cap equal to the game score; it follows the game score when that changes.
@@ -432,12 +532,14 @@ export function ScoringFields({ form, set }: FieldsProps) {
           ))}
         </Select>
       </Field>
-      <Field label={hasBracket && hasPools ? 'Pool match' : 'Match'}>
-        <Select value={form.best_of} onChange={(e) => set('best_of', Number(e.target.value))}>
-          <option value={1}>1 game</option>
-          <option value={3}>Best of 3</option>
-        </Select>
-      </Field>
+      {!teamPlay && (
+        <Field label={hasBracket && hasPools ? 'Pool match' : 'Match'}>
+          <Select value={form.best_of} onChange={(e) => set('best_of', Number(e.target.value))}>
+            <option value={1}>1 game</option>
+            <option value={3}>Best of 3</option>
+          </Select>
+        </Field>
+      )}
       <Field label={hasBracket && hasPools ? 'Pool games win by' : 'Win by'}>
         <Select value={winByOne ? 1 : 2} onChange={(e) => set('point_cap', e.target.value === '1' ? form.games_to : null)}>
           <option value={2}>2 points</option>
@@ -473,7 +575,7 @@ export function ScoringFields({ form, set }: FieldsProps) {
           onChange={(e) => set('timeout_minutes', Math.max(1, Math.min(10, Number(e.target.value) || 1)))}
         />
       </Field>
-      {hasBracket && (
+      {hasBracket && !teamPlay && (
         <RoundFormatsEditor
           bracketType={form.bracket_type}
           bronze={form.bracket_type === 'medal' ? form.bracket_size !== 2 : form.bracket_type === 'single' && form.third_place_match}
@@ -496,13 +598,15 @@ export function ScoringFields({ form, set }: FieldsProps) {
               ))}
             </Select>
           </Field>
-          <Field label="Bracket match">
-            <Select value={form.playoff_best_of ?? ''} onChange={(e) => set('playoff_best_of', optionalNumber(e.target.value))}>
-              <option value="">Same as pools</option>
-              <option value={1}>1 game</option>
-              <option value={3}>Best of 3</option>
-            </Select>
-          </Field>
+          {!teamPlay && (
+            <Field label="Bracket match">
+              <Select value={form.playoff_best_of ?? ''} onChange={(e) => set('playoff_best_of', optionalNumber(e.target.value))}>
+                <option value="">Same as pools</option>
+                <option value={1}>1 game</option>
+                <option value={3}>Best of 3</option>
+              </Select>
+            </Field>
+          )}
           <Field label="Bracket games win by">
             <Select
               value={form.playoff_point_cap === null ? '' : form.playoff_point_cap === bracketGamesTo ? 1 : 'cap'}

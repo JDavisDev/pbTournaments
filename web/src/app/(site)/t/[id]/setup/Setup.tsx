@@ -7,7 +7,7 @@ import { ConnectNotice } from '@/components/ConnectNotice';
 import { DivisionGroups } from '@/components/DivisionGroups';
 import { Icon } from '@/components/Icon';
 import { Button, Card, Empty, ErrorText, Spinner } from '@/components/ui';
-import { getCourtBoard, getEventMerges, getEvents, getMatches, getTeams, getTournament } from '@/lib/api';
+import { getCourtBoard, getEventMerges, getEvents, getMatches, getTeamRosters, getTeams, getTournament } from '@/lib/api';
 import { useAction, useLiveTournament, useStaffAccess } from '@/lib/hooks';
 import { BasicsCard, CheckinCard, ScoresCard } from './BasicsCard';
 import { ChampionshipCard, CourtsCard, StreamsCard, TvBoardCard } from './CourtCards';
@@ -27,8 +27,11 @@ async function load(id: string) {
     getMatches(id),
     getCourtBoard(id),
   ]);
-  const merges = await getEventMerges(events.map((e) => e.id)).catch(() => []);
-  return { tournament, events, teams, matches, courts, merges };
+  const [merges, roster] = await Promise.all([
+    getEventMerges(events.map((e) => e.id)).catch(() => []),
+    tournament.team_play ? getTeamRosters(id) : Promise.resolve([]),
+  ]);
+  return { tournament, events, teams, matches, courts, merges, roster };
 }
 
 type Step = 'settings' | 'divisions';
@@ -127,13 +130,16 @@ export function Setup({ params }: { params: Promise<{ id: string }> }) {
               timeZone={data.tournament.time_zone}
               courts={data.courts}
               simple={simple}
+              teamPlay={data.tournament.team_play}
               firstEventIncluded={!simple && data.tournament.first_event_included}
               onDone={() => (setAdding(false), reload())}
               onCancel={() => setAdding(false)}
             />
           </Card>
         )}
-        {data.events.length === 0 && !adding && <Empty>Add your first division, e.g. “Men’s Doubles 3.5”.</Empty>}
+        {data.events.length === 0 && !adding && (
+          <Empty>{data.tournament.team_play ? 'Add your first division, e.g. “Team play 3.5”.' : 'Add your first division, e.g. “Men’s Doubles 3.5”.'}</Empty>
+        )}
         <DivisionGroups events={data.events}>
           {(group, headed) =>
             group.map((e) => (
@@ -147,6 +153,7 @@ export function Setup({ params }: { params: Promise<{ id: string }> }) {
                 courts={data.courts}
                 teams={data.teams.filter((t) => t.event_id === e.id)}
                 matches={data.matches.filter((m) => m.event_id === e.id)}
+                roster={data.roster}
                 isDemo={data.tournament.is_demo}
                 others={data.events.filter((o) => o.id !== e.id && o.kind === e.kind && !o.started_at)}
                 merges={data.merges.filter((m) => m.into_event_id === e.id)}

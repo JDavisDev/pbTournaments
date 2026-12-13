@@ -81,6 +81,8 @@ const EVENT_COLUMNS = [
   'round_formats',
   'not_before',
   'sort_order',
+  'team_games',
+  'tiebreaker_to',
 ];
 
 const LISTING_COLUMNS = ['name', 'starts_on', 'ends_on', 'venue', 'city', 'state', 'signup_url', 'refund_policy', 'price_cents'];
@@ -130,7 +132,18 @@ const ops: Record<string, Op> = {
     one(tx, 'select * from public.create_tournament($1, $2, $3, $4)', [org, name, startsOn, courts]),
   newTournament: (tx, org: string | null, simple = false) =>
     one(tx, `select * from public.${simple ? 'new_simple_tournament' : 'new_tournament'}($1)`, [org]),
+  newTeamEvent: (tx, org: string | null) => one(tx, 'select * from public.new_team_event($1)', [org]),
   copyEvent: (tx, id: string) => one(tx, 'select * from public.copy_event($1)', [id]),
+  addMockRosters: async (tx, id: string, count = 4) =>
+    (await one<{ n: number }>(tx, 'select public.add_mock_rosters($1, $2) as n', [id, count])).n,
+  addTeamRosters: async (tx, eventId: string, teams: unknown, firstSeed: number) =>
+    (await one<{ n: number }>(tx, 'select public.add_team_rosters($1, $2::jsonb, $3) as n', [eventId, JSON.stringify(teams), firstSeed])).n,
+  saveTeamRoster: (tx, teamId: string, name: string, players: unknown) =>
+    tx.query('select public.save_team_roster($1, $2, $3::jsonb)', [teamId, name, JSON.stringify(players)]).then(() => null),
+  getTeamRosters: (tx, id: string) => all(tx, 'select * from public.team_rosters($1)', [id]),
+  saveGameScores: (tx, id: string, g: unknown) => one(tx, 'select * from public.save_game_scores($1, $2::jsonb)', [id, games(g)]),
+  setLineup: (tx, id: string, team: string, lineup: unknown) =>
+    one(tx, 'select * from public.set_lineup($1, $2, $3::jsonb)', [id, team, lineup === null ? null : JSON.stringify(lineup)]),
   addMockTeams: async (tx, id: string, count = 4) =>
     (await one<{ n: number }>(tx, 'select public.add_mock_teams($1, $2) as n', [id, count])).n,
   setTournamentStatus: (tx, id: string, status: string) =>

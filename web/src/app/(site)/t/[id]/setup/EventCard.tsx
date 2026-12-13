@@ -19,7 +19,8 @@ import {
 import { describeDivision } from '@/lib/eligibility';
 import { courtsLabel, formatSummary, poolName, shortFormat, wasPlayed } from '@/lib/format';
 import { useAction } from '@/lib/hooks';
-import type { CourtBoardRow, EventMerge, MatchDetails, Team, TournamentEvent } from '@/lib/types';
+import type { CourtBoardRow, EventMerge, MatchDetails, RosterEntry, Team, TournamentEvent } from '@/lib/types';
+import { RosterList, RosterPaste } from '@/components/TeamRosters';
 import { EventForm } from './EventForm';
 
 /** A division in Setup: its summary and teams (seed order, paste more), or its form while editing. */
@@ -32,11 +33,14 @@ export function EventCard({
   courts,
   teams,
   matches,
+  roster = [],
   isDemo,
   others,
   merges,
   onChanged,
 }: {
+  /** A team event's rosters (team_rosters). */
+  roster?: RosterEntry[];
   event: TournamentEvent;
   /** Under a heading with its type ("Men's doubles"), so the summary leaves it out. */
   headed?: boolean;
@@ -76,6 +80,7 @@ export function EventCard({
           courts={courts}
           firstEventIncluded={firstEventIncluded}
           simple={simple}
+          teamPlay={event.team_games.length > 0}
           event={event}
           scheduled={scheduled}
           onDone={() => (setEditing(false), onChanged())}
@@ -116,6 +121,30 @@ export function EventCard({
         </div>
       </div>
 
+      {event.team_games.length > 0 ? (
+        <div className="mt-4 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-medium">Teams and rosters (in seed order)</h4>
+            {!showPaste && (
+              <Button size="sm" onClick={() => setPasting(true)}>
+                + Add teams
+              </Button>
+            )}
+          </div>
+          <RosterList tournamentId={event.tournament_id} teams={teams} roster={roster} director locked={scheduled} onChanged={onChanged} />
+          {showPaste && (
+            <RosterPaste
+              eventId={event.id}
+              teamGames={event.team_games}
+              nextSeed={nextSeed}
+              scheduled={scheduled}
+              isDemo={isDemo}
+              onCancel={teams.length > 0 ? () => setPasting(false) : undefined}
+              onDone={() => (setPasting(false), onChanged())}
+            />
+          )}
+        </div>
+      ) : (
       <div className={`mt-4 grid gap-4 ${showPaste ? 'md:grid-cols-2' : ''}`}>
         <div className={showPaste ? '' : 'max-w-xl'}>
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -218,6 +247,7 @@ export function EventCard({
           </div>
         )}
       </div>
+      )}
 
       <ErrorText>{error}</ErrorText>
       {merges.length > 0 && (
