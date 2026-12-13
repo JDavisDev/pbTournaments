@@ -248,6 +248,8 @@ export default function TermsPage() {
       <p>
         These Terms are governed by the laws of the state in which {owner} is organized, without regard to its conflict-of-law
         rules. Any dispute that goes to court under section 18 will be resolved in the state or federal courts located there.
+        The Service is used in many states: if you live where consumer protection laws can’t be given up by agreement, you
+        keep those protections, and the rest of these Terms apply as far as those laws allow.
       </p>
 
       <h2>21. General</h2>
