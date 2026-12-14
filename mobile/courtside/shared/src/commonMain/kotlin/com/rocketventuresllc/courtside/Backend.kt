@@ -12,11 +12,14 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.serializer.KotlinXSerializer
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -105,6 +108,8 @@ data class MyRegistration(
     @SerialName("starts_on") val startsOn: String,
     val status: String,
     val events: List<String> = emptyList(),
+    /** The tournament's image (at /api/images/<id>), if it has one. */
+    @SerialName("image_id") val imageId: String? = null,
 )
 
 /** A match, from the match_details view. Teams are team1 and team2; games are [team1, team2] points. */
@@ -158,6 +163,8 @@ data class TournamentInfo(
     /** A team event: teams with rosters play matches of several doubles games. */
     @SerialName("team_play") val teamPlay: Boolean = false,
     @SerialName("is_demo") val isDemo: Boolean = false,
+    /** Default minutes per match, for wait estimates. */
+    @SerialName("match_slot_minutes") val matchSlotMinutes: Int = 20,
     @SerialName("registration_reopened") val registrationReopened: Boolean = false,
     @SerialName("registration_closes_at") val registrationClosesAt: String? = null,
 ) {
@@ -195,6 +202,7 @@ data class CourtNow(
     val games: List<List<Int>>? = null,
     @SerialName("team_games") val teamGames: List<String>? = null,
     @SerialName("tiebreaker_to") val tiebreakerTo: Int? = null,
+    @SerialName("court_id") val courtId: String = "",
 ) {
     /** Gold or bronze when this is a medal match (the website's matchType), else null. */
     val medal: Medal?
@@ -316,6 +324,72 @@ suspend fun standings(eventId: String): List<Standing> =
         order("pool", Order.ASCENDING)
         order("pool_rank", Order.ASCENDING)
     }.decodeList()
+
+/** A match, with just what the wait estimate needs (WaitTime.kt). */
+@Serializable
+data class WaitMatch(
+    val id: String,
+    @SerialName("event_id") val eventId: String,
+    val stage: String = "pool",
+    val status: String,
+    @SerialName("team1_id") val team1Id: String? = null,
+    @SerialName("team2_id") val team2Id: String? = null,
+    @SerialName("court_id") val courtId: String? = null,
+    @SerialName("assigned_at") val assignedAt: String? = null,
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("completed_at") val completedAt: String? = null,
+    val forfeit: Boolean = false,
+    @SerialName("queue_seq") val queueSeq: Double? = null,
+)
+
+/** A division, with just what the wait estimate needs. */
+@Serializable
+data class WaitEvent(
+    val id: String,
+    @SerialName("not_before") val notBefore: String? = null,
+    @SerialName("pool_match_minutes") val poolMatchMinutes: Int? = null,
+    @SerialName("bracket_match_minutes") val bracketMatchMinutes: Int? = null,
+    @SerialName("court_ids") val courtIds: List<String> = emptyList(),
+)
+
+/** Everything the wait estimate reads for a tournament (not in sample builds). */
+suspend fun waitInput(tournamentId: String, queue: List<QueuedMatch>): WaitInput? = coroutineScope {
+    if (sampleData) return@coroutineScope null
+    val t = async { tournament(tournamentId) }
+    val events = async {
+        supabase.from("events").select(Columns.list("id", "not_before", "pool_match_minutes", "bracket_match_minutes", "court_ids")) {
+            filter { eq("tournament_id", tournamentId) }
+        }.decodeList<WaitEvent>()
+    }
+    val courts = async { courtBoard(tournamentId) }
+    val matches = async {
+        // In pages: a big tournament can pass the server's 1000-row limit.
+        val all = mutableListOf<WaitMatch>()
+        val page = 1000L
+        var from = 0L
+        while (true) {
+            val rows = supabase.from("match_details").select(
+                Columns.list("id", "event_id", "stage", "status", "team1_id", "team2_id", "court_id", "assigned_at", "started_at", "completed_at", "forfeit", "queue_seq"),
+            ) {
+                filter { eq("tournament_id", tournamentId) }
+                order("id", Order.ASCENDING)
+                range(from, from + page - 1)
+            }.decodeList<WaitMatch>()
+            all += rows
+            if (rows.size < page) break
+            from += page
+        }
+        all
+    }
+    WaitInput(
+        now = kotlin.time.Clock.System.now().toEpochMilliseconds() / 60_000 * 60_000,
+        slotMinutes = t.await().matchSlotMinutes,
+        events = events.await(),
+        courts = courts.await(),
+        matches = matches.await(),
+        queue = queue,
+    )
+}
 
 suspend fun divisionMatches(eventId: String): List<Match> =
     if (sampleData) Sample.divisionMatches(eventId) else supabase.from("match_details").select {

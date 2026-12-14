@@ -88,7 +88,7 @@ fun MatchesScreen(nav: Navigator) {
     var refreshing by remember { mutableStateOf(false) }
     var scoring by remember { mutableStateOf<Match?>(null) }
 
-    PollWhileVisible(reloads, everyMs = 20_000) {
+    PollWhileVisible(reloads, LiveRefresh.count, everyMs = 20_000) {
         try {
             days = loadDays()
             error = null
@@ -143,7 +143,7 @@ fun MatchesScreen(nav: Navigator) {
     scoring?.let { match ->
         ScoreSheet(match, onDismiss = { scoring = null }, onDone = {
             scoring = null
-            reloads++
+            LiveRefresh.now()
         })
     }
 }
@@ -180,7 +180,10 @@ private fun DayCard(day: Day, onOpen: () -> Unit, onScore: (Match) -> Unit, onCh
         Row(
             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onOpen).padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // The tournament's image, small, when it has one.
+            reg.imageId?.let { TournamentImage(it, Modifier.size(56.dp)) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(reg.tournamentName, style = MaterialTheme.typography.headlineSmall)
                 Text(
@@ -315,7 +318,7 @@ private fun NowCard(m: Match, mine: Set<String>, onScore: (Match) -> Unit) {
     }
 }
 
-private fun opponent(m: Match, mine: Set<String>) =
+fun opponent(m: Match, mine: Set<String>) =
     (if (m.team1Id in mine) m.team2Name else m.team1Name).ifBlank { "to be decided" }
 
 fun ordinal(n: Int): String {

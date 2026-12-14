@@ -83,3 +83,12 @@ fun isTournamentDay(startsOn: String): Boolean {
     val today = localToday()
     return start <= today && start >= today.minus(7, DateTimeUnit.DAY)
 }
+
+/** A moment (ms since the epoch) as the phone's clock time, to the nearest 5 minutes: "11:15 AM". */
+@OptIn(ExperimentalTime::class)
+fun formatClock(epochMs: Long): String {
+    val five = 5 * 60_000L
+    val t = Instant.fromEpochMilliseconds((epochMs + five / 2) / five * five).toLocalDateTime(zone)
+    val hour = if (t.hour % 12 == 0) 12 else t.hour % 12
+    return "$hour:${t.minute.toString().padStart(2, '0')} ${if (t.hour < 12) "AM" else "PM"}"
+}

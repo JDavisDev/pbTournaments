@@ -3,7 +3,15 @@ package com.rocketventuresllc.courtside
 // Signed out: welcome, sign up, log in. Signed in: two tabs (My matches and
 // Tournaments) with a bottom bar, and screens opened on top of them
 // (a tournament, a division) with a back arrow and the system back gesture.
+// On a tournament day, the player's match or standing is pinned above them all.
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -115,20 +123,78 @@ private fun SignedIn(startScreen: String? = null) {
     SystemBack(enabled = nav.stack.isNotEmpty()) { nav.back() }
     MatchAlertsSetup()
 
-    // The tabs stay underneath an opened screen, so Back returns to the same place.
-    Box(Modifier.fillMaxSize()) {
-        Tabs(tab, onTab = { tab = it }, nav)
-        nav.stack.lastOrNull()?.let { top ->
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                when (top) {
-                    is Route.Tournament -> TournamentScreen(top.id, top.name, nav)
-                    is Route.Division -> DivisionScreen(top.tournamentId, top.division, nav)
-                    is Route.LiveCourts -> LiveCourtsScreen(top.tournamentId, top.name, nav)
-                    is Route.CheckIn -> CheckInScreen(top.tournamentId, top.name, nav)
-                    Route.Profile -> ProfileScreen(nav)
+    // The player's day, pinned above every screen (PinnedBar.kt).
+    var pinned by remember { mutableStateOf<Pinned?>(null) }
+    var scoring by remember { mutableStateOf<Match?>(null) }
+    val pinnedLoader = remember { PinnedLoader() }
+    PollWhileVisible(LiveRefresh.count, everyMs = 30_000) {
+        try {
+            pinned = pinnedLoader.load()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // Keep what's showing; the next refresh tries again.
+        }
+    }
+    val top = nav.stack.lastOrNull()
+    val shown = pinned?.takeIf { p ->
+        when (p) {
+            // My matches already shows the match, big.
+            is Pinned.OnCourt, is Pinned.InLine -> !(tab == Tab.Matches && top == null)
+            // Not on top of its own division.
+            is Pinned.Standing -> !(top is Route.Division && top.division.id == p.division.id)
+        }
+    }
+    fun openPinned(p: Pinned) {
+        when {
+            p is Pinned.OnCourt && !p.match.isTeamMatch -> scoring = p.match
+            p is Pinned.Standing -> nav.open(Route.Division(p.tournamentId, p.division))
+            else -> {
+                // Team matches (scored at the desk) and the next match: My matches has the details.
+                nav.stack.clear()
+                tab = Tab.Matches
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible = shown != null, enter = expandVertically(), exit = shrinkVertically()) {
+            // Keeps the last one while it slides away.
+            var last by remember { mutableStateOf(shown) }
+            if (shown != null) last = shown
+            last?.let { p ->
+                PinnedBar(
+                    p,
+                    onOpen = { openPinned(p) },
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(start = ScreenSide, end = ScreenSide, top = 8.dp),
+                )
+            }
+        }
+        // The bar takes the status bar's space, so the screens below don't leave room for it again.
+        Box(Modifier.fillMaxWidth().weight(1f).then(if (shown != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
+            // The tabs stay underneath an opened screen, so Back returns to the same place.
+            Tabs(tab, onTab = { tab = it }, nav)
+            top?.let { top ->
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    when (top) {
+                        is Route.Tournament -> TournamentScreen(top.id, top.name, nav)
+                        is Route.Division -> DivisionScreen(top.tournamentId, top.division, nav)
+                        is Route.LiveCourts -> LiveCourtsScreen(top.tournamentId, top.name, nav)
+                        is Route.CheckIn -> CheckInScreen(top.tournamentId, top.name, nav)
+                        Route.Profile -> ProfileScreen(nav)
+                    }
                 }
             }
         }
+    }
+
+    scoring?.let { match ->
+        ScoreSheet(match, onDismiss = { scoring = null }, onDone = {
+            scoring = null
+            LiveRefresh.now()
+        })
     }
 }
 

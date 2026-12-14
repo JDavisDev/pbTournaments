@@ -548,6 +548,8 @@ export interface MyRegistration {
   refunded_cents: number;
   /** A dispute of their payment is open. */
   disputed: boolean;
+  /** The tournament's image, at imageUrl(image_id). */
+  image_id: string | null;
 }
 
 export interface LedgerEntry {
