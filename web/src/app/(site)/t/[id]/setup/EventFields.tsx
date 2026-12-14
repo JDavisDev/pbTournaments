@@ -216,8 +216,8 @@ export function TeamFormatFields({ form, set }: FieldsProps) {
   const even = form.team_games.length % 2 === 0;
   const setGames = (games: TeamGame[]) => {
     set('team_games', games);
-    // An even number of games can tie, so it needs the tiebreaker.
-    if (games.length % 2 === 0 && form.tiebreaker_to === null) set('tiebreaker_to', 21);
+    // An even number of games can tie, so it needs the tiebreaker; an odd number can't, so it has none.
+    set('tiebreaker_to', games.length % 2 === 0 ? (form.tiebreaker_to ?? 21) : null);
   };
   return (
     <Section title="Team matches">
@@ -284,27 +284,19 @@ export function TeamFormatFields({ form, set }: FieldsProps) {
           </button>
         )}
       </div>
-      <Field
-        label="When the games are tied"
-        hint={
-          even
-            ? 'Singles to this score, rally scoring. Each team’s players take turns, a new one every 4 points.'
-            : 'An odd number of games can’t end tied.'
-        }
-      >
-        <Select
-          value={form.tiebreaker_to ?? ''}
-          disabled={!even && form.tiebreaker_to === null}
-          onChange={(e) => set('tiebreaker_to', optionalNumber(e.target.value))}
-        >
-          {!even && <option value="">No tiebreaker needed</option>}
-          {[21, 15, 11].map((n) => (
-            <option key={n} value={n}>
-              Singles tiebreaker to {n}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {even ? (
+        <Field label="When the games are tied" hint="Singles to this score, rally scoring. Each team’s players take turns, a new one every 4 points.">
+          <Select value={form.tiebreaker_to ?? 21} onChange={(e) => set('tiebreaker_to', Number(e.target.value))}>
+            {[21, 15, 11].map((n) => (
+              <option key={n} value={n}>
+                Singles tiebreaker to {n}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : (
+        <p className="self-end text-sm text-muted">An odd number of games can’t end tied, so there’s no tiebreaker.</p>
+      )}
     </Section>
   );
 }

@@ -192,19 +192,28 @@ export const {
 
 type Created = Awaited<ReturnType<typeof remote.newTournament>>;
 
+/** Sets a new tournament to the browser's time zone. Best effort: the default stays if it fails. */
+async function setLocalZone(id: string, current?: string): Promise<string | null> {
+  const zone = localTimeZone();
+  if (!zone || zone === current) return null;
+  try {
+    await api.updateTournament(id, { time_zone: zone });
+    return zone;
+  } catch {
+    return null;
+  }
+}
+
 /** A new tournament starts in the director's own time zone, when the browser says which. */
 async function inLocalZone(t: Created): Promise<Created> {
-  const zone = localTimeZone();
-  if (!zone || zone === t.time_zone) return t;
-  await api.updateTournament(t.id, { time_zone: zone });
-  return { ...t, time_zone: zone };
+  const zone = await setLocalZone(t.id, t.time_zone);
+  return zone ? { ...t, time_zone: zone } : t;
 }
 
 export const newTournament = async (...args: Parameters<typeof remote.newTournament>) => inLocalZone(await api.newTournament(...args));
 export const newTeamEvent = async (...args: Parameters<typeof remote.newTeamEvent>) => inLocalZone(await api.newTeamEvent(...args));
 export async function createDemoTournament(...args: Parameters<typeof remote.createDemoTournament>) {
   const id = await api.createDemoTournament(...args);
-  const zone = localTimeZone();
-  if (zone) await api.updateTournament(id, { time_zone: zone });
+  await setLocalZone(id);
   return id;
 }

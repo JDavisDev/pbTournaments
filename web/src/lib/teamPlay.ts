@@ -64,12 +64,6 @@ export function teamTally(m: { games: [number, number][] | null; team_games: Tea
   return { wins, played: regular.length, tiebreaker: games[m.team_games.length] ?? null };
 }
 
-/** "3–1", or "2–2 · tiebreaker 21–18", team 1 first. */
-export function teamScoreline(m: { games: [number, number][] | null; team_games: TeamGame[] }) {
-  const { wins, tiebreaker } = teamTally(m);
-  return `${wins[0]}–${wins[1]}${tiebreaker ? ` · tiebreaker ${tiebreaker[0]}–${tiebreaker[1]}` : ''}`;
-}
-
 /** The game being played now (index into team_games, or team_games.length for the tiebreaker), or null once decided. */
 export function currentTeamGame(m: Pick<MatchDetails, 'games' | 'team_games' | 'tiebreaker_to' | 'status'>): number | null {
   if (m.status === 'completed' || m.status === 'cancelled') return null;

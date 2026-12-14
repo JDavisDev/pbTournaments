@@ -224,7 +224,7 @@ export function TeamScoreEntry({
 }
 
 /** The games, one line each: who won it in bold. */
-export function GameTable({ teams, games, label }: { teams: string[]; games: [number, number][]; label: (game: number) => string }) {
+function GameTable({ teams, games, label }: { teams: string[]; games: [number, number][]; label: (game: number) => string }) {
   return (
     <table className="tnum w-full text-sm">
       <thead>

@@ -34,9 +34,9 @@ export function OrganizationView({ params }: { params: Promise<{ slug: string }>
   if (!org.data) return <Spinner />;
   const organization = org.data;
   const member = !!mine.data?.some((o) => o.id === organization.id);
-  const start = (kind: boolean | 'team') =>
+  const start = (kind: 'full' | 'basic' | 'team') =>
     create.run(async () => {
-      const t = await (kind === 'team' ? newTeamEvent(organization.id) : newTournament(organization.id, kind));
+      const t = await (kind === 'team' ? newTeamEvent(organization.id) : newTournament(organization.id, kind === 'basic'));
       setOpening(true);
       router.push(`/t/${t.id}/setup`);
     });
@@ -80,10 +80,10 @@ export function OrganizationView({ params }: { params: Promise<{ slug: string }>
                 <p className="text-sm text-muted">Starts as a draft with one division. Name it, set the date, and add divisions in Setup.</p>
               </div>
               <ErrorText>{create.error}</ErrorText>
-              <Button variant="primary" disabled={create.busy || opening} onClick={() => start(false)}>
+              <Button variant="primary" disabled={create.busy || opening} onClick={() => start('full')}>
                 {create.busy || opening ? 'Creating…' : 'New tournament'}
               </Button>
-              <Button disabled={create.busy || opening} onClick={() => start(true)}>
+              <Button disabled={create.busy || opening} onClick={() => start('basic')}>
                 Basic tournament (free)
               </Button>
               <p className="text-sm text-muted">Basic: paste in the teams and run pools and brackets, with optional check-in. No registration or payments.</p>

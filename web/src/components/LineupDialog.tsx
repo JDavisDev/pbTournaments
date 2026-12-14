@@ -56,10 +56,10 @@ function LineupForm({
   const saved = m.lineups?.[slot === 1 ? '1' : '2'];
   const suggested = suggestedLineup(m.team_games, tiebreaker, roster);
   const size = m.team_games.length + (tiebreaker ? 1 : 0);
-  // picks[game][place]: player ids ('' = not picked). Doubles games have 2 places; the tiebreaker one per player.
+  // picks[game][place]: player ids ('' = not picked). Doubles games have 2 places; the tiebreaker up to 4 (a team's players in it).
   const [picks, setPicks] = useState<string[][]>(() =>
     Array.from({ length: size }, (_, g) => {
-      const places = g < m.team_games.length ? 2 : roster.length;
+      const places = g < m.team_games.length ? 2 : Math.min(roster.length, 4);
       const from = saved?.[g]?.length ? saved[g] : (suggested?.[g] ?? []);
       return Array.from({ length: places }, (_, i) => from[i] ?? '');
     }),

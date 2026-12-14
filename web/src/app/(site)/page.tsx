@@ -29,7 +29,7 @@ export default function Home() {
   const direct = isDemoMode || (session && orgs.data && orgs.data.length <= 1);
   // Basic tournaments need no organization, so any signed-in account can start one.
   const directBasic = isDemoMode || !!session;
-  const start = (kind: boolean | 'team') =>
+  const start = (kind: 'full' | 'basic' | 'team') =>
     create.run(async () => {
       if (!session) await auth.signInAsGuest();
       setViewMode('admin');
@@ -37,7 +37,7 @@ export default function Home() {
       const t =
         kind === 'team'
           ? await newTeamEvent(null)
-          : await newTournament(isDemoMode || kind ? null : (orgs.data?.[0]?.id ?? null), kind);
+          : await newTournament(isDemoMode || kind === 'basic' ? null : (orgs.data?.[0]?.id ?? null), kind === 'basic');
       setOpening(true);
       router.push(`/t/${t.id}/setup`);
     });
@@ -57,7 +57,7 @@ export default function Home() {
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
           {direct ? (
-            <Button variant="primary" disabled={create.busy || opening || session === undefined} onClick={() => start(false)}>
+            <Button variant="primary" disabled={create.busy || opening || session === undefined} onClick={() => start('full')}>
               {create.busy || opening ? 'Creating…' : 'Create Tournament'}
             </Button>
           ) : (
@@ -76,7 +76,7 @@ export default function Home() {
             <button
               type="button"
               disabled={create.busy || opening || session === undefined}
-              onClick={() => start(true)}
+              onClick={() => start('basic')}
               className="font-medium text-text underline underline-offset-4 hover:text-brand"
             >
               Start a Basic tournament for free:

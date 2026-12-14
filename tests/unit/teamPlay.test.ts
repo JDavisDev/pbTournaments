@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkScore, checkTeamScore, describeRules, winnerScoreline, type ScoringRules } from '../../web/src/lib/scoring';
-import { courtTeamLine, suggestedLineup, teamGameLabel, teamGameShort, teamScoreline } from '../../web/src/lib/teamPlay';
-import { parsePlayerLines, parseRosterPlayer, parseRosters, rosterNotes, rosterWarnings } from '../../web/src/lib/teamRosters';
+import { courtTeamLine, suggestedLineup, teamGameLabel, teamGameShort } from '../../web/src/lib/teamPlay';
+import { parsePlayerLines, parseRosterPlayer, rosterNotes } from '../../web/src/lib/teamRosters';
 import type { RosterEntry, TeamGame } from '../../web/src/lib/types';
 
 const games: TeamGame[] = ['womens', 'mens', 'mixed', 'mixed'];
@@ -40,43 +40,24 @@ describe('team match scores', () => {
     expect(teamGameLabel(games, 3)).toBe('Mixed doubles 2');
     expect(teamGameLabel(games, 0)).toBe('Women’s doubles');
     expect(teamGameShort(games, 2)).toBe('MX1');
-    expect(teamScoreline({ games: [[11, 7], [7, 11], [11, 9], [9, 11], [21, 18]], team_games: games })).toBe('2–2 · tiebreaker 21–18');
     expect(courtTeamLine({ games: [[11, 7], [7, 11]], team_games: games, tiebreaker_to: 21 })).toBe('Games 1–1 · now Mixed doubles 1');
     expect(courtTeamLine({ games: [[11, 7], [7, 11], [11, 9], [9, 11]], team_games: games, tiebreaker_to: 21 })).toBe('Games 2–2 · now the tiebreaker');
   });
 });
 
-describe('pasted rosters', () => {
-  it('read a block per team, players with M or F', () => {
-    const teams = parseRosters('Kitchen Kings\nPat Davis M\nJo Park (F)\nSam Lee - male\nAna Cho w\n\nDink Dynasty:\nKim Ross F\n');
-    expect(teams).toEqual([
-      {
-        name: 'Kitchen Kings',
-        players: [
-          { first_name: 'Pat', last_name: 'Davis', gender: 'male' },
-          { first_name: 'Jo', last_name: 'Park', gender: 'female' },
-          { first_name: 'Sam', last_name: 'Lee', gender: 'male' },
-          { first_name: 'Ana', last_name: 'Cho', gender: 'female' },
-        ],
-      },
-      { name: 'Dink Dynasty', players: [{ first_name: 'Kim', last_name: 'Ross', gender: 'female' }] },
+describe('rosters', () => {
+  it('read a player per line, with M or F in any common form', () => {
+    expect(parsePlayerLines('Pat Davis M\nJo Park (F)\nSam Lee - male\nAna Cho w')).toEqual([
+      { first_name: 'Pat', last_name: 'Davis', gender: 'male' },
+      { first_name: 'Jo', last_name: 'Park', gender: 'female' },
+      { first_name: 'Sam', last_name: 'Lee', gender: 'male' },
+      { first_name: 'Ana', last_name: 'Cho', gender: 'female' },
     ]);
   });
 
-  it('read a team per line', () => {
-    const teams = parseRosters('Aces: Pat Davis (M), Jo Park (F)\nLobsters: Sam Lee M / Ana Cho F');
-    expect(teams.map((t) => [t.name, t.players.map((p) => `${p.last_name}:${p.gender}`)])).toEqual([
-      ['Aces', ['Davis:male', 'Park:female']],
-      ['Lobsters', ['Lee:male', 'Cho:female']],
-    ]);
-  });
-
-  it('keep names that only look like a marker, and flag missing genders', () => {
+  it('keep names that only look like a marker', () => {
     expect(parseRosterPlayer('Mary Kim')).toEqual({ first_name: 'Mary', last_name: 'Kim', gender: null });
     expect(parseRosterPlayer('1. Pat Davis M')).toEqual({ first_name: 'Pat', last_name: 'Davis', gender: 'male' });
-    expect(rosterWarnings(parseRosters('Aces\nPat Davis\nJo Park F'), true)).toEqual([
-      'Aces: add M or F after each player, for the women’s, men’s and mixed games.',
-    ]);
   });
 
   it('suggest the usual lineup for two women and two men', () => {

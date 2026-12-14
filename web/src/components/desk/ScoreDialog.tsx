@@ -21,6 +21,8 @@ export interface ScoreTarget {
   teamIds?: [string, string];
   /** Reporting: opens the match's other actions (move court, back to queue, forfeit). */
   onMore?: () => void;
+  /** Reporting a match played on paper, not on court here: no saving games as they go. */
+  paper?: boolean;
 }
 
 /** A finished match, opened to fix. `matches` are the tournament's, to say what fixing it affects. */
@@ -64,7 +66,7 @@ export function ScoreDialog({
             onClose();
           }}
           onSaveProgress={
-            target.rules.team && target.mode === 'report'
+            target.rules.team && target.mode === 'report' && !target.paper
               ? async (games) => {
                   await saveGameScores(target.matchId, games);
                   onDone();

@@ -262,6 +262,8 @@ function TeamTab({
   return (
     <div className="flex flex-col gap-2">
       <RosterForm
+        // Start over from the saved roster once it reloads, so players just added carry their ids.
+        key={`${team.name}|${players.map((p) => p.player_id).join()}`}
         team={team}
         players={players}
         onDone={onChanged}
@@ -301,6 +303,8 @@ function NewTeam({
 }) {
   const [name, setName] = useState('');
   const [text, setText] = useState('');
+  // The seed of the team saved last: the next one follows it even before the list reloads.
+  const [lastSeed, setLastSeed] = useState(0);
   const { busy, error, run } = useAction();
   const players = parsePlayerLines(text);
   const notes = rosterNotes(players, teamGames);
@@ -314,9 +318,10 @@ function NewTeam({
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
+        const seed = Math.max(nextSeed, lastSeed + 1);
         run(
-          () => addTeamRosters(eventId, [{ name: name.trim(), players }], nextSeed),
-          () => (setName(''), setText(''), onSaved()),
+          () => addTeamRosters(eventId, [{ name: name.trim(), players }], seed),
+          () => (setLastSeed(seed), setName(''), setText(''), onSaved()),
         );
       }}
     >

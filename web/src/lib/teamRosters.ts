@@ -1,23 +1,13 @@
-// Rosters pasted into a team event's Setup, as add_team_rosters() takes them.
+// A team's players as typed in a team event's Setup, a player per line with M
+// or F (W) after the name, as add_team_rosters() takes them:
 //
-// A team per block (blank line between teams): its name, then a player per line
-// with M or F (W) after the name.
-//
-//   Kitchen Kings
 //   Pat Davis M
 //   Jo Park F
-//
-// Or a team per line: "Kitchen Kings: Pat Davis (M), Jo Park (F)".
 
 export interface RosterPlayer {
   first_name: string;
   last_name: string;
   gender: 'male' | 'female' | null;
-}
-
-export interface PastedRoster {
-  name: string;
-  players: RosterPlayer[];
 }
 
 // M, F, W, male or female (not "man": it's a surname too).
@@ -36,44 +26,6 @@ export function parseRosterPlayer(text: string): RosterPlayer | null {
   const parts = rest.split(/\s+/);
   const last = parts.pop()!;
   return { first_name: parts.join(' ') || '-', last_name: last, gender };
-}
-
-export function parseRosters(text: string): PastedRoster[] {
-  const teams: PastedRoster[] = [];
-  for (const block of text.split(/\n\s*\n/)) {
-    const lines = block
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length === 0) continue;
-    if (lines.every((l) => l.includes(':'))) {
-      for (const line of lines) {
-        const [name, list] = [line.slice(0, line.indexOf(':')).trim(), line.slice(line.indexOf(':') + 1)];
-        const players = list
-          .split(/\s*[,/;]\s*/)
-          .map(parseRosterPlayer)
-          .filter((p): p is RosterPlayer => !!p);
-        teams.push({ name, players });
-      }
-      continue;
-    }
-    const [name, ...rest] = lines;
-    teams.push({
-      name: name.replace(/:$/, '').trim(),
-      players: rest.map(parseRosterPlayer).filter((p): p is RosterPlayer => !!p),
-    });
-  }
-  return teams;
-}
-
-/** What's worth a second look before adding: no players, or genders that don't fit the games. */
-export function rosterWarnings(teams: PastedRoster[], needsGender: boolean): string[] {
-  const warnings: string[] = [];
-  for (const t of teams) {
-    if (t.players.length === 0) warnings.push(`${t.name || 'A team'} has no players.`);
-    else if (needsGender && t.players.some((p) => !p.gender)) warnings.push(`${t.name}: add M or F after each player, for the women’s, men’s and mixed games.`);
-  }
-  return warnings;
 }
 
 /** One team's players, a player per line ("Pat Davis M"). Blank lines are skipped. */
