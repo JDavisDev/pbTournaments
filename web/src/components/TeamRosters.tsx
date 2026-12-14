@@ -1,12 +1,12 @@
 'use client';
 
 // Team events' rosters: the list (each team and its players), a director's
-// roster editor, and the box rosters are pasted into in Setup.
+// roster editor, and Setup's teams: a tab per team and one to add the next.
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { addMockRosters, addTeamRosters, deleteTeam, saveTeamRoster } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
-import { parseRosters, rosterWarnings, type RosterPlayer } from '@/lib/teamRosters';
+import { parsePlayerLines, rosterNotes, type RosterPlayer } from '@/lib/teamRosters';
 import type { RosterEntry, Team, TeamGame } from '@/lib/types';
 import { Badge, Button, ErrorText, Input, Modal, Select, Textarea } from './ui';
 
@@ -100,7 +100,21 @@ export function RosterList({
 
 type Row = RosterPlayer & { id?: string; key: number };
 
-function RosterForm({ team, players, onClose, onDone }: { team: Team; players: RosterEntry[]; onClose: () => void; onDone: () => void }) {
+function RosterForm({
+  team,
+  players,
+  onClose,
+  onDone,
+  actions,
+}: {
+  team: Team;
+  players: RosterEntry[];
+  /** In a modal: Cancel, and close after saving. */
+  onClose?: () => void;
+  onDone: () => void;
+  /** More buttons beside Save, such as Remove team. */
+  actions?: ReactNode;
+}) {
   const [name, setName] = useState(team.name);
   const [rows, setRows] = useState<Row[]>(() =>
     players.map((p, i) => ({ id: p.player_id, key: i, first_name: p.first_name ?? '', last_name: p.last_name ?? '', gender: p.gender })),
@@ -118,7 +132,7 @@ function RosterForm({ team, players, onClose, onDone }: { team: Team; players: R
         const list = rows
           .filter((r) => r.first_name.trim() || r.last_name.trim())
           .map(({ id, first_name, last_name, gender }) => ({ id, first_name, last_name, gender }));
-        run(() => saveTeamRoster(team.id, name, list), () => (onDone(), onClose()));
+        run(() => saveTeamRoster(team.id, name, list), () => (onDone(), onClose?.()));
       }}
     >
       <label className="flex flex-col gap-1">
@@ -156,81 +170,190 @@ function RosterForm({ team, players, onClose, onDone }: { team: Team; players: R
         <p className="text-xs text-muted">Removing a player takes them out of lineups for matches not played yet.</p>
       </div>
       <ErrorText>{error}</ErrorText>
-      <div className="flex justify-end gap-2">
-        <Button type="button" onClick={onClose}>
-          Cancel
-        </Button>
+      <div className={`flex gap-2 ${onClose ? 'justify-end' : 'flex-wrap'}`}>
+        {onClose && (
+          <Button type="button" onClick={onClose}>
+            Cancel
+          </Button>
+        )}
         <Button type="submit" variant="primary" disabled={busy}>
-          {busy ? 'Saving…' : 'Save roster'}
+          {busy ? 'Saving…' : 'Save team'}
         </Button>
+        {actions}
       </div>
     </form>
   );
 }
 
-/** Setup: paste rosters (a block per team), check them, add them all. Practice tournaments can fill mock teams. */
-export function RosterPaste({
+/**
+ * Setup's teams for a team division: a tab per team (best seed first) to edit
+ * its roster, and a New team tab: its name, its players a line each, Save team.
+ * Saving clears the form for the next team. Practice tournaments can fill mock teams.
+ */
+export function TeamRosterTabs({
+  eventId,
+  teamGames,
+  teams,
+  roster,
+  nextSeed,
+  scheduled,
+  isDemo,
+  onChanged,
+}: {
+  eventId: string;
+  teamGames: TeamGame[];
+  teams: Team[];
+  roster: RosterEntry[];
+  nextSeed: number;
+  /** The schedule is built: new teams aren't in it, and teams can't be removed. */
+  scheduled: boolean;
+  isDemo: boolean;
+  onChanged: () => void;
+}) {
+  const [tab, setTab] = useState<string>('new');
+  const sorted = [...teams].sort((a, b) => (a.seed ?? 999) - (b.seed ?? 999) || a.name.localeCompare(b.name));
+  const open = sorted.find((t) => t.id === tab);
+  const count = (id: string) => roster.filter((r) => r.team_id === id).length;
+  const tabClass = (on: boolean) =>
+    `inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition ${
+      on ? 'bg-accent text-accent-text' : 'bg-surface-2 hover:bg-border'
+    }`;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="tablist" aria-label="Teams" className="flex flex-wrap gap-2">
+        {sorted.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tabClass(tab === t.id)} onClick={() => setTab(t.id)}>
+            {t.seed != null && <span className="tnum text-xs opacity-70">{t.seed}</span>}
+            <span className="max-w-48 truncate">{t.name}</span>
+            <span className="tnum text-xs opacity-70">· {count(t.id)}</span>
+          </button>
+        ))}
+        <button type="button" role="tab" aria-selected={tab === 'new'} className={tabClass(tab === 'new')} onClick={() => setTab('new')}>
+          + New team
+        </button>
+      </div>
+
+      <div role="tabpanel" className="rounded-2xl border border-border bg-surface p-4">
+        {open ? (
+          <TeamTab key={open.id} team={open} players={roster.filter((r) => r.team_id === open.id)} locked={scheduled} onChanged={onChanged} onRemoved={() => setTab('new')} />
+        ) : (
+          <NewTeam eventId={eventId} teamGames={teamGames} nextSeed={nextSeed} scheduled={scheduled} isDemo={isDemo && !scheduled} onSaved={onChanged} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TeamTab({
+  team,
+  players,
+  locked,
+  onChanged,
+  onRemoved,
+}: {
+  team: Team;
+  players: RosterEntry[];
+  locked: boolean;
+  onChanged: () => void;
+  onRemoved: () => void;
+}) {
+  const remove = useAction();
+  return (
+    <div className="flex flex-col gap-2">
+      <RosterForm
+        team={team}
+        players={players}
+        onDone={onChanged}
+        actions={
+          !locked && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={remove.busy}
+              onClick={() => confirm(`Remove ${team.name}?`) && remove.run(() => deleteTeam(team.id), () => (onRemoved(), onChanged()))}
+            >
+              Remove team
+            </Button>
+          )
+        }
+      />
+      <ErrorText>{remove.error}</ErrorText>
+    </div>
+  );
+}
+
+function NewTeam({
   eventId,
   teamGames,
   nextSeed,
   scheduled,
   isDemo,
-  onCancel,
-  onDone,
+  onSaved,
 }: {
   eventId: string;
   teamGames: TeamGame[];
   nextSeed: number;
   scheduled: boolean;
+  /** Offer mock teams (a practice tournament, before the schedule). */
   isDemo: boolean;
-  onCancel?: () => void;
-  onDone: () => void;
+  onSaved: () => void;
 }) {
+  const [name, setName] = useState('');
   const [text, setText] = useState('');
   const { busy, error, run } = useAction();
-  const parsed = parseRosters(text);
-  const needsGender = teamGames.some((g) => g !== 'open');
-  const warnings = rosterWarnings(parsed, needsGender);
+  const players = parsePlayerLines(text);
+  const notes = rosterNotes(players, teamGames);
+  const women = players.filter((p) => p.gender === 'female').length;
+  const men = players.filter((p) => p.gender === 'male').length;
+  const ready = name.trim() !== '' && players.length > 0 && players.length <= 16;
+
   return (
-    <div className="flex flex-col gap-2">
-      <h4 className="text-sm font-medium">{scheduled ? 'Add teams (not in the schedule)' : 'Add teams'}</h4>
-      <Textarea
-        rows={8}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={'A team per block: its name, then a player per line with M or F.\n\nKitchen Kings\nPat Davis M\nSam Lee M\nJo Park F\nAna Cho F\n\nDink Dynasty\n…'}
-      />
-      {parsed.length > 0 && (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ready) return;
+        run(
+          () => addTeamRosters(eventId, [{ name: name.trim(), players }], nextSeed),
+          () => (setName(''), setText(''), onSaved()),
+        );
+      }}
+    >
+      {scheduled && <p className="text-sm text-muted">The schedule is built, so a new team isn’t in it.</p>}
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">Team name</span>
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Kitchen Kings" maxLength={200} />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">Players</span>
+        <span className="text-xs text-muted">One per line, with M or F after the name.</span>
+        <Textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Pat Davis M\nSam Lee M\nJo Park F\nAna Cho F'} />
+      </label>
+      {players.length > 0 && (
         <p className="text-sm text-muted">
-          {parsed.length} team{parsed.length === 1 ? '' : 's'}: {parsed.map((t) => `${t.name} (${t.players.length})`).join(', ')}
+          {players.length} player{players.length === 1 ? '' : 's'}
+          {women + men > 0 && `: ${[women && `${women} ${women === 1 ? 'woman' : 'women'}`, men && `${men} ${men === 1 ? 'man' : 'men'}`].filter(Boolean).join(', ')}`}
         </p>
       )}
-      {warnings.length > 0 && (
+      {notes.length > 0 && (
         <ul className="list-disc rounded-lg bg-called-soft py-2 pr-3 pl-7 text-sm text-called">
-          {warnings.map((w) => (
-            <li key={w}>{w}</li>
+          {notes.map((n) => (
+            <li key={n}>{n}</li>
           ))}
         </ul>
       )}
+      <ErrorText>{error}</ErrorText>
       <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={busy || parsed.length === 0 || parsed.some((t) => !t.name || t.players.length === 0)}
-          onClick={() => run(() => addTeamRosters(eventId, parsed, nextSeed), () => (setText(''), onDone()))}
-        >
-          Add {parsed.length || ''} team{parsed.length === 1 ? '' : 's'}
+        <Button type="submit" variant="primary" disabled={busy || !ready}>
+          {busy ? 'Saving…' : 'Save team'}
         </Button>
-        {onCancel && (
-          <Button variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
-        {isDemo && !scheduled && (
-          <Button variant="primary" disabled={busy} onClick={() => run(() => addMockRosters(eventId, 4), onDone)}>
+        {isDemo && (
+          <Button type="button" disabled={busy} onClick={() => run(() => addMockRosters(eventId, 4), onSaved)}>
             Fill with 4 mock teams
           </Button>
         )}
       </div>
-      <ErrorText>{error}</ErrorText>
-    </div>
+    </form>
   );
 }

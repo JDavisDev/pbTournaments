@@ -130,8 +130,8 @@ export const guides: Guide[] = [
       },
       {
         heading: 'Enter the teams',
-        body: 'Under the division, paste the rosters into Add teams: a team per block, its name first, then one player per line with M or F after the name. Courtside counts the players and warns about anything that doesn’t fit, such as a team without two women for a women’s game. Tap a team later to edit its roster. A team can have up to 16 players. On the public pages, players show as first name and last initial.',
-        screenshot: 'Add teams, with two pasted rosters',
+        body: 'Under the division, the New team tab adds one team at a time: type its name, then its players, one per line with M or F after the name, and tap Save team. Courtside counts the players and warns about anything that doesn’t fit, such as a team without two women for a women’s game. The team gets its own tab above, and the form clears for the next one. Tap a team’s tab later to edit its name and players, or remove it. A team can have up to 16 players. On the public pages, players show as first name and last initial.',
+        screenshot: 'Team tabs and the New team form',
       },
       {
         heading: 'Lineups',

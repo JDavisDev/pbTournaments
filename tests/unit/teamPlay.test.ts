@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkScore, checkTeamScore, describeRules, winnerScoreline, type ScoringRules } from '../../web/src/lib/scoring';
 import { courtTeamLine, suggestedLineup, teamGameLabel, teamGameShort, teamScoreline } from '../../web/src/lib/teamPlay';
-import { parseRosterPlayer, parseRosters, rosterWarnings } from '../../web/src/lib/teamRosters';
+import { parsePlayerLines, parseRosterPlayer, parseRosters, rosterNotes, rosterWarnings } from '../../web/src/lib/teamRosters';
 import type { RosterEntry, TeamGame } from '../../web/src/lib/types';
 
 const games: TeamGame[] = ['womens', 'mens', 'mixed', 'mixed'];
@@ -86,5 +86,24 @@ describe('pasted rosters', () => {
     const lineup = suggestedLineup(games, true, [roster('m1', 'male'), roster('w1', 'female'), roster('m2', 'male'), roster('w2', 'female')]);
     expect(lineup).toEqual([['w1', 'w2'], ['m1', 'm2'], ['m1', 'w1'], ['m2', 'w2'], ['m1', 'w1', 'm2', 'w2']]);
     expect(suggestedLineup(games, true, [roster('m1', 'male')])).toBeNull();
+  });
+});
+
+describe('one team at a time', () => {
+  const pro = ['womens', 'mens', 'mixed', 'mixed'];
+  it('reads a player per line', () => {
+    expect(parsePlayerLines('Pat Davis M\n\nJo Park (F)\n')).toEqual([
+      { first_name: 'Pat', last_name: 'Davis', gender: 'male' },
+      { first_name: 'Jo', last_name: 'Park', gender: 'female' },
+    ]);
+  });
+  it('says what the games still need', () => {
+    expect(rosterNotes(parsePlayerLines('Pat Davis M\nSam Lee M\nJo Park F\nAna Cho F'), pro)).toEqual([]);
+    expect(rosterNotes(parsePlayerLines('Pat Davis M\nSam Lee M\nJo Park F'), pro)).toEqual(['Needs at least 2 women (has 1).']);
+    expect(rosterNotes(parsePlayerLines('Pat Davis\nJo Park F'), pro)).toEqual([
+      'Add M or F after one player, for the women’s, men’s and mixed games.',
+    ]);
+    expect(rosterNotes(parsePlayerLines('Pat Davis\nJo Park'), ['open', 'open'])).toEqual([]);
+    expect(rosterNotes(parsePlayerLines('Pat Davis M\nJo Park F'), ['mixed', 'mixed', 'mixed'])).toEqual([]);
   });
 });

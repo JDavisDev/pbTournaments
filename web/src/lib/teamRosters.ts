@@ -75,3 +75,33 @@ export function rosterWarnings(teams: PastedRoster[], needsGender: boolean): str
   }
   return warnings;
 }
+
+/** One team's players, a player per line ("Pat Davis M"). Blank lines are skipped. */
+export function parsePlayerLines(text: string): RosterPlayer[] {
+  return text
+    .split('\n')
+    .map(parseRosterPlayer)
+    .filter((p): p is RosterPlayer => !!p);
+}
+
+/**
+ * What doesn't fit the games yet, for one team: players without M or F, or too
+ * few women or men to play its women's, men's and mixed games.
+ */
+export function rosterNotes(players: RosterPlayer[], games: string[]): string[] {
+  const notes: string[] = [];
+  if (players.length > 16) notes.push('A team can have up to 16 players.');
+  const gendered = games.some((g) => g !== 'open');
+  if (!gendered) return notes;
+  const unmarked = players.filter((p) => !p.gender).length;
+  if (unmarked) notes.push(`Add M or F after ${unmarked === 1 ? 'one player' : `${unmarked} players`}, for the women’s, men’s and mixed games.`);
+  const women = players.filter((p) => p.gender === 'female').length;
+  const men = players.filter((p) => p.gender === 'male').length;
+  const needWomen = games.includes('womens') ? 2 : games.includes('mixed') ? 1 : 0;
+  const needMen = games.includes('mens') ? 2 : games.includes('mixed') ? 1 : 0;
+  if (players.length > 0 && !unmarked) {
+    if (women < needWomen) notes.push(`Needs at least ${needWomen} ${needWomen === 1 ? 'woman' : 'women'} (has ${women}).`);
+    if (men < needMen) notes.push(`Needs at least ${needMen} ${needMen === 1 ? 'man' : 'men'} (has ${men}).`);
+  }
+  return notes;
+}
