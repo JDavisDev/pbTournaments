@@ -5,7 +5,7 @@
 // − / + controls, the quick tools (start everyone at one time, suggest start
 // times), the summary tiles, and the courts timeline, where a division's
 // matches can be dragged earlier or later.
-import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
 import { Badge, Button, Card, Check, Empty, Field, Input, Select } from '@/components/ui';
 import { advanceRule, formatSummary, formatTime, fromZonedInput, roundRobinName, toZonedInput } from '@/lib/format';
 import type { Plan } from '@/lib/planner';
@@ -51,7 +51,7 @@ export function PlanSummary({ plan, courts, timeZone, closes }: { plan: Plan; co
   );
 }
 
-function Tile({ label, value, tone = '' }: { label: string; value: string | number; tone?: string }) {
+export function Tile({ label, value, tone = '' }: { label: string; value: string | number; tone?: string }) {
   return (
     <div className="rounded-2xl bg-surface-2 p-4">
       <dt className="text-sm font-medium text-muted">{label}</dt>
@@ -628,6 +628,9 @@ const useFinePointer = () => useSyncExternalStore(onPointerKindChange, () => mat
  * moves its start time by that much: with a mouse or trackpad only. On touch
  * screens the timeline is to look at (and scroll), and the − / + buttons move
  * start times.
+ *
+ * With `now` (the live schedule), it opens on today, marks the time with a
+ * line and scrolls to it; played matches are faded and those on court ringed.
  */
 export function CourtsView({
   plan,
@@ -638,6 +641,8 @@ export function CourtsView({
   divisions,
   onShift,
   courtNames,
+  now,
+  note,
 }: {
   plan: Plan;
   courts: number;
@@ -648,12 +653,17 @@ export function CourtsView({
   onShift?: (divisionId: string, minutes: number) => void;
   /** The courts' names, in order; default "Court 1", "Court 2"… */
   courtNames?: string[];
+  /** The live schedule: the time now. */
+  now?: number;
+  /** In place of the planner's note under the timeline. */
+  note?: ReactNode;
 }) {
   const [day, setDay] = useState<string | null>(null);
   const draggable = useFinePointer() && !!onShift;
   const dayKey = dayKeyIn(timeZone);
   const days = [...new Set(plan.matches.map((m) => dayKey(m.start)))].sort();
-  const shownDay = day && days.includes(day) ? day : days[0];
+  const today = now !== undefined && days.includes(dayKey(now)) ? dayKey(now) : null;
+  const shownDay = day && days.includes(day) ? day : (today ?? days[0]);
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -693,13 +703,14 @@ export function CourtsView({
           divisions={divisions}
           onShift={draggable ? onShift : undefined}
           courtNames={courtNames}
+          now={now}
         />
       ) : (
         <Empty>No matches yet. Add teams to a division.</Empty>
       )}
       <p className="text-muted">
-        A plan, not a promise: players in two divisions, no-shows and long games add waits. A striped block is a final that
-        may not be needed.
+        {note ??
+          'A plan, not a promise: players in two divisions, no-shows and long games add waits. A striped block is a final that may not be needed.'}
       </p>
     </section>
   );
@@ -715,6 +726,8 @@ function shortLabel(label: string) {
     .replace(/^Round of \d+ #(\d+)$/, 'E$1')
     .replace(/^Winners R(\d+) #\d+$/, 'W$1')
     .replace(/^Losers R(\d+) #\d+$/, 'L$1')
+    .replace(/^Winners Semifinal (\d+)$/, 'WS$1')
+    .replace(/^Losers Semifinal (\d+)$/, 'LS$1')
     .replace(/^Winners Final$/, 'WF')
     .replace(/^Losers Final$/, 'LF')
     .replace(/^Grand Final \(if needed\)$/, 'GF2')
@@ -738,6 +751,7 @@ function Timeline({
   divisions,
   onShift,
   courtNames,
+  now,
 }: {
   plan: Plan;
   day: string;
@@ -749,9 +763,12 @@ function Timeline({
   divisions: { id: string; name: string }[];
   onShift?: (divisionId: string, minutes: number) => void;
   courtNames?: string[];
+  now?: number;
 }) {
   // The division being dragged, and how far (pixels).
   const [drag, setDrag] = useState<{ id: string; x0: number; dx: number } | null>(null);
+  // The live schedule opens scrolled to now (once: then it's the director's to scroll).
+  const scrolled = useRef(false);
   const ms = plan.matches.filter((m) => dayKey(m.start) === day);
   if (ms.length === 0) return <Empty>No matches this day.</Empty>;
   const hour = 60 * MIN;
@@ -762,6 +779,7 @@ function Timeline({
   const name = new Map(divisions.map((e) => [e.id, e.name]));
   const ticks = Array.from({ length: (to - from) / (30 * MIN) + 1 }, (_, i) => from + i * 30 * MIN);
   const dragMinutes = drag ? Math.round(drag.dx / PPM / SNAP) * SNAP : 0;
+  const nowShown = now !== undefined && now > from && now < to;
 
   return (
     <Card className="overflow-hidden p-0">
@@ -788,7 +806,14 @@ function Timeline({
             </div>
           ))}
         </div>
-        <div className="overflow-x-auto">
+        <div
+          className="overflow-x-auto"
+          ref={(el) => {
+            if (!el || scrolled.current || !nowShown) return;
+            scrolled.current = true;
+            el.scrollLeft = Math.max(0, x(now!) - el.clientWidth / 3);
+          }}
+        >
           <div className="relative" style={{ width }}>
             <div className="relative h-10 border-b border-border">
               {ticks.map((t) => (
@@ -812,6 +837,11 @@ function Timeline({
             {closes > from && closes < to && (
               <span className="absolute top-10 bottom-0 w-0.5 bg-late" style={{ left: x(closes) }} title="Closing time" aria-hidden />
             )}
+            {nowShown && (
+              <span className="absolute top-0 bottom-0 z-10 w-0.5 bg-text" style={{ left: x(now) }} title="Now" aria-hidden>
+                <span className="absolute top-7 -left-[5px] h-3 w-3 rounded-full bg-text" />
+              </span>
+            )}
             {Array.from({ length: courts }, (_, i) => (
               <div key={i} className="relative h-16 border-b border-border/60 last:border-0">
                 {ms
@@ -826,7 +856,7 @@ function Timeline({
                         aria-label={onShift ? `${name.get(m.divisionId)} ${m.label}: drag to start the division earlier or later` : undefined}
                         className={`absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded-lg px-2 text-sm font-semibold whitespace-nowrap text-white select-none ${
                           onShift ? (dragging ? 'z-10 cursor-grabbing opacity-90 shadow-sm' : 'cursor-grab') : ''
-                        }`}
+                        } ${m.live === 'done' ? 'opacity-35' : m.live === 'playing' ? 'ring-2 ring-text ring-offset-1 ring-offset-bg' : ''}`}
                         style={{
                           left: x(m.start) + 1.5,
                           width: w,
@@ -837,7 +867,7 @@ function Timeline({
                             : color.get(m.divisionId),
                           color: m.optional ? 'var(--text)' : undefined,
                         }}
-                        title={`${name.get(m.divisionId)} · ${m.label} · ${formatTime(new Date(m.start).toISOString(), timeZone)}–${formatTime(new Date(m.end).toISOString(), timeZone)}`}
+                        title={`${name.get(m.divisionId)} · ${m.label}${m.detail ? ` · ${m.detail}` : ''} · ${formatTime(new Date(m.start).toISOString(), timeZone)}–${formatTime(new Date(m.end).toISOString(), timeZone)}${m.live === 'done' ? ' (played)' : m.live === 'playing' ? ' (on court)' : ''}`}
                         onPointerDown={
                           onShift
                             ? (e) => {

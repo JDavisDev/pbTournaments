@@ -50,6 +50,10 @@ export interface PlannedMatch {
   court: number;
   start: number;
   end: number;
+  /** The live schedule (lib/liveSchedule): played already, or on court now. Unset: planned or expected. */
+  live?: 'done' | 'playing';
+  /** The live schedule: who's playing, for the block's tooltip. */
+  detail?: string;
 }
 
 export interface DivisionPlan {

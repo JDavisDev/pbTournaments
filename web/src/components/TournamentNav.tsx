@@ -60,6 +60,10 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
   const register = registrationOpen(t, now) ? [{ href: `${base}/register`, label: 'Register' }] : [];
   // The partner list: while registration is open and a doubles division hasn't started.
   const partnersOpen = registrationOpen(t, now) && !archived && events.some((e) => e.kind === 'doubles' && !e.started_at);
+  // On the day: the Planner's timeline, live, with when each division should finish.
+  const schedule: MoreItem[] = playing
+    ? [{ href: `${base}/schedule`, label: 'Live schedule', icon: 'clock', hint: 'Where the day stands and when divisions finish' }]
+    : [];
   const tv: MoreItem = { href: `/tv/${id}`, label: 'TV board', icon: 'tv', hint: 'Courts and results for a big screen', newTab: true };
   let tabs: Tab[];
   let more: MoreItem[] = [];
@@ -68,7 +72,7 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
     const setup = { href: `${base}/setup`, label: 'Setup' };
     const checkin = t.basic_checkin && !cancelled ? [{ href: `${base}/checkin`, label: 'Check-in' }] : [];
     tabs = draft ? [setup, { href: base, label: 'Overview' }] : [{ href: base, label: 'Overview' }, ...checkin, ...desk, setup];
-    more = [{ href: `${base}/planner`, label: 'Planner', icon: 'calendar', hint: 'Plan the day’s divisions and courts' }, tv];
+    more = [...schedule, { href: `${base}/planner`, label: 'Planner', icon: 'calendar', hint: 'Plan the day’s divisions and courts' }, tv];
   } else if (staff.data && cancelled) {
     tabs = [{ href: base, label: 'Overview' }, { href: `${base}/players`, label: 'Players' }];
     more = [
@@ -85,6 +89,7 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
       draft
         ? { href: `${base}/players`, label: 'Players', icon: 'people', hint: 'Everyone entered so far' }
         : { href: `${base}/setup`, label: 'Settings', icon: 'sliders', hint: 'Details, divisions, prices and registration' },
+      ...schedule,
       { href: `${base}/planner`, label: 'Planner', icon: 'calendar', hint: 'Plan the day’s divisions and courts' },
       { href: `${base}/messages`, label: 'Messages', icon: 'message', hint: 'Text and email players' },
       { href: `${base}/finance`, label: 'Finance', icon: 'money', hint: 'Money in and out, and player numbers' },

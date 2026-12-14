@@ -5,6 +5,7 @@ import { Bracket } from '@/components/Bracket';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { courtState, type CourtState } from '@/components/desk/CourtCard';
 import { MatchTags } from '@/components/MatchTag';
+import { Rolling, useReorder } from '@/components/Motion';
 import { LiveDot } from '@/components/StreamEmbed';
 import { getCourtBoard, getEvents, getMatches, getStandings, getTournament } from '@/lib/api';
 import { courtTeamLine } from '@/lib/teamPlay';
@@ -252,7 +253,11 @@ function CourtsScreen({ courts, now }: { courts: CourtBoardRow[]; now: number })
                 <p className="font-display text-[1.875em] leading-tight font-bold whitespace-nowrap uppercase">{c.team1_name}</p>
                 <p className="text-[0.75em] text-muted">vs</p>
                 <p className="font-display text-[1.875em] leading-tight font-bold whitespace-nowrap uppercase">{c.team2_name}</p>
-                {courtTeamLine(c) && <p className="text-[0.9em] font-semibold text-live">{courtTeamLine(c)}</p>}
+                {courtTeamLine(c) && (
+                  <p className="text-[0.9em] font-semibold text-live">
+                    <Rolling value={courtTeamLine(c)!} />
+                  </p>
+                )}
                 <div className="mt-1 flex items-center gap-1.5 text-[0.75em]">
                   <MatchTags stage={c.stage} roundKey={c.round_key} />
                   <p className="truncate text-muted">
@@ -281,41 +286,51 @@ function StandingsScreen({ event, rows }: { event: TournamentEvent; rows: Standi
         return (
           <section key={pool} className="rounded-2xl border-2 border-border p-[1em]">
             {pools.length > 1 && <h2 className="mb-[0.4em] text-[2em]">Pool {table[0]?.pool_letter}</h2>}
-            <table className="tnum w-full text-[1.5em]">
-              <thead>
-                <tr className="text-left text-[0.6em] tracking-widest text-muted uppercase">
-                  <th className="w-[2em] pb-[0.4em] font-semibold">#</th>
-                  <th className="pb-[0.4em] font-semibold">Team</th>
-                  <th className="pb-[0.4em] text-right font-semibold">W–L</th>
-                  {event.team_games.length > 0 && <th className="pb-[0.4em] text-right font-semibold">Games</th>}
-                  <th className="pb-[0.4em] text-right font-semibold">+/−</th>
-                </tr>
-              </thead>
-              <tbody>
-                {table.map((r) => (
-                  <tr key={r.team_id} className={`border-t border-border ${r.pool_rank <= advance ? 'bg-accent-soft' : ''}`}>
-                    <td className="py-[0.3em] pl-[0.2em] font-display font-bold text-muted">{r.pool_rank}</td>
-                    <td className="py-[0.3em] font-display font-bold whitespace-nowrap uppercase">{r.team_name}</td>
-                    <td className="py-[0.3em] pl-[0.75em] text-right font-semibold whitespace-nowrap">
-                      {r.wins}–{r.losses}
-                    </td>
-                    {event.team_games.length > 0 && (
-                      <td className="py-[0.3em] pl-[0.75em] text-right whitespace-nowrap">
-                        {r.games_won}–{r.games_lost}
-                      </td>
-                    )}
-                    <td className="py-[0.3em] pr-[0.2em] pl-[0.75em] text-right whitespace-nowrap text-muted">
-                      {r.point_diff > 0 ? `+${r.point_diff}` : r.point_diff}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <PoolTable table={table} advance={advance} teamGames={event.team_games.length > 0} />
           </section>
         );
       })}
       {advance > 0 && <p className="text-[1.25em] text-muted tv:col-span-full">Highlighted: the top {advance} in each pool go to the bracket.</p>}
     </div>
+  );
+}
+
+/** One pool's table: a team that moves slides to its new place, and the numbers roll. */
+function PoolTable({ table, advance, teamGames }: { table: StandingRow[]; advance: number; teamGames: boolean }) {
+  const body = useReorder<HTMLTableSectionElement>();
+  return (
+    <table className="tnum w-full text-[1.5em]">
+      <thead>
+        <tr className="text-left text-[0.6em] tracking-widest text-muted uppercase">
+          <th className="w-[2em] pb-[0.4em] font-semibold">#</th>
+          <th className="pb-[0.4em] font-semibold">Team</th>
+          <th className="pb-[0.4em] text-right font-semibold">W–L</th>
+          {teamGames && <th className="pb-[0.4em] text-right font-semibold">Games</th>}
+          <th className="pb-[0.4em] text-right font-semibold">+/−</th>
+        </tr>
+      </thead>
+      <tbody ref={body}>
+        {table.map((r) => (
+          <tr key={r.team_id} data-flip={r.team_id} className={`border-t border-border ${r.pool_rank <= advance ? 'bg-accent-soft' : ''}`}>
+            <td className="py-[0.3em] pl-[0.2em] font-display font-bold text-muted">
+              <Rolling value={r.pool_rank} />
+            </td>
+            <td className="py-[0.3em] font-display font-bold whitespace-nowrap uppercase">{r.team_name}</td>
+            <td className="py-[0.3em] pl-[0.75em] text-right font-semibold whitespace-nowrap">
+              <Rolling value={`${r.wins}–${r.losses}`} />
+            </td>
+            {teamGames && (
+              <td className="py-[0.3em] pl-[0.75em] text-right whitespace-nowrap">
+                <Rolling value={`${r.games_won}–${r.games_lost}`} />
+              </td>
+            )}
+            <td className="py-[0.3em] pr-[0.2em] pl-[0.75em] text-right whitespace-nowrap text-muted">
+              <Rolling value={r.point_diff > 0 ? `+${r.point_diff}` : r.point_diff} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

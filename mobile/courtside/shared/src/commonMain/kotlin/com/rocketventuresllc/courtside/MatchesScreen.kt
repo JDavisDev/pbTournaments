@@ -301,7 +301,7 @@ private fun NowCard(m: Match, mine: Set<String>, onScore: (Match) -> Unit) {
             )
             if (m.isTeamMatch) {
                 // Team matches are scored game by game on the website or at the desk.
-                Text(
+                RollingText(
                     if (m.games.isNullOrEmpty()) "Scores go in at the desk, game by game." else m.teamGamesLine(),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 18.dp),

@@ -185,3 +185,104 @@ h3,
 .tnum {
   font-variant-numeric: tabular-nums;
 }
+
+/* Rolling numbers (components/Motion.tsx): a changed digit slides out and the
+   new one slides in, up when the number went up, down when it went down. */
+@keyframes roll-in-up {
+  from {
+    transform: translateY(70%);
+    opacity: 0;
+  }
+}
+@keyframes roll-out-up {
+  to {
+    transform: translateY(-70%);
+    opacity: 0;
+  }
+}
+@keyframes roll-in-down {
+  from {
+    transform: translateY(-70%);
+    opacity: 0;
+  }
+}
+@keyframes roll-out-down {
+  to {
+    transform: translateY(70%);
+    opacity: 0;
+  }
+}
+.roll-in-up,
+.roll-in-down,
+.roll-out-up,
+.roll-out-down {
+  display: inline-block;
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation-fill-mode: both;
+}
+.roll-in-up {
+  animation-name: roll-in-up;
+}
+.roll-in-down {
+  animation-name: roll-in-down;
+}
+.roll-out-up {
+  animation-name: roll-out-up;
+}
+.roll-out-down {
+  animation-name: roll-out-down;
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll-in-up,
+  .roll-in-down {
+    animation: none;
+  }
+  .roll-out-up,
+  .roll-out-down {
+    display: none;
+  }
+}
+
+/* Brackets (components/Bracket.tsx), when a result comes in: the loser is
+   struck through, the winner glows, and the line to the next round draws in
+   green and settles to gray. */
+@keyframes slash-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+.slash-in {
+  transform-origin: left;
+  animation: slash-in 450ms cubic-bezier(0.2, 0.8, 0.2, 1) 150ms both;
+}
+@keyframes win-flash {
+  from,
+  40% {
+    background-color: var(--live-soft);
+  }
+}
+.win-flash {
+  animation: win-flash 2000ms ease-out both;
+}
+@keyframes draw-in {
+  from {
+    stroke-dashoffset: 1;
+    stroke: var(--live);
+  }
+  55% {
+    stroke-dashoffset: 0;
+    stroke: var(--live);
+  }
+}
+.draw-in {
+  stroke-dasharray: 1;
+  animation: draw-in 1800ms ease-out 400ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slash-in,
+  .win-flash,
+  .draw-in {
+    animation: none;
+  }
+}

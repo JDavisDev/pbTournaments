@@ -3,6 +3,7 @@ import { isTeamMatch, teamGameShort } from '@/lib/teamPlay';
 import type { MatchDetails, QueueRow } from '@/lib/types';
 import { QueueStatus } from './desk/QueuePanel';
 import { MatchTags } from './MatchTag';
+import { Rolling } from './Motion';
 import { WatchChip } from './StreamEmbed';
 import { Badge } from './ui';
 
@@ -45,12 +46,18 @@ export function MatchRow({
         {m.status === 'completed' ? (
           <>
             {won !== null && <Badge tone={won ? 'live' : 'neutral'}>{won ? 'Won' : 'Lost'}</Badge>}
-            <span className="tnum text-sm">{formatScore(m)}</span>
+            <span className="tnum text-sm">
+              <Rolling value={formatScore(m)} />
+            </span>
             <span className="text-xs text-muted">{formatTime(m.completed_at, timeZone)}</span>
           </>
         ) : m.status === 'in_progress' || m.status === 'assigned' ? (
           <>
-            {isTeamMatch(m) && !!m.games?.length && <span className="tnum text-sm font-semibold">{formatScore(m)}</span>}
+            {isTeamMatch(m) && !!m.games?.length && (
+              <span className="tnum text-sm font-semibold">
+                <Rolling value={formatScore(m)} />
+              </span>
+            )}
             {m.status === 'in_progress' ? (
               <Badge tone="live">Playing · {m.court_name}</Badge>
             ) : (
@@ -79,7 +86,7 @@ function TeamGamesLine({ match: m }: { match: MatchDetails }) {
     <p className="tnum mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">
       {(m.games ?? []).map(([a, b], i) => (
         <span key={i} className="whitespace-nowrap">
-          {i < m.team_games.length ? teamGameShort(m.team_games, i) : 'TB'} {a}–{b}
+          {i < m.team_games.length ? teamGameShort(m.team_games, i) : 'TB'} <Rolling value={`${a}–${b}`} />
         </span>
       ))}
     </p>

@@ -7,7 +7,7 @@
 // on the day. The screens are shared with the public Planner (/planner).
 import { use, useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
-import { type Draft, COLORS, formatOf, minutesOf, shiftStart, toPlanDivision } from '@/lib/planDraft';
+import { type Draft, COLORS, formatOf, initialDraft, minutesOf, shiftStart, toPlanDivision } from '@/lib/planDraft';
 import { CourtsView, DivisionTable, type PlanRow, PlanSummary } from '@/components/planner/PlanParts';
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Spinner } from '@/components/ui';
 import {
@@ -21,10 +21,10 @@ import {
   setBracketSize,
   updateTournament,
 } from '@/lib/api';
-import { bracketSeeds, formatTime, fromZonedInput, toZonedInput } from '@/lib/format';
+import { bracketSeeds, formatTime, fromZonedInput } from '@/lib/format';
 import { useAction, useLiveTournament, useStaffAccess } from '@/lib/hooks';
-import { planDay, suggestMinutes } from '@/lib/planner';
-import type { RoundKey, Tournament, TournamentEvent } from '@/lib/types';
+import { planDay } from '@/lib/planner';
+import type { TournamentEvent } from '@/lib/types';
 
 async function load(id: string) {
   const [tournament, events, teams, courts, matches] = await Promise.all([
@@ -35,37 +35,6 @@ async function load(id: string) {
     getMatches(id),
   ]);
   return { tournament, events, teams, courts, matches };
-}
-
-/** courtNumbers: the division's courts as the planner counts them (1 = first court in use). */
-function initialDraft(e: TournamentEvent, t: Tournament, teamCount: number, courtNumbers: number[]): Draft {
-  return {
-    start: e.not_before ? toZonedInput(e.not_before, t.time_zone) : `${t.starts_on}T08:00`,
-    teams: String(teamCount || e.max_teams || 8),
-    poolMinutes: String(e.pool_match_minutes ?? suggestMinutes(e.games_to, e.best_of)),
-    bracketMinutes: String(
-      e.bracket_match_minutes ?? suggestMinutes(e.playoff_games_to ?? e.games_to, e.playoff_best_of ?? e.best_of),
-    ),
-    // From the medal rounds' own formats when they have one (e.g. gold best of 3).
-    goldMinutes: String(e.gold_match_minutes ?? roundMinutes(e, e.bracket_type === 'double' ? 'grand_final' : 'final')),
-    bronzeMinutes: String(e.bronze_match_minutes ?? roundMinutes(e, 'bronze')),
-    format: e.format,
-    poolPlay: e.pool_play,
-    pools: String(e.pool_count),
-    maxRounds: e.max_rounds?.toString() ?? '',
-    roundRobinTimes: e.round_robin_times ?? 1,
-    bracketSize: String(bracketSeeds(e)),
-    bracketType: e.bracket_type,
-    thirdPlace: e.third_place_match,
-    gfReset: e.grand_final_reset,
-    courts: courtNumbers,
-  };
-}
-
-/** Suggested minutes for a bracket round: its own format, else the bracket's. */
-function roundMinutes(e: TournamentEvent, key: RoundKey) {
-  const f = e.round_formats.find((r) => r.key === key);
-  return suggestMinutes(f?.games_to ?? e.playoff_games_to ?? e.games_to, f?.best_of ?? e.playoff_best_of ?? e.best_of);
 }
 
 export function Planner({ params }: { params: Promise<{ id: string }> }) {

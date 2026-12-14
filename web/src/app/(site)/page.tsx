@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { LogoStacked } from '@/components/Logo';
+import { Icon, type IconName } from '@/components/Icon';
 import { Badge, Button, Card, Empty, ErrorText, LinkButton, Spinner } from '@/components/ui';
 import { getLiveTournaments, getMyOrganizations, newTeamEvent, newTournament } from '@/lib/api';
 import { auth } from '@/lib/auth';
@@ -15,6 +16,19 @@ import { DemoCard } from '@/components/DemoTools';
 import { ListingsNearYou } from './ListingsNearYou';
 import { PricingBlock } from '@/components/PricingBlock';
 import { isBackendConfigured, isDemoMode, textingAvailable } from '@/lib/config';
+
+const features: [IconName, string][] = [
+  ['calendar', 'Pools & brackets'],
+  ['whistle', 'Auto court calls'],
+  ['phone', textingAvailable ? 'Texts when they’re up' : 'Live scores'],
+  ['money', 'Sign-ups & payments'],
+];
+
+const steps: [string, string][] = [
+  ['Set it up', 'Divisions, formats, prices and start times. The Planner shows when each one finishes.'],
+  ['Take sign-ups', 'Players register and pay online, find partners, and check in with a QR code on the day.'],
+  ['Run it live', 'A free court takes the next match. Players see where to go and enter their own scores.'],
+];
 
 export default function Home() {
   const session = useSession();
@@ -42,88 +56,75 @@ export default function Home() {
       router.push(`/t/${t.id}/setup`);
     });
 
+  const busy = create.busy || opening || session === undefined;
+
   if (!isBackendConfigured) return <ConnectNotice />;
   const liveNow = (live.data ?? []).filter((t) => t.status === 'live');
 
   return (
     <>
-      <section className="mb-12 pt-6 pb-4 sm:pt-12">
+      <section className="mb-14 pt-6 pb-4 sm:pt-12">
         <h1>
           <LogoStacked className="h-auto w-full max-w-[34rem]" />
         </h1>
-        <p className="mt-5 max-w-xl text-lg text-muted">
-          Registration, brackets and live court assignment. {textingAvailable ? 'Players get a text when they’re up' : 'Players see their court on their phone the moment they’re up'}, and the next match
-          goes out the moment a score comes in.
+        <p className="mt-5 max-w-xl text-xl text-muted">
+          Sign-ups, pools and brackets, and courts called the moment one frees up. All in one place.
         </p>
+        <ul className="mt-5 flex flex-wrap gap-2" aria-label="Features">
+          {features.map(([icon, label]) => (
+            <li key={label} className="flex items-center gap-1.5 rounded-full bg-surface-2 py-1 pr-3 pl-2.5 text-sm font-medium sm:gap-2 sm:py-1.5 sm:pr-4 sm:pl-3 sm:text-base">
+              <Icon name={icon} className="h-4 w-4 text-brand" />
+              {label}
+            </li>
+          ))}
+        </ul>
         <div className="mt-7 flex flex-wrap gap-3">
           {direct ? (
-            <Button variant="primary" disabled={create.busy || opening || session === undefined} onClick={() => start('full')}>
+            <Button variant="primary" disabled={busy} onClick={() => start('full')}>
               {create.busy || opening ? 'Creating…' : 'Create Tournament'}
             </Button>
           ) : (
-            <LinkButton
-              variant="primary"
-              href={!session ? '/profile?mode=login' : '#your-organizations'}
-            >
+            <LinkButton variant="primary" href={!session ? '/profile?mode=login' : '#your-organizations'}>
               Create Tournament
             </LinkButton>
           )}
           <LinkButton href="/tournaments">Find Tournaments</LinkButton>
         </div>
-        <p className="mt-4 text-muted">
-          Just need pools and brackets?{' '}
-          {directBasic ? (
-            <button
-              type="button"
-              disabled={create.busy || opening || session === undefined}
-              onClick={() => start('basic')}
-              className="font-medium text-text underline underline-offset-4 hover:text-brand"
-            >
-              Start a Basic tournament for free:
-            </button>
-          ) : (
-            <Link
-              href="/profile?mode=login"
-              className="font-medium text-text underline underline-offset-4 hover:text-brand"
-            >
-              Start a Basic tournament for free:
-            </Link>
-          )}{' '}
-          paste in the teams, check players in if you like, and players follow their courts on the tournament page. No registration or payments.
-        </p>
-        <p className="mt-2 text-muted">
-          Running team play?{' '}
-          {directBasic ? (
-            <button
-              type="button"
-              disabled={create.busy || opening || session === undefined}
-              onClick={() => start('team')}
-              className="font-medium text-text underline underline-offset-4 hover:text-brand"
-            >
-              Start a team event for free:
-            </button>
-          ) : (
-            <Link href="/profile?mode=login" className="font-medium text-text underline underline-offset-4 hover:text-brand">
-              Start a team event for free:
-            </Link>
-          )}{' '}
-          teams of four or more play women’s, men’s and mixed doubles games against each other, with a singles tiebreaker when it’s tied.
-          Scores update live game by game.
-        </p>
-        <p className="mt-2 text-muted">
-          Taking sign-ups somewhere else?{' '}
-          <Link href="/tournaments/new" className="font-medium text-text underline underline-offset-4 hover:text-brand">
-            Advertise your tournament with us for no cost.
-          </Link>
-        </p>
-        <p className="mt-2 text-muted">
-          Still planning?{' '}
-          <Link href="/planner" className="font-medium text-text underline underline-offset-4 hover:text-brand">
-            Try the free Tournament Planner:
-          </Link>{' '}
-          see how many courts you need and when each division finishes. No account needed.
-        </p>
         <ErrorText>{create.error}</ErrorText>
+
+        {/* The free ways in: one line each. */}
+        <p className="mt-10 mb-3 font-semibold">Or start for free</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StartCard
+            title="Basic tournament"
+            text="Paste in teams and run pools and brackets."
+            onClick={directBasic ? () => start('basic') : undefined}
+            href={directBasic ? undefined : '/profile?mode=login'}
+            disabled={busy}
+          />
+          <StartCard
+            title="Team event"
+            text="Teams play a set of doubles games, scored live."
+            onClick={directBasic ? () => start('team') : undefined}
+            href={directBasic ? undefined : '/profile?mode=login'}
+            disabled={busy}
+          />
+          <StartCard title="Tournament Planner" text="Courts needed and finish times. No account." href="/planner" />
+          <StartCard title="List your tournament" text="Taking sign-ups elsewhere? Get found here." href="/tournaments/new" />
+        </div>
+      </section>
+
+      <section className="mb-14">
+        <h2 className="mb-4 text-3xl">How the day runs</h2>
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {steps.map(([title, text], i) => (
+            <li key={title} className="rounded-2xl bg-surface-2 p-5">
+              <span className="tnum font-display text-sm font-bold text-brand">0{i + 1}</span>
+              <p className="mt-1 text-xl font-semibold">{title}</p>
+              <p className="mt-1 text-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
       </section>
       {liveNow.length > 0 && (
         <section id="live" className="mb-12">
@@ -179,5 +180,28 @@ export default function Home() {
         </section>
       )}
     </>
+  );
+}
+
+/** A free way to start: a title and one line. Acts (a button) or links. */
+function StartCard({ title, text, href, onClick, disabled }: { title: string; text: string; href?: string; onClick?: () => void; disabled?: boolean }) {
+  const body = (
+    <>
+      <span className="flex items-center justify-between gap-2 font-semibold">
+        {title}
+        <Icon name="arrow" className="h-4 w-4 text-muted" />
+      </span>
+      <span className="mt-1 block text-sm text-muted">{text}</span>
+    </>
+  );
+  const className = 'block rounded-2xl border border-border p-4 text-left transition hover:border-text disabled:opacity-60';
+  return onClick ? (
+    <button type="button" onClick={onClick} disabled={disabled} className={className}>
+      {body}
+    </button>
+  ) : (
+    <Link href={href!} className={className}>
+      {body}
+    </Link>
   );
 }

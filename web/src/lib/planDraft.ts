@@ -1,9 +1,9 @@
 // A division as the Planner edits it: text fields straight from the inputs,
 // turned into the engine's PlanDivision (lib/planner) and into the columns
 // Setup saves. Shared by the tournament Planner and the public one.
-import { fromZonedInput, toZonedInput } from '@/lib/format';
-import type { PlanDivision } from '@/lib/planner';
-import type { BracketType, EventFormat, PoolPlay } from '@/lib/types';
+import { bracketSeeds, fromZonedInput, toZonedInput } from '@/lib/format';
+import { type Plan, type PlanDivision, planDay, suggestMinutes } from '@/lib/planner';
+import type { BracketType, CourtBoardRow, EventFormat, PoolPlay, RoundKey, Team, Tournament, TournamentEvent } from '@/lib/types';
 
 export const MIN = 60_000;
 // Dark enough for white text in light and dark themes.
@@ -121,4 +121,52 @@ export function toPlanDivision(
 export function shiftStart(start: string, minutes: number, timeZone: string) {
   const at = fromZonedInput(start, timeZone);
   return Number.isNaN(at) ? start : toZonedInput(at + minutes * MIN, timeZone);
+}
+
+/** courtNumbers: the division's courts as the planner counts them (1 = first court in use). */
+export function initialDraft(e: TournamentEvent, t: Tournament, teamCount: number, courtNumbers: number[]): Draft {
+  return {
+    start: e.not_before ? toZonedInput(e.not_before, t.time_zone) : `${t.starts_on}T08:00`,
+    teams: String(teamCount || e.max_teams || 8),
+    poolMinutes: String(e.pool_match_minutes ?? suggestMinutes(e.games_to, e.best_of)),
+    bracketMinutes: String(
+      e.bracket_match_minutes ?? suggestMinutes(e.playoff_games_to ?? e.games_to, e.playoff_best_of ?? e.best_of),
+    ),
+    // From the medal rounds' own formats when they have one (e.g. gold best of 3).
+    goldMinutes: String(e.gold_match_minutes ?? roundMinutes(e, e.bracket_type === 'double' ? 'grand_final' : 'final')),
+    bronzeMinutes: String(e.bronze_match_minutes ?? roundMinutes(e, 'bronze')),
+    format: e.format,
+    poolPlay: e.pool_play,
+    pools: String(e.pool_count),
+    maxRounds: e.max_rounds?.toString() ?? '',
+    roundRobinTimes: e.round_robin_times ?? 1,
+    bracketSize: String(bracketSeeds(e)),
+    bracketType: e.bracket_type,
+    thirdPlace: e.third_place_match,
+    gfReset: e.grand_final_reset,
+    courts: courtNumbers,
+  };
+}
+
+/** Suggested minutes for a bracket round: its own format, else the bracket's. */
+function roundMinutes(e: TournamentEvent, key: RoundKey) {
+  const f = e.round_formats.find((r) => r.key === key);
+  return suggestMinutes(f?.games_to ?? e.playoff_games_to ?? e.games_to, f?.best_of ?? e.playoff_best_of ?? e.best_of);
+}
+
+/**
+ * The day as planned with the saved settings: what the Planner shows before
+ * any edits. The live schedule compares against it.
+ */
+export function savedPlan(t: Tournament, events: TournamentEvent[], teams: Team[], courts: CourtBoardRow[]): Plan {
+  const active = courts.filter((c) => !c.out_of_service);
+  const courtNumber = new Map(active.map((c, i) => [c.court_id, i + 1]));
+  return planDay(
+    events.map((e) => {
+      const numbers = e.court_ids.flatMap((id) => courtNumber.get(id) ?? []);
+      const count = teams.filter((x) => x.event_id === e.id && !x.withdrawn_at).length;
+      return toPlanDivision(e.id, e.name, initialDraft(e, t, count, numbers), t.time_zone, `${t.starts_on}T08:00`, numbers);
+    }),
+    { courts: Math.max(1, active.length) },
+  );
 }

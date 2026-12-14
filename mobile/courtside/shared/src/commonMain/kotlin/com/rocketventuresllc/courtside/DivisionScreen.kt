@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,30 +120,35 @@ private fun PoolCard(rows: List<Standing>, showTitle: Boolean, teamPlay: Boolean
                 // Team divisions: games won–lost rank next, so they replace +/−.
                 Text(if (teamPlay) "Games" else "+/−", Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
             }
-            rows.sortedBy { it.poolRank }.forEach { s ->
-                RowDivider(start = 56.dp)
-                val leader = s.poolRank == 1
-                Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // The rank, plain; the leader in green.
-                    Text(
-                        "${s.poolRank}",
-                        Modifier.width(36.dp),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (leader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        s.teamName,
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (leader) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                    Text("${s.wins}–${s.losses}", Modifier.width(56.dp), textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (teamPlay) "${s.gamesWon}–${s.gamesLost}" else if (s.pointDiff > 0) "+${s.pointDiff}" else "${s.pointDiff}",
-                        Modifier.width(64.dp),
-                        textAlign = TextAlign.End,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            rows.sortedBy { it.poolRank }.forEachIndexed { index, s ->
+                // Keyed by team: a team that moves up or down slides to its new place.
+                key(s.teamId) {
+                    Column(Modifier.slideToPlace(index)) {
+                        RowDivider(start = 56.dp)
+                        val leader = s.poolRank == 1
+                        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            // The rank, plain; the leader in green.
+                            RollingText(
+                                "${s.poolRank}",
+                                Modifier.width(36.dp),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (leader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                s.teamName,
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (leader) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                            RollingText("${s.wins}–${s.losses}", Modifier.width(56.dp), textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold)
+                            RollingText(
+                                if (teamPlay) "${s.gamesWon}–${s.gamesLost}" else if (s.pointDiff > 0) "+${s.pointDiff}" else "${s.pointDiff}",
+                                Modifier.width(64.dp),
+                                textAlign = TextAlign.End,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -170,7 +176,7 @@ private fun MatchRow(m: Match) {
                 TeamLine(m.team1Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team1Id, wins?.let { listOf(it.first) })
                 TeamLine(m.team2Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team2Id, wins?.let { listOf(it.second) })
                 if (!m.games.isNullOrEmpty()) {
-                    Text(m.teamGamesLine(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    RollingText(m.teamGamesLine(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 TeamLine(m.team1Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team1Id, m.games?.mapNotNull { it.getOrNull(0) })
@@ -200,7 +206,7 @@ private fun TeamLine(name: String, won: Boolean, points: List<Int>?) {
             color = if (won || points.isNullOrEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         points?.forEach { p ->
-            Text(
+            RollingText(
                 "$p",
                 Modifier.width(34.dp),
                 textAlign = TextAlign.End,
