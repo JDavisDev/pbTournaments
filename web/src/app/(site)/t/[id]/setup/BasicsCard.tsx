@@ -6,6 +6,7 @@ import { setBasicCheckin, updateTournament } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { US_STATES } from '@/lib/places';
 import type { ScoreEntryMode, Tournament } from '@/lib/types';
+import { TIME_ZONES } from '@/lib/timeZones';
 import { optionalNumber } from './fields';
 import { useUnsaved } from './SaveAll';
 import { SettingsGroup } from './SetupCards';
@@ -106,11 +107,13 @@ export function BasicsCard({ tournament, startHere = false }: { tournament: Tour
         )}
         <Field label="Time zone">
           <Select value={form.time_zone} onChange={(e) => setForm({ ...form, time_zone: e.target.value })}>
-            {['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'Pacific/Honolulu'].map(
-              (z) => (
-                <option key={z}>{z}</option>
-              ),
-            )}
+            {/* A zone set before this list (or by hand) stays choosable. */}
+            {!TIME_ZONES.some(([z]) => z === form.time_zone) && <option value={form.time_zone}>{form.time_zone}</option>}
+            {TIME_ZONES.map(([z, label]) => (
+              <option key={z} value={z}>
+                {label}
+              </option>
+            ))}
           </Select>
         </Field>
         {/* Basic tournaments have no check-in deadline, and nobody confirms they're on court. */}

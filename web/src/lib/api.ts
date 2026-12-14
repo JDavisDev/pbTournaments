@@ -5,6 +5,7 @@ import { shareReads } from './live';
 import { localApi } from './localClient';
 import * as remote from './remoteApi';
 import { logged } from './testLog';
+import { localTimeZone } from './timeZones';
 
 const backend = (isLocalMode ? localApi : remote) as typeof remote;
 // Demo and local sites log every change for the Test menu.
@@ -28,8 +29,6 @@ export const {
   createOrganization,
   addOrganizationMember,
   createTournament,
-  newTournament,
-  newTeamEvent,
   copyEvent,
   addMockTeams,
   addMockRosters,
@@ -144,7 +143,6 @@ export const {
   moveTeam,
   getDuprResults,
   markDuprExported,
-  createDemoTournament,
   advanceDemo,
   getDemoInbox,
   offerWaitlistSpot,
@@ -191,3 +189,22 @@ export const {
   deleteListing,
   setListingImage,
 } = api;
+
+type Created = Awaited<ReturnType<typeof remote.newTournament>>;
+
+/** A new tournament starts in the director's own time zone, when the browser says which. */
+async function inLocalZone(t: Created): Promise<Created> {
+  const zone = localTimeZone();
+  if (!zone || zone === t.time_zone) return t;
+  await api.updateTournament(t.id, { time_zone: zone });
+  return { ...t, time_zone: zone };
+}
+
+export const newTournament = async (...args: Parameters<typeof remote.newTournament>) => inLocalZone(await api.newTournament(...args));
+export const newTeamEvent = async (...args: Parameters<typeof remote.newTeamEvent>) => inLocalZone(await api.newTeamEvent(...args));
+export async function createDemoTournament(...args: Parameters<typeof remote.createDemoTournament>) {
+  const id = await api.createDemoTournament(...args);
+  const zone = localTimeZone();
+  if (zone) await api.updateTournament(id, { time_zone: zone });
+  return id;
+}

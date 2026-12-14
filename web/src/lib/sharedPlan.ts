@@ -187,9 +187,6 @@ export function loadLocalPlan(): SharedPlan | null {
   }
 }
 
-// The time zones Setup offers.
-const ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'Pacific/Honolulu'];
-
 /**
  * A draft tournament with the plan's divisions, courts and start times, ready
  * for Setup. Needs a signed-in account. The divisions keep the new
@@ -207,10 +204,10 @@ export async function createTournamentFromPlan(
 ): Promise<{ tournament: Tournament; problem: string | null }> {
   const t = await newTournament(organizationId, simple);
   try {
-    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const timeZone = ZONES.includes(browserZone) ? browserZone : t.time_zone;
+    // newTournament already set the browser's time zone.
+    const timeZone = t.time_zone;
     const firstDay = plan.divisions.map((d) => d.draft.start.slice(0, 10)).sort()[0];
-    await updateTournament(t.id, { starts_on: firstDay || t.starts_on, time_zone: timeZone });
+    await updateTournament(t.id, { starts_on: firstDay || t.starts_on });
     await setCourtCount(t.id, planCourts(plan));
     // Court numbers in the plan are the new tournament's courts, in order.
     const courtIds = (await getCourtBoard(t.id)).map((c) => c.court_id);
