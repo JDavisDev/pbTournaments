@@ -15,10 +15,11 @@ Everything the App Store and Google Play ask for, ready to paste, plus the steps
 > Courtside is for pickleball players on tournament day.
 >
 > • See which court to go to the moment you're called, and who you're playing.
-> • Know your place in line before your next match.
+> • Your next match stays pinned to the top of every screen: your place in line and about when you'll play.
 > • Enter the score when you finish, which frees the court for the next match.
 > • Check in by scanning the QR code at the tournament desk.
-> • See live courts, the queue, standings and brackets for every division.
+> • See live courts, the queue, standings and brackets for every division, updating as scores come in.
+> • Team events: follow your club team's matches game by game.
 > • Get an alert when you're called to a court.
 > • Find tournaments near you, and register on the website.
 >
@@ -32,6 +33,17 @@ Everything the App Store and Google Play ask for, ready to paste, plus the steps
 **Account deletion URL (Google Play asks for one on the web too):** https://courtsidetournaments.com/profile (signed in: Delete your account). In the app: Account → Your profile → Delete my account.
 
 **Age rating:** no objectionable content in either questionnaire (no user-to-user chat, no gambling, no ads). App Store: 4+. Google Play: Everyone.
+
+## What's new
+
+Paste into App Store Connect (What's New in This Version) and Google Play (Release notes, 500 characters at most).
+
+**1.2**
+
+> • Your match, pinned: when you're on court, waiting in line or between pool matches, it stays at the top of every screen. Tap to enter the score or see your place, with about when you'll play.
+> • Team events: follow team matches game by game.
+> • Standings and scores come alive: teams slide to their new place and numbers roll as results come in.
+> • Tournament images on My matches, and easier-to-read panels in dark mode.
 
 ## Privacy answers
 
