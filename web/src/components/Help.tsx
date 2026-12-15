@@ -4,8 +4,9 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Icon } from '@/components/Icon';
-import { Modal } from '@/components/ui';
+import { Kbd, Modal } from '@/components/ui';
 import { BRAND } from '@/lib/brand';
+import { openShortcutHelp } from '@/lib/shortcuts';
 import { isDemoMode } from '@/lib/config';
 import { menuItem } from './AddToHome';
 import { AlertSteps, AlertTroubles, AndroidInstallSteps, IosInstallSteps } from './HelpSteps';
@@ -54,6 +55,7 @@ const sections = [
   ['texts', 'Texts and emails'],
   ['account', 'Your account'],
   ['text-size', 'Bigger text'],
+  ['keys', 'Keyboard shortcuts'],
   ['directors', 'Running a tournament'],
   ['questions', 'Questions'],
 ] as const;
@@ -216,6 +218,37 @@ export function HelpContent() {
         <p className="text-muted">
           Tap <span className="font-semibold text-text">Tt</span> at the top to switch between normal, large and larger text. Your
           phone remembers it.
+        </p>
+      </Section>
+
+      <Section id="keys">
+        <p className="text-muted">On a computer, in any tournament:</p>
+        <dl className="flex flex-col gap-2">
+          {(
+            [
+              [['/'], 'Find a player, team, court or division. On Players and Check-in, it goes to the page’s search box.'],
+              [['g', 'c'], 'Go to Check-in. g then another letter opens other pages: d the court desk, p Players, o Overview.'],
+              [['?'], 'Every shortcut you can use on the page.'],
+            ] as const
+          ).map(([keys, what]) => (
+            <div key={keys.join(' ')} className="flex items-baseline gap-3">
+              <dt className="flex w-14 shrink-0 gap-1">
+                {keys.map((k) => (
+                  <Kbd key={k}>{k}</Kbd>
+                ))}
+              </dt>
+              <dd className="text-muted">{what}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-base">
+          <button type="button" className="font-medium underline" onClick={openShortcutHelp}>
+            Show the shortcuts
+          </button>{' '}
+          ·{' '}
+          <Link href="/docs/keyboard-shortcuts" className="font-medium underline">
+            Keyboard shortcuts guide
+          </Link>
         </p>
       </Section>
 

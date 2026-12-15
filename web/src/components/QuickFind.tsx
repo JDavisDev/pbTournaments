@@ -211,10 +211,13 @@ function Finder({
         <input
           autoFocus
           role="combobox"
+          aria-label="Quick find"
           aria-expanded="true"
           aria-controls="quick-find-results"
           aria-activedescendant={results[active] ? `qf-${active}` : undefined}
-          className="h-16 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted"
+          className="h-16 min-w-0 flex-1 bg-transparent text-lg placeholder:text-muted"
+          // The dialog is the search box: its caret shows the focus, not the site's focus ring.
+          style={{ outline: 'none' }}
           placeholder={staff ? 'Find a player, team, court or division…' : 'Find a team, court or division…'}
           value={query}
           onChange={(e) => {

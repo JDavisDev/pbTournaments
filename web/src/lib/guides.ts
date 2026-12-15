@@ -10,6 +10,8 @@ export interface GuideSection {
   screenshot?: string;
   /** The image once captured, e.g. '/docs/payments/connect.png'. */
   image?: string;
+  /** Keys and what they do, shown as a table: keys are space-separated, e.g. 'g c'. */
+  keys?: [keys: string, what: string][];
 }
 
 export interface Guide {
@@ -106,6 +108,60 @@ export const guides: Guide[] = [
       { heading: 'The court desk', body: 'The desk shows every court and the queue. Once a division starts, matches go on court from the top of the queue as courts and teams come free, so you don’t call them yourself. Move a match up or to the top, or hold it until you release it. From a court, send a match to it by hand or pause the court. Tap a match on court to move it to another court, send it back to the queue (a team isn’t here, or a court problem) or award a forfeit. Mark your best courts as championship courts to keep them for semifinals and finals.', screenshot: 'Court desk' },
       { heading: 'Fixing things', body: 'Wrong score? Tap the match on its division’s page and correct it. A new winner moves on through the bracket if nothing has been played on top of the old result. Reopening a match undoes its result. On the Players page, tap a team to put in a substitute, swap in an alternate, rename it, move it to another division, or drop it (its remaining matches are forfeited). A dropped team can be put back. Add alternates from the division’s card in Settings.' },
       { heading: 'Paper backup', body: 'On a division’s page, Print sheets prints a scoresheet for every match and the draw for the desk. Print them before play in case the internet goes down. Played on paper? Enter each score afterward: tap the match, then use Already played? to enter it without sending it to a court.' },
+    ],
+  },
+  {
+    slug: 'keyboard-shortcuts',
+    audience: 'directors',
+    title: 'Keyboard shortcuts',
+    summary: 'On a computer: find any player in a few keystrokes and jump between the tournament’s pages.',
+    sections: [
+      {
+        heading: 'Find anyone',
+        body: 'On any page of your tournament, press / (or ⌘ K on a Mac, Ctrl K on Windows), or click Find at the top. Type a few letters of a name, phone number, email or DUPR ID. Each player shows their team, their division and whether they’ve checked in. Courts with a match on show who’s playing, so typing “court 4” finds what’s on court 4. Divisions and pages are there too. Press Enter to open the team’s matches, or Shift Enter to open the player on the Players page, with their details and payments. Players can use Find too: it finds teams, courts and divisions, but never contact details.',
+        screenshot: 'Quick find, searching for a player',
+        image: '/docs/keyboard-shortcuts/quick-find.png',
+        keys: [
+          ['/', 'Quick find, on a page without its own search box'],
+          ['⌘ K', 'Quick find, from anywhere in the tournament (Ctrl K on Windows)'],
+          ['↑ ↓', 'Move through the results'],
+          ['Enter', 'Open the team’s matches, the court’s match, the division or the page'],
+          ['Shift Enter', 'Open the player on the Players page'],
+          ['Esc', 'Close Quick find'],
+        ],
+      },
+      {
+        heading: 'Jump between pages',
+        body: 'Press g, then a letter, to go to one of the tournament’s pages: g c for Check-in, g d for the court desk, g p for Players. A bar at the bottom of the screen lists the letters while it waits. You get the same pages as your tabs, so the court desk is there once a division starts. Each letter means the same page in every tournament.',
+        screenshot: 'The Go to bar after pressing g',
+        image: '/docs/keyboard-shortcuts/go-to.png',
+        keys: [
+          ['g o', 'Overview'],
+          ['g c', 'Check-in'],
+          ['g d', 'Court desk'],
+          ['g p', 'Players'],
+          ['g s', 'Setup, or Settings once registration opens'],
+          ['g m', 'Messages'],
+          ['g f', 'Finance'],
+          ['g l', 'Live schedule'],
+          ['g n', 'Planner'],
+          ['g u', 'DUPR'],
+          ['g r', 'Register a player'],
+          ['g a', 'Partner list'],
+          ['g t', 'TV board, in a new tab'],
+          ['g y', 'My matches (players)'],
+        ],
+      },
+      {
+        heading: 'Search the page you’re on',
+        body: 'Where a page has its own search box, / goes straight to it: Players, Check-in and Messages, and the Tournaments list. At the check-in desk that means / and a last name finds the player to check in, without reaching for the mouse. Press Esc to leave the box, and the shortcuts work again. Keys you type into a box or a form are never taken as shortcuts.',
+      },
+      {
+        heading: 'See them all',
+        body: 'Press ? on any page for a list of the shortcuts you can use there, including the pages of the tournament you’re in. Keyboard shortcuts at the bottom of every page opens the same list.',
+        screenshot: 'The list of shortcuts',
+        image: '/docs/keyboard-shortcuts/shortcut-list.png',
+      },
     ],
   },
   {
