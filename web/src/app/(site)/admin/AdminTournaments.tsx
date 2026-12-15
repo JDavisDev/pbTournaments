@@ -60,6 +60,7 @@ function TournamentSearch() {
       <div className="flex flex-wrap items-center gap-3">
         <Input
           type="search"
+          data-shortcut-search
           aria-label="Search tournaments"
           placeholder="Name, organization, owner’s email, or paste a tournament link"
           className="min-w-0 flex-1 basis-72"

@@ -67,7 +67,7 @@ export function TournamentListings() {
           </Select>
         </Field>
         <Field label="Search">
-          <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="City, venue or name" />
+          <Input type="search" data-shortcut-search value={search} onChange={(e) => setSearch(e.target.value)} placeholder="City, venue or name" />
         </Field>
       </div>
 

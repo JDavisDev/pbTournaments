@@ -4,6 +4,7 @@
 // registration and money, and their teams. Fix names and contact details,
 // swap a player, drop a team, put in an alternate, or message them.
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { use, useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { Icon } from '@/components/Icon';
@@ -73,10 +74,15 @@ export function PlayersView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const staff = useStaffAccess(id);
   const { data, error, reload } = useLiveTournament(id, () => load(id));
-  // ?q= comes from a division's Teams list ("Manage").
-  const [search, setSearch] = useState(() =>
-    typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('q') ?? ''),
-  );
+  // ?q= comes from a division's Teams list ("Manage") and Quick find's Record,
+  // which can open another player while this page is showing.
+  const q = useSearchParams().get('q') ?? '';
+  const [search, setSearch] = useState(q);
+  const [lastQ, setLastQ] = useState(q);
+  if (q !== lastQ) {
+    setLastQ(q);
+    setSearch(q);
+  }
   const [division, setDivision] = useState('');
   // ?problems=1 comes from the warning on the Overview.
   const [onlyProblems, setOnlyProblems] = useState(
@@ -177,6 +183,7 @@ export function PlayersView({ params }: { params: Promise<{ id: string }> }) {
           <Input
             className="h-12 min-w-0 flex-1 basis-60 text-lg"
             placeholder="Search a name, team or DUPR ID…"
+            data-shortcut-search
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />

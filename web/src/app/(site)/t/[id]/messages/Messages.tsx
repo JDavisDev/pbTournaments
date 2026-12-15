@@ -149,7 +149,7 @@ export function Messages({ params }: { params: Promise<{ id: string }> }) {
           no email or no opt-in)
         </p>
         <div className="flex flex-wrap gap-2">
-          <Input className="h-9 min-w-0 flex-1" placeholder="Search name, phone or text" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input data-shortcut-search className="h-9 min-w-0 flex-1" placeholder="Search name, phone or text" value={search} onChange={(e) => setSearch(e.target.value)} />
           <div className="flex gap-1 rounded-lg bg-surface-2 p-1 text-sm">
             {(
               [

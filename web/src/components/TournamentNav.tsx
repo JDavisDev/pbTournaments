@@ -17,6 +17,7 @@ import { Icon, type IconName } from './Icon';
 import { WatchChip } from './StreamEmbed';
 import { Badge, Button, Modal } from './ui';
 import { usesCheckin } from '@/lib/types';
+import { openQuickFind, pageKey, usePublishTournamentShortcuts, type ShortcutPage, type TournamentShortcuts } from '@/lib/shortcuts';
 
 
 type Tab = { href: string; label: string };
@@ -113,6 +114,13 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
       ...register,
       ...(partnersOpen ? [{ href: `${base}/partners`, label: 'Partners' }] : []),
     ];
+  }
+  // The keyboard shortcuts open the same pages as the tabs (g c: Check-in).
+  const shortcutPages: ShortcutPage[] = [];
+  for (const p of [...tabs, ...more, ...(more.length ? [] : [tv])]) {
+    const key = pageKey(p.href, id);
+    if (key && !shortcutPages.some((s) => s.key === key))
+      shortcutPages.push({ href: p.href, label: p.label, key, ...('newTab' in p && p.newTab ? { newTab: true } : {}) });
   }
   const isActive = (href: string) => (href === base ? pathname === base : pathname.startsWith(href));
   const moreActive = more.find((m) => !m.newTab && isActive(m.href));
@@ -224,11 +232,15 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
               <Icon name="message" /> <span className={label}>Contact</span>
             </a>
           )}
+          <Button size="sm" onClick={openQuickFind} title={staff.data ? 'Find a player, team or court (/)' : 'Find a team or court (/)'}>
+            <Icon name="search" /> <span className={label}>Find</span>
+          </Button>
           <Button size="sm" onClick={() => setSharing(true)} title="Share">
             <Icon name="share" /> <span className={label}>Share</span>
           </Button>
         </div>
       </div>
+      <PublishShortcuts tournamentId={id} staff={!!staff.data} pages={shortcutPages} />
       <ShareDialog open={sharing} onClose={() => setSharing(false)} tournament={t} events={events} />
       <nav className={`${compact ? 'mt-2 sm:mt-6' : 'mt-6'} flex gap-6 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none]`}>
         {tabs.map((tab) => (
@@ -293,4 +305,9 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
       </Modal>
     </div>
   );
+}
+
+function PublishShortcuts(props: TournamentShortcuts) {
+  usePublishTournamentShortcuts(props);
+  return null;
 }

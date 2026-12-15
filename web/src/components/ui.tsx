@@ -192,3 +192,12 @@ export function PageTitle({ title, subtitle, actions }: { title: string; subtitl
     </div>
   );
 }
+
+/** A key to press, as in the keyboard shortcuts. */
+export function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-border bg-surface-2 px-1.5 font-body text-xs font-semibold text-text">
+      {children}
+    </kbd>
+  );
+}

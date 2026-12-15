@@ -113,6 +113,7 @@ export function CheckinDesk({ params }: { params: Promise<{ id: string }> }) {
             className="h-12 flex-1 text-lg"
             placeholder="Search a name…"
             autoFocus
+            data-shortcut-search
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />

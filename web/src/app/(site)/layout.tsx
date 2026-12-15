@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import { HelpButton } from '@/components/Help';
 import { AppHeader } from '@/components/AppHeader';
+import { KeyboardShortcuts, ShortcutsLink } from '@/components/KeyboardShortcuts';
 import { BRAND } from '@/lib/brand';
 
 export default function SiteLayout({ children }: LayoutProps<'/'>) {
   return (
     <div className="flex min-h-screen flex-col">
       <AppHeader />
+      <KeyboardShortcuts />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
       <footer className="border-t border-border">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-6 text-sm text-muted">
@@ -30,6 +32,7 @@ export default function SiteLayout({ children }: LayoutProps<'/'>) {
             <Link href="/privacy" className="hover:text-text hover:underline">
               Privacy Policy
             </Link>
+            <ShortcutsLink />
           </nav>
         </div>
       </footer>
