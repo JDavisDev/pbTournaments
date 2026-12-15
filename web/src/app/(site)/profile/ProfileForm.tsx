@@ -43,8 +43,18 @@ export function ProfileForm() {
   const session = useSession();
   const profile = useProfile();
   const params = useSearchParams();
+  const router = useRouter();
+  // From the address, not kept in state: Next keeps this page mounted between
+  // visits, so the header's Log in and Sign up links must still switch it.
   // ?mode=code: log in with an emailed code, e.g. to find a registration.
-  const [logIn, setLogIn] = useState(params.get('mode') === 'login' || params.get('mode') === 'code');
+  const logIn = params.get('mode') === 'login' || params.get('mode') === 'code';
+  const showForm = (mode: 'login' | null) => {
+    const next = new URLSearchParams(params);
+    next.delete('deleted');
+    if (mode) next.set('mode', mode);
+    else next.delete('mode');
+    router.replace(`/profile${next.size ? `?${next}` : ''}`, { scroll: false });
+  };
   if (!isBackendConfigured) return <ConnectNotice />;
   const next = params.get('next');
   const home = next?.startsWith('/') ? next : '/';
@@ -73,9 +83,9 @@ export function ProfileForm() {
         </p>
       )}
       {logIn ? (
-        <LogIn home={home} withCode={params.get('mode') === 'code'} onSignUp={() => setLogIn(false)} />
+        <LogIn key={params.get('mode')} home={home} withCode={params.get('mode') === 'code'} onSignUp={() => showForm(null)} />
       ) : (
-        <SignUp home={home} onLogIn={() => setLogIn(true)} />
+        <SignUp home={home} onLogIn={() => showForm('login')} />
       )}
     </>
   );
