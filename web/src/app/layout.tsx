@@ -50,7 +50,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: BRAND.name, statusBarStyle: 'default' },
 };
 
-export const viewport: Viewport = { themeColor: '#0f2a20' };
+export const viewport: Viewport = { themeColor: '#111111' };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (

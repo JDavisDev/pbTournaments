@@ -21,8 +21,8 @@
   --accent-text: #ffffff;
   --accent-soft: #f2f2f2;
   --brand: #1d6b44;
-  /* The logo's deep green (components/Logo.tsx). */
-  --logo: #0f2a20;
+  /* The logo's words (components/Logo.tsx); its bracket is --brand. */
+  --logo: #111111;
   --live: #1d6b44;
   --live-soft: #e3f1e9;
   --called: #b25a00;

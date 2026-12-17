@@ -9,7 +9,7 @@ import { setViewMode } from '@/lib/viewMode';
 import { AddToHomeButton } from './AddToHome';
 import { HelpButton } from './Help';
 import { Icon } from './Icon';
-import { LogoHorizontal } from './Logo';
+import { LogoWordmark } from './Logo';
 import { PhoneMenu } from './PhoneMenu';
 import { useProfile } from '@/lib/profile';
 import { TestMenu } from './TestMenu';
@@ -31,8 +31,8 @@ export function AppHeader() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
         {/* The logo shrinks to fit beside the menu (phones, larger text). */}
         <div className="mr-3 min-w-0 flex-1">
-          <Link href="/" aria-label={`${BRAND.name} home`} className="block max-w-64">
-            <LogoHorizontal className="block h-auto w-full" />
+          <Link href="/" aria-label={`${BRAND.name} home`} className="block max-w-80">
+            <LogoWordmark className="block h-auto w-full" />
           </Link>
         </div>
         <nav className="flex items-center gap-1 text-sm sm:gap-2">

@@ -9,7 +9,7 @@ export function LegalPage({ title, effective = BRAND.legalUpdated, children }: {
       <header>
         <h1 className="text-5xl">{title}</h1>
         <p className="mt-2 text-muted">
-          Effective {updated}. {BRAND.name} {BRAND.descriptor} is operated by {OPERATOR}.
+          Effective {updated}. {BRAND.name} is operated by {OPERATOR}.
         </p>
       </header>
       {children}

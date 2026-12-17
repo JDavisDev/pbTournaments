@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
-import { LogoStacked } from '@/components/Logo';
 import { Icon, type IconName } from '@/components/Icon';
 import { Badge, Button, Card, Empty, ErrorText, LinkButton, Spinner } from '@/components/ui';
 import { getLiveTournaments, getMyOrganizations, newTeamEvent, newTournament } from '@/lib/api';
 import { auth } from '@/lib/auth';
+import { BRAND } from '@/lib/brand';
 import { formatDate } from '@/lib/format';
 import { useAction, useLoad, useSession } from '@/lib/hooks';
 import { setViewMode } from '@/lib/viewMode';
@@ -63,11 +63,10 @@ export default function Home() {
 
   return (
     <>
-      <section className="mb-14 pt-6 pb-4 sm:pt-12">
-        <h1>
-          <LogoStacked className="h-auto w-full max-w-[34rem]" />
-        </h1>
-        <p className="mt-5 max-w-xl text-xl text-muted">
+      <section className="mb-14 pt-2 pb-4 sm:pt-6">
+        {/* The header shows the logo; the page's heading is for screen readers. */}
+        <h1 className="sr-only">{BRAND.name}</h1>
+        <p className="max-w-xl text-xl text-muted">
           Sign-ups, pools and brackets, and courts called the moment one frees up. All in one place.
         </p>
         <ul className="mt-5 flex flex-wrap gap-2" aria-label="Features">
