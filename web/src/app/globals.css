@@ -21,6 +21,9 @@
   --accent-text: #ffffff;
   --accent-soft: #f2f2f2;
   --brand: #1d6b44;
+  /* The home page's opening band (white text on it), and the ink of white buttons there. */
+  --hero: #1d6b44;
+  --hero-ink: #0f2a1c;
   /* The logo's words (components/Logo.tsx); its bracket is --brand. */
   --logo: #111111;
   --live: #1d6b44;
@@ -96,6 +99,8 @@
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
   --color-brand: var(--brand);
+  --color-hero: var(--hero);
+  --color-hero-ink: var(--hero-ink);
   --color-logo: var(--logo);
   --color-live: var(--live);
   --color-live-soft: var(--live-soft);

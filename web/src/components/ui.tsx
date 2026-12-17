@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'onHero' | 'onHeroOutline';
 
 // Pill buttons: solid ink for the main action, outlined for the rest.
 const variants: Record<Variant, string> = {
@@ -11,6 +11,9 @@ const variants: Record<Variant, string> = {
   secondary: 'border border-border bg-surface hover:border-text',
   ghost: 'hover:bg-surface-2',
   danger: 'bg-late text-white hover:opacity-85',
+  // On the home page's green band.
+  onHero: 'bg-white text-hero-ink hover:opacity-90',
+  onHeroOutline: 'border border-white/50 text-white hover:border-white hover:bg-white/10',
 };
 
 export function Button({
