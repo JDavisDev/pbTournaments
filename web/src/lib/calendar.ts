@@ -61,7 +61,7 @@ export function icsFile(e: CalendarEvent, now: Date) {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Courtside//Tournaments//EN',
+    'PRODID:-//HyperTournaments//Tournaments//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

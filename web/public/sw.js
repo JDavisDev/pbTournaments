@@ -1,4 +1,4 @@
-// Courtside's service worker: makes the site installable to the Home Screen
+// HyperTournaments' service worker: makes the site installable to the Home Screen
 // and shows match alerts. It caches nothing, so pages are always current.
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -13,7 +13,7 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' };
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Courtside', {
+    self.registration.showNotification(data.title || 'HyperTournaments', {
       body: data.body || '',
       icon: '/icon-192.png',
       badge: '/icon-192.png',
@@ -25,7 +25,7 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// Tapping an alert opens its link, reusing a Courtside window when one is open.
+// Tapping an alert opens its link, reusing a HyperTournaments window when one is open.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = new URL(event.notification.data?.url || '/', self.location.origin).href;

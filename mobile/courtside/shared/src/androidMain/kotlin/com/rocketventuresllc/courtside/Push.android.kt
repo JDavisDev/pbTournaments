@@ -63,7 +63,7 @@ fun setUpAlerts(context: Context): Boolean {
 /** Firebase's token for this phone (AlertService.onRegistered): kept, and saved for the signed-in account. */
 fun rememberAlertToken(token: String) {
     prefs()?.edit()?.putString("token", token)?.apply()
-    appScope.launch { runCatching { savePushToken(token, "android") }.onFailure { println("Courtside: alert token not saved: ${it.message}") } }
+    appScope.launch { runCatching { savePushToken(token, "android") }.onFailure { println("HyperTournaments: alert token not saved: ${it.message}") } }
 }
 
 /**

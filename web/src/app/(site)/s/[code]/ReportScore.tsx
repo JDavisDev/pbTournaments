@@ -4,8 +4,9 @@
 // score, with no account needed. The code in the link is the permission,
 // unless the tournament keeps scores to its desk.
 import Link from 'next/link';
-import { use, useEffect, useEffectEvent } from 'react';
-import { CourtSign, FormatLine, MatchSteps, rememberScoreCode } from '@/components/MatchDay';
+import { use, useEffect, useEffectEvent, useState } from 'react';
+import { ChampionsTakeover, championsFor, type ChampionsMoment } from '@/components/ChampionsTakeover';
+import { CourtSign, FormatLine, MatchSteps, rememberScoreCode, useMyTeam } from '@/components/MatchDay';
 import { ScoreEntry } from '@/components/ScoreEntry';
 import { Card, Empty, Spinner } from '@/components/ui';
 import { getMatchByCode, reportScoreByCode } from '@/lib/api';
@@ -17,6 +18,10 @@ export function ReportScore({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
   const match = useLoad(() => getMatchByCode(code), [code]);
   const { reload } = match;
+  // A score link is the whole match's, so it can't tell whose phone this is: the
+  // champions' screen shows when this phone's team (from its team page) wins the final.
+  const [myTeam] = useMyTeam(match.data?.tournament_id ?? '');
+  const [champions, setChampions] = useState<ChampionsMoment | null>(null);
 
   // Keep the status current while the page is open on a phone; not while it's
   // in the background (many players keep this link open all day), but at once when it's back.
@@ -47,6 +52,7 @@ export function ReportScore({ params }: { params: Promise<{ code: string }> }) {
 
   return (
     <div className="mx-auto flex max-w-md flex-col gap-4">
+      {champions && <ChampionsTakeover moment={champions} onClose={() => setChampions(null)} />}
       <div>
         <p className="text-muted">{m.tournament_name}</p>
         <p className="font-semibold">
@@ -88,6 +94,7 @@ export function ReportScore({ params }: { params: Promise<{ code: string }> }) {
             initial={m.games}
             onSubmit={async (games) => {
               await reportScoreByCode(code, games);
+              setChampions(championsFor(m, games, myTeam, { division: m.event_name, tournament: m.tournament_name }));
               reload();
             }}
           />

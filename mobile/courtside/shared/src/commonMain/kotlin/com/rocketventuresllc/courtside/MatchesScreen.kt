@@ -141,7 +141,8 @@ fun MatchesScreen(nav: Navigator) {
     }
 
     scoring?.let { match ->
-        ScoreSheet(match, onDismiss = { scoring = null }, onDone = {
+        val day = days?.firstOrNull { d -> d.matches.any { it.id == match.id } }
+        ScoreSheet(match, mine = day?.teamIds?.toSet().orEmpty(), tournamentName = day?.registration?.tournamentName.orEmpty(), onDismiss = { scoring = null }, onDone = {
             scoring = null
             LiveRefresh.now()
         })

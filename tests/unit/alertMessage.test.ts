@@ -12,11 +12,11 @@ const call = {
 
 describe('alert wording', () => {
   it('leads a court call with the court', () => {
-    expect(alertMessage(call, 'Courtside')).toEqual({
+    expect(alertMessage(call, 'HyperTournaments')).toEqual({
       title: 'Court 3 · You’re up',
       body: 'vs Smith/Jones · Men’s 3.5. Tap to enter the score when you finish.',
     });
-    expect(alertMessage({ ...call, kind: 'court_changed', court_name: 'Court 5' }, 'Courtside').title).toBe(
+    expect(alertMessage({ ...call, kind: 'court_changed', court_name: 'Court 5' }, 'HyperTournaments').title).toBe(
       'Court change: now Court 5',
     );
   });
@@ -29,14 +29,14 @@ describe('alert wording', () => {
           body: 'Lunch is ready: {url}',
           tournament_name: 'Fall Classic',
         },
-        'Courtside',
+        'HyperTournaments',
       ),
     ).toEqual({
       title: 'Fall Classic',
       body: 'Lunch is ready',
     });
     // No court known (it moved off one): the text as it was.
-    expect(alertMessage({ ...call, court_name: null }, 'Courtside')).toEqual({
+    expect(alertMessage({ ...call, court_name: null }, 'HyperTournaments')).toEqual({
       title: 'Fall Classic',
       body: 'Your match is ready on COURT 3 versus Smith/Jones, promptly report your scores here when finished.',
     });

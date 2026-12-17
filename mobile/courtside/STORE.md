@@ -4,7 +4,7 @@ Everything the App Store and Google Play ask for, ready to paste, plus the steps
 
 ## Listing
 
-**Name:** Courtside Tournaments
+**Name:** HyperTournaments
 **Subtitle (App Store, 30 characters):** Your matches, courts and scores
 **Short description (Google Play, 80 characters):** Pickleball tournament day: your court, your place in line, and entering scores.
 **Category:** Sports
@@ -12,7 +12,7 @@ Everything the App Store and Google Play ask for, ready to paste, plus the steps
 
 **Description:**
 
-> Courtside is for pickleball players on tournament day.
+> HyperTournaments is for pickleball players on tournament day.
 >
 > • See which court to go to the moment you're called, and who you're playing.
 > • Your next match stays pinned to the top of every screen: your place in line and about when you'll play.
@@ -27,16 +27,24 @@ Everything the App Store and Google Play ask for, ready to paste, plus the steps
 
 **Keywords (App Store, 100 characters):** pickleball,tournament,bracket,court,score,DUPR,round robin,check in,league,doubles
 
-**Support URL:** https://courtsidetournaments.com/docs
-**Marketing URL:** https://courtsidetournaments.com
-**Privacy policy URL:** https://courtsidetournaments.com/privacy
-**Account deletion URL (Google Play asks for one on the web too):** https://courtsidetournaments.com/profile (signed in: Delete your account). In the app: Account → Your profile → Delete my account.
+**Support URL:** https://hypertournaments.com/docs
+**Marketing URL:** https://hypertournaments.com
+**Privacy policy URL:** https://hypertournaments.com/privacy
+**Account deletion URL (Google Play asks for one on the web too):** https://hypertournaments.com/profile (signed in: Delete your account). In the app: Account → Your profile → Delete my account.
 
 **Age rating:** no objectionable content in either questionnaire (no user-to-user chat, no gambling, no ads). App Store: 4+. Google Play: Everyone.
 
 ## What's new
 
 Paste into App Store Connect (What's New in This Version) and Google Play (Release notes, 500 characters at most).
+
+**1.3**
+
+> • Courtside is now HyperTournaments: a new name, a new icon and a fresh look. Same app, same account, nothing to set up again.
+> • Enter a win and get a little celebration. Win the final and it's gold.
+> • Brackets show the medals: gold, silver and bronze, with a trophy for the champions.
+
+If 1.2 never went out to the stores, add its lines below to these.
 
 **1.2**
 
@@ -108,7 +116,7 @@ The App Store images are taken from the Android build (the app's screens are the
 
 **App Store:**
 - [ ] `TEAM_ID` is set in `iosApp/Configuration/Config.xcconfig`.
-- [ ] App Store Connect → My Apps → + → New App, bundle ID `com.rocketventuresllc.courtside`, name Courtside Tournaments.
+- [ ] App Store Connect → My Apps → + → New App, bundle ID `com.rocketventuresllc.courtside`, name HyperTournaments.
 - [ ] Xcode → Product → Archive → Distribute App → App Store Connect. Test it on TestFlight.
 - [ ] Fill in the listing, App Privacy (the table above), age rating and review notes; submit for review.
 - [ ] Raise `CURRENT_PROJECT_VERSION` in `Config.xcconfig` for every upload, and `MARKETING_VERSION` for each release people see.

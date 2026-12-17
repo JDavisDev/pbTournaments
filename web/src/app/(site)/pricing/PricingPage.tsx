@@ -134,7 +134,7 @@ export function PricingPage() {
             <SplitBar parts={[
               ['Director', r.perPlayer.director, 'var(--brand)'],
               ['Card processing', r.perPlayer.card, 'var(--idle)'],
-              ['Courtside', r.perPlayer.platform, 'var(--info)'],
+              ['HyperTournaments', r.perPlayer.platform, 'var(--info)'],
             ]} />
           </Card>
 
@@ -143,8 +143,8 @@ export function PricingPage() {
             <dl className="tnum grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
               <Row label="Registrations collected" value={money(r.totals.collected)} strong />
               <Row label={`Card processing (${(CARD_PERCENT * 100).toFixed(1)}% + ${money(CARD_FIXED_CENTS)} per player, at cost)`} value={`−${money(r.totals.card)}`} />
-              <Row label="Courtside setup (one time)" value={`−${money(r.totals.setup)}`} />
-              <Row label={`Courtside ${money(p.per_player_cents)} × ${inputs.players} players`} value={`−${money(r.totals.playerFees)}`} />
+              <Row label="HyperTournaments setup (one time)" value={`−${money(r.totals.setup)}`} />
+              <Row label={`HyperTournaments ${money(p.per_player_cents)} × ${inputs.players} players`} value={`−${money(r.totals.playerFees)}`} />
               {inputs.texting && <Row label={`Texting ${money(p.texting_per_player_cents)} × ${inputs.players} players`} value={`−${money(r.totals.texting)}`} />}
               <dt className="border-t border-border pt-2 text-lg font-bold">You keep</dt>
               <dd className="border-t border-border pt-2 text-right text-lg font-bold text-live">{money(r.totals.director)}</dd>

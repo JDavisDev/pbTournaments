@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Courtside mark (web/src/app/icon.svg), centered in the adaptive icon's safe zone. -->
+<!-- The HyperTournaments mark (web/src/app/icon.png): the H and the bracket, centered in the adaptive icon's safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:translateX="31"
-        android:translateY="39.625"
-        android:scaleX="0.23958"
-        android:scaleY="0.23958">
+        android:translateX="30.000"
+        android:translateY="42.253"
+        android:scaleX="0.63158"
+        android:scaleY="0.63158">
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M0,65 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z M90,0 L148,0 L101,120 L43,120 Z M150,65 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z" />
+            android:pathData="M14.26 37.20L-0.05 37.20L7.83 0.05L22.19 0.05L19.39 13.17L27.81 13.17L30.62 0.05L44.98 0.05L37.04 37.20L22.73 37.20L25.49 24.08L17.06 24.08L14.26 37.20Z" />
+        <path
+            android:fillColor="#43B97A"
+            android:pathData="M51 0H66V15.6H75V21.6H66V37.2H51V31.2H60V6H51Z" />
     </group>
 </vector>

@@ -13,8 +13,8 @@ import { serverRpc } from '@/server/serverRpc';
  * Locally: stripe listen --forward-to localhost:3000/api/stripe/webhook (add --forward-connect-to for both).
  *
  * Connected accounts are the organizations' own Stripe accounts, and they can make
- * checkouts of their own with any metadata. So Courtside's fees only count when paid
- * to Courtside's account, and a registration only when paid to the account its
+ * checkouts of their own with any metadata. So HyperTournaments fees only count when paid
+ * to HyperTournaments' account, and a registration only when paid to the account its
  * checkout was started on.
  *
  * A payment that can't be applied (the registration was cancelled, or its price
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
 
 const intentId = (pi: string | Stripe.PaymentIntent | null) => (typeof pi === 'string' ? pi : (pi?.id ?? null));
 
-/** `account`: the connected account it was paid to, or null for Courtside's own. */
+/** `account`: the connected account it was paid to, or null for HyperTournaments' own. */
 async function checkoutPaid(session: Stripe.Checkout.Session, account: string | null) {
   if (session.payment_status !== 'paid') return;
   const { registration_id: registrationId, setup_tournament_id: setupTournamentId, fees_tournament_id: feesTournamentId } =

@@ -239,7 +239,7 @@ export const cancelTournament = (tournamentId: string, announcement: string) =>
 export const deleteTournament = (tournamentId: string) => rpc<void>('delete_tournament', { p_tournament: tournamentId });
 export const getTournamentRemoval = (tournamentId: string) =>
   rpc<TournamentRemoval>('tournament_removal', { p_tournament: tournamentId });
-/** Whether the signed-in account is one of Courtside's platform admins. */
+/** Whether the signed-in account is one of HyperTournaments' platform admins. */
 export const isPlatformAdmin = () => rpc<boolean>('is_platform_admin', {});
 /**
  * Platform admins: any tournament by name, organization, owner email, or id (or a link with one). Newest first.

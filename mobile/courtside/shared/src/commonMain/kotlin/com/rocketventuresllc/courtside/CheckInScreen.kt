@@ -42,7 +42,7 @@ private sealed interface CheckinState {
 
 /** Checks in every one of the account's entries in this tournament that isn't in yet. */
 private suspend fun checkIn(scanned: String, tournamentId: String, tournamentName: String): CheckinState {
-    val code = checkinCode(scanned) ?: return CheckinState.Problem("That isn’t a Courtside check-in code. Scan the one at the tournament desk.")
+    val code = checkinCode(scanned) ?: return CheckinState.Problem("That isn’t a HyperTournaments check-in code. Scan the one at the tournament desk.")
     val info = selfCheckinInfo(code) ?: return CheckinState.Problem("Self check-in isn’t on right now. Please check in at the desk.")
     if (info.tournamentId != tournamentId) {
         return CheckinState.Problem("That code is for ${info.tournamentName}, not $tournamentName. Scan the one at this tournament’s desk.")

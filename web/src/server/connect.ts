@@ -81,7 +81,7 @@ export async function refreshAccountStatus(tournamentId: string) {
 
 /**
  * Manual payouts: Stripe keeps the balance until we pay it out. Needs
- * Connect → Payouts → schedules in Courtside's Stripe dashboard to let the
+ * Connect → Payouts → schedules in HyperTournaments' Stripe dashboard to let the
  * platform manage connected accounts' payout schedules.
  */
 export const holdPayouts = (account: string) =>

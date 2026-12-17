@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { faq } from '@/lib/guides';
 
-export const metadata = { title: 'FAQ', description: 'Common questions about Courtside.' };
+export const metadata = { title: 'FAQ', description: 'Common questions about HyperTournaments.' };
 
 export default function FaqPage() {
   return (

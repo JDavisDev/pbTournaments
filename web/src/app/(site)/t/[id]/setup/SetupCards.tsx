@@ -359,7 +359,7 @@ export function PaymentsCard({ tournament }: { tournament: Tournament }) {
       title="Payments"
       foldable
       summary={p.ready ? 'Stripe connected' : p.connected ? 'Finish Stripe setup' : 'Stripe not connected'}
-      description="Players pay into your own Stripe account. Stripe’s card fee and Courtside’s per-player fee come out of each payment. The rest waits in your Stripe balance until you pay it out, so refunds are easy until then."
+      description="Players pay into your own Stripe account. Stripe’s card fee and the HyperTournaments per-player fee come out of each payment. The rest waits in your Stripe balance until you pay it out, so refunds are easy until then."
     >
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-2 p-3">
         <span>
@@ -448,7 +448,7 @@ export function FeesCard({ tournament, onChanged }: { tournament: Tournament; on
       ]
         .filter(Boolean)
         .join(' · ')}
-      description="What this tournament costs on Courtside. Tip: build these into your entry price so players see one all-in price."
+      description="What this tournament costs on HyperTournaments. Tip: build these into your entry price so players see one all-in price."
     >
       <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-2 p-3">
         <span>

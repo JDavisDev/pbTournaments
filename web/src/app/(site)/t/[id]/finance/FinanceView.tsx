@@ -54,7 +54,7 @@ export function FinanceView({ params }: { params: Promise<{ id: string }> }) {
     <div className="flex flex-col gap-10">
       {paidFees && (
         <p role="status" className="rounded-lg bg-live-soft px-4 py-3 text-live">
-          Thanks: Courtside’s player fees are paid.
+          Thanks: HyperTournaments player fees are paid.
         </p>
       )}
 
@@ -64,7 +64,7 @@ export function FinanceView({ params }: { params: Promise<{ id: string }> }) {
           <Stat label="Card payments" value={formatMoney(m.card_payments_cents)} note={plural(m.card_payment_count, 'payment')} />
           {m.desk_payments_cents > 0 && <Stat label="Paid at the desk" value={formatMoney(m.desk_payments_cents)} />}
           <Stat label="Refunded" value={formatMoney(m.card_refunds_cents + m.other_refunds_cents)} note={m.kept_fees_cents ? `${formatMoney(m.kept_fees_cents)} kept in fees` : undefined} />
-          <Stat label="Courtside fees" value={formatMoney(courtside)} note={`${formatMoney(f.courtside.rate_cents)} per player`} />
+          <Stat label="HyperTournaments fees" value={formatMoney(courtside)} note={`${formatMoney(f.courtside.rate_cents)} per player`} />
           <Stat label="Stripe card fees" value={`≈ ${formatMoney(stripeFees)}`} note="Exact amounts are in your Stripe account" />
           <Stat label="Yours after fees" value={`≈ ${formatMoney(net)}`} note="Card and desk payments, less refunds and fees" />
         </div>
@@ -142,7 +142,7 @@ export function FinanceView({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-/** What's still open: players who owe, players owed a refund, and Courtside's fees due. */
+/** What's still open: players who owe, players owed a refund, and HyperTournaments fees due. */
 function OpenItems({ tournamentId, finance: f }: { tournamentId: string; finance: TournamentFinance }) {
   const { busy, error, run } = useAction();
   const b = f.balances;
@@ -168,7 +168,7 @@ function OpenItems({ tournamentId, finance: f }: { tournamentId: string; finance
         )}
         {f.courtside.owed_cents > 0 && (
           <Row
-            title={`Courtside fees due: ${formatMoney(f.courtside.owed_cents)}`}
+            title={`HyperTournaments fees due: ${formatMoney(f.courtside.owed_cents)}`}
             text={`${plural(f.courtside.uncovered_players, 'player')} didn’t pay by card (added at the desk, free entries), so their ${formatMoney(f.courtside.rate_cents)} wasn’t taken from a payment.`}
             action={
               <Button size="sm" variant="primary" disabled={busy} onClick={payFees}>

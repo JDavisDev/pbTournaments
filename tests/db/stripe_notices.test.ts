@@ -106,7 +106,7 @@ describe('Stripe notices', () => {
   });
 });
 
-describe('Courtside’s fees', () => {
+describe('HyperTournaments fees', () => {
   it('flags a second setup payment as a duplicate, but not the same one sent again', async () => {
     const { tournamentId } = await setup();
     await db.query('update public.tournaments set setup_paid_at = null where id = $1', [tournamentId]);

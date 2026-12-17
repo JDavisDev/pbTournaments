@@ -1,3 +1,5 @@
 <resources>
-    <string name="app_name">Courtside</string>
+    <string name="app_name">HyperTournaments</string>
+    <!-- The name under the home-screen icon: short so it isn't cut off. -->
+    <string name="launcher_name">Hyper</string>
 </resources>

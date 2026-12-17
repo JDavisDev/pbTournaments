@@ -1,4 +1,4 @@
-// "Where the money goes": every bill we pay to run Courtside, what each of our
+// "Where the money goes": every bill we pay to run HyperTournaments, what each of our
 // fees covers, and what we never take. The bills live in lib/costs.ts.
 import { Card } from '@/components/ui';
 import { textingAvailable } from '@/lib/config';
@@ -25,7 +25,7 @@ export function OurCosts({ pricing: p }: { pricing: PlatformPricing }) {
           Where the money goes
         </h2>
         <p className="mt-2 max-w-2xl text-lg text-muted">
-          Courtside is small and independent. Here is every bill we pay to keep it running, and what each of our fees
+          HyperTournaments is small and independent. Here is every bill we pay to keep it running, and what each of our fees
           pays for. Nothing hidden.
         </p>
       </div>

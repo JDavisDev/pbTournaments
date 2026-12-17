@@ -126,6 +126,9 @@ private fun SignedIn(startScreen: String? = null) {
     // The player's day, pinned above every screen (PinnedBar.kt).
     var pinned by remember { mutableStateOf<Pinned?>(null) }
     var scoring by remember { mutableStateOf<Match?>(null) }
+    // The player's teams in the match being scored, to tell a win from a loss.
+    var scoringMine by remember { mutableStateOf(emptySet<String>()) }
+    var scoringTournament by remember { mutableStateOf("") }
     val pinnedLoader = remember { PinnedLoader() }
     PollWhileVisible(LiveRefresh.count, everyMs = 30_000) {
         try {
@@ -147,7 +150,11 @@ private fun SignedIn(startScreen: String? = null) {
     }
     fun openPinned(p: Pinned) {
         when {
-            p is Pinned.OnCourt && !p.match.isTeamMatch -> scoring = p.match
+            p is Pinned.OnCourt && !p.match.isTeamMatch -> {
+                scoringMine = p.mine
+                scoringTournament = p.tournamentName
+                scoring = p.match
+            }
             p is Pinned.Standing -> nav.open(Route.Division(p.tournamentId, p.division))
             else -> {
                 // Team matches (scored at the desk) and the next match: My matches has the details.
@@ -191,11 +198,13 @@ private fun SignedIn(startScreen: String? = null) {
     }
 
     scoring?.let { match ->
-        ScoreSheet(match, onDismiss = { scoring = null }, onDone = {
+        ScoreSheet(match, mine = scoringMine, tournamentName = scoringTournament, onDismiss = { scoring = null }, onDone = {
             scoring = null
             LiveRefresh.now()
         })
     }
+    // Last, so it covers everything: the champions' moment after winning the final.
+    ChampionsTakeover()
 }
 
 @Composable

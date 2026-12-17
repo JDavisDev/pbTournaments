@@ -10,7 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.CircularProgressIndicator
@@ -93,16 +98,17 @@ fun DivisionScreen(tournamentId: String, division: Division, nav: Navigator) {
             } else {
                 // The bracket first once there is one (it's what people check later in the day),
                 // its rounds in play order; then each pool, live and upcoming matches before results.
+                val places = medalPlaces(d.matches)
                 val bracket = d.matches.filter { it.stage == "bracket" }
                     .sortedWith(compareBy<Match>({ sideOrder[it.side] ?: 0 }, { it.round }, { it.position }))
                 bracket.groupBy { (sideOrder[it.side] ?: 0) * 100 + it.round }.values.forEach { round ->
                     item { SectionTitle(roundTitle(round.first().label), Modifier.padding(top = 8.dp)) }
-                    item { MatchList(round) }
+                    item { MatchList(round, places) }
                 }
                 val pools = d.matches.filter { it.stage == "pool" && !it.isBye }.groupBy { it.poolLetter ?: "" }.entries.sortedBy { it.key }
                 pools.forEach { (letter, matches) ->
                     item { SectionTitle(if (pools.size > 1 && letter.isNotBlank()) "Pool $letter" else "Pool play", Modifier.padding(top = 8.dp)) }
-                    item { MatchList(matches.sortedBy { statusOrder[it.status] ?: 9 }) }
+                    item { MatchList(matches.sortedBy { statusOrder[it.status] ?: 9 }, places) }
                 }
             }
         }
@@ -156,31 +162,39 @@ private fun PoolCard(rows: List<Standing>, showTitle: Boolean, teamPlay: Boolean
 }
 
 @Composable
-private fun MatchList(matches: List<Match>) {
+private fun MatchList(matches: List<Match>, places: Map<String, Place>) {
     Panel {
         matches.forEachIndexed { i, m ->
-            if (i > 0) RowDivider()
-            MatchRow(m)
+            // Keyed by match: pool matches reorder as they finish, and each row keeps its own glow.
+            key(m.id) {
+                if (i > 0) RowDivider()
+                MatchRow(m, places)
+            }
         }
     }
 }
 
-/** Both teams, the winner in bold, and the score or where the match stands. */
+/**
+ * Both teams, the winner in bold, and the score or where the match stands.
+ * Medal places in their color (Celebrate.kt); a fresh win glows green.
+ */
 @Composable
-private fun MatchRow(m: Match) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun MatchRow(m: Match, places: Map<String, Place>) {
+    fun place(teamId: String?) = teamId?.let { places["${m.id}:$it"] }
+    // Each team line pads itself by 8dp (for its medal color), so the row's start is 8dp less.
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 20.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (m.isTeamMatch) {
                 // A team match: games won by each team, then each game's score below.
                 val wins = if (m.games.isNullOrEmpty()) null else teamWins(m.games, m.teamGames)
-                TeamLine(m.team1Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team1Id, wins?.let { listOf(it.first) })
-                TeamLine(m.team2Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team2Id, wins?.let { listOf(it.second) })
+                TeamLine(m.team1Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team1Id, wins?.let { listOf(it.first) }, place(m.team1Id))
+                TeamLine(m.team2Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team2Id, wins?.let { listOf(it.second) }, place(m.team2Id))
                 if (!m.games.isNullOrEmpty()) {
                     RollingText(m.teamGamesLine(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                TeamLine(m.team1Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team1Id, m.games?.mapNotNull { it.getOrNull(0) })
-                TeamLine(m.team2Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team2Id, m.games?.mapNotNull { it.getOrNull(1) })
+                TeamLine(m.team1Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team1Id, m.games?.mapNotNull { it.getOrNull(0) }, place(m.team1Id))
+                TeamLine(m.team2Name.ifBlank { "To be decided" }, m.winnerTeamId != null && m.winnerTeamId == m.team2Id, m.games?.mapNotNull { it.getOrNull(1) }, place(m.team2Id))
             }
         }
         Box(Modifier.padding(start = 12.dp)) {
@@ -196,15 +210,22 @@ private fun MatchRow(m: Match) {
 }
 
 @Composable
-private fun TeamLine(name: String, won: Boolean, points: List<Int>?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun TeamLine(name: String, won: Boolean, points: List<Int>?, place: Place? = null) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).resultGlow(won, place).padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             name,
-            Modifier.weight(1f),
+            Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (won) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (won || points.isNullOrEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (won || place != null) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (won || place != null || points.isNullOrEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (place == Place.Gold) {
+            Icon(Icons.Trophy, contentDescription = "Champion", tint = Color(0xFFA9831A), modifier = Modifier.padding(start = 6.dp).size(16.dp))
+        }
+        Spacer(Modifier.weight(1f))
         points?.forEach { p ->
             RollingText(
                 "$p",

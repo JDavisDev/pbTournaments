@@ -95,7 +95,7 @@ export function RefundsDue({ tournament: t }: { tournament: Tournament }) {
         </ul>
       )}
       <p className="text-sm text-muted">
-        Stripe’s card fee and Courtside’s fee on each payment aren’t returned; they stay with the tournament. A payment that comes in after
+        Stripe’s card fee and the HyperTournaments fee on each payment aren’t returned; they stay with the tournament. A payment that comes in after
         cancelling shows under Finance to refund.
       </p>
     </section>

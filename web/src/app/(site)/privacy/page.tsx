@@ -6,7 +6,7 @@ import { BRAND, OPERATOR } from '@/lib/brand';
 export const metadata: Metadata = { title: 'Privacy Policy' };
 
 // A draft for legal review. Keep it in step with what the website and the
-// Courtside app collect (registration form, accounts, device storage, push
+// HyperTournaments app collect (registration form, accounts, device storage, push
 // tokens) and who it shares with, and with the app's store privacy answers.
 // Bump BRAND.legalUpdated when it changes.
 export default function PrivacyPage() {

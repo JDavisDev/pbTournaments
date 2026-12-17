@@ -16,7 +16,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        print("Courtside: match alerts not available: \(error.localizedDescription)")
+        print("HyperTournaments: match alerts not available: \(error.localizedDescription)")
     }
 
     func userNotificationCenter(

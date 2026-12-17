@@ -36,7 +36,7 @@ export function AdminTournaments() {
     );
   }
   if (admin.error) return <Empty>{admin.error}</Empty>;
-  if (!admin.data) return <Empty>This page is for Courtside’s platform admins.</Empty>;
+  if (!admin.data) return <Empty>This page is for HyperTournaments’ platform admins.</Empty>;
   return <TournamentSearch />;
 }
 

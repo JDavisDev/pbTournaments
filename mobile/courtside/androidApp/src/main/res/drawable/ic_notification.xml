@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Courtside mark for the status bar: white on clear (Android tints it). -->
+<!-- The HyperTournaments mark for the status bar: white on clear (Android tints it). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <group
-        android:translateX="2"
-        android:translateY="5.75"
-        android:scaleX="0.10417"
-        android:scaleY="0.10417">
+        android:translateX="2.000"
+        android:translateY="7.105"
+        android:scaleX="0.26316"
+        android:scaleY="0.26316">
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M0,65 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z M90,0 L148,0 L101,120 L43,120 Z M150,65 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z" />
+            android:pathData="M14.26 37.20L-0.05 37.20L7.83 0.05L22.19 0.05L19.39 13.17L27.81 13.17L30.62 0.05L44.98 0.05L37.04 37.20L22.73 37.20L25.49 24.08L17.06 24.08L14.26 37.20Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M51 0H66V15.6H75V21.6H66V37.2H51V31.2H60V6H51Z" />
     </group>
 </vector>

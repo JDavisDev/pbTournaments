@@ -113,7 +113,7 @@ actual fun QrScanner(onCode: (String) -> Unit, onClosed: (problem: String?) -> U
         null -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         false -> Box(modifier.padding(32.dp), contentAlignment = Alignment.Center) {
             Text(
-                "Camera access is off. Turn it on in Settings → Courtside → Camera, or check in at the desk.",
+                "Camera access is off. Turn it on in Settings → HyperTournaments → Camera, or check in at the desk.",
                 textAlign = TextAlign.Center,
             )
         }

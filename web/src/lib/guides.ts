@@ -29,7 +29,7 @@ export const guides: Guide[] = [
     title: 'Registering for a tournament',
     summary: 'Find a tournament, choose your events, pair with a partner and pay.',
     sections: [
-      { heading: 'Find a tournament', body: 'Tap Find Tournaments on the home page. Pick your state, or search by city, venue or name. Each card shows the dates, the venue and what one event costs. Tournaments run on Courtside have Register and Details buttons. Some are only listed here and take sign-ups on another site: their Sign up button opens that site, named under the button.', screenshot: 'Tournaments page' },
+      { heading: 'Find a tournament', body: 'Tap Find Tournaments on the home page. Pick your state, or search by city, venue or name. Each card shows the dates, the venue and what one event costs. Tournaments run on HyperTournaments have Register and Details buttons. Some are only listed here and take sign-ups on another site: their Sign up button opens that site, named under the button.', screenshot: 'Tournaments page' },
       { heading: 'Choose your events', body: 'Tap Register, fill in your details, then tick the events you want. Each one shows its format and rules. If you can’t enter an event, it says why, such as “This event is for women” or “is for players rated under 4.0”. If it only needs something from you, like your date of birth or rating, fill that in above and it opens up. A full event shows “Full: you’ll join the waitlist”.', screenshot: 'Registration form, events step' },
       { heading: 'Your partner', body: 'For a doubles event, enter your partner’s name and email. They register separately, and you’re a team once they enter your email as their partner. Until then your registration shows Pending partner. Tick Pay for my partner too to cover their entry: their spot is held, the event costs them nothing, and your confirmation email has a sign-up link to send them. No partner yet? Where the event allows it, leave it blank and the desk pairs you, or tick Put me on the partner list so others looking for a partner can ask to play with you.' },
       { heading: 'Paying, the waitlist and withdrawing', body: 'Pay by card at checkout. Your confirmation email has a link to your registration, with your events, your partner, your payments and Withdraw. Joining a waitlist costs nothing: if a spot opens, the director offers it to you and you get an email with a link to claim it. To withdraw, open your registration link and tap Withdraw, any time before your division starts. What you get back follows the tournament’s refund policy, which is shown before you confirm, and the director sends refunds to your card.', screenshot: 'Registration done page' },
@@ -51,11 +51,11 @@ export const guides: Guide[] = [
     slug: 'app-and-alerts',
     audience: 'players',
     title: 'The Home Screen app and match alerts',
-    summary: 'Add Courtside to your phone and get a notification when your match is called.',
+    summary: 'Add HyperTournaments to your phone and get a notification when your match is called.',
     sections: [
-      { heading: 'Add to your Home Screen', body: 'On iPhone, in Safari or Chrome, tap Share (at the bottom in Safari, at the top in Chrome), scroll down and tap Add to Home Screen, then Add. On Android, tap Add to Home at the top of Courtside, or open your browser’s menu (⋮) and tap Install or Add to Home screen. Courtside then opens full screen, like an app. It’s free and takes no space.', screenshot: 'Add to Home Screen sheet' },
-      { heading: 'Turn on match alerts', body: 'Open Courtside from its Home Screen icon, not your browser, and log in. On iPhone the Home Screen app has its own login, so you log in once more there. Tap the person icon at the top right, then under Match alerts tap Turn on match alerts, then Allow. Tap Send a test alert: it should pop up within a few seconds. From then on your court calls arrive as alerts, with a tap to report the score.', screenshot: 'Match alerts card' },
-      { heading: 'If alerts don’t arrive', body: 'The Match alerts card says what’s wrong. “Add Courtside to your Home Screen first”: you’re in the browser, so open Courtside from its icon. “This browser can’t show alerts”: iPhones need iOS 16.4 or later (Settings → General → About). “Notifications are blocked”: go to Settings → Notifications → Courtside and turn on Allow Notifications. “Nothing went out”: tap Turn off, then Turn on match alerts again. No Match alerts card at all? Log in with your own account, not a shared one.' },
+      { heading: 'Add to your Home Screen', body: 'On iPhone, in Safari or Chrome, tap Share (at the bottom in Safari, at the top in Chrome), scroll down and tap Add to Home Screen, then Add. On Android, tap Add to Home at the top of HyperTournaments, or open your browser’s menu (⋮) and tap Install or Add to Home screen. HyperTournaments then opens full screen, like an app. It’s free and takes no space.', screenshot: 'Add to Home Screen sheet' },
+      { heading: 'Turn on match alerts', body: 'Open HyperTournaments from its Home Screen icon, not your browser, and log in. On iPhone the Home Screen app has its own login, so you log in once more there. Tap the person icon at the top right, then under Match alerts tap Turn on match alerts, then Allow. Tap Send a test alert: it should pop up within a few seconds. From then on your court calls arrive as alerts, with a tap to report the score.', screenshot: 'Match alerts card' },
+      { heading: 'If alerts don’t arrive', body: 'The Match alerts card says what’s wrong. “Add HyperTournaments to your Home Screen first”: you’re in the browser, so open HyperTournaments from its icon. “This browser can’t show alerts”: iPhones need iOS 16.4 or later (Settings → General → About). “Notifications are blocked”: go to Settings → Notifications → HyperTournaments and turn on Allow Notifications. “Nothing went out”: tap Turn off, then Turn on match alerts again. No Match alerts card at all? Log in with your own account, not a shared one.' },
     ],
   },
   {
@@ -86,16 +86,16 @@ export const guides: Guide[] = [
     slug: 'payments',
     audience: 'directors',
     title: 'Payments, fees and refunds',
-    summary: 'Players pay into your own Stripe account; Courtside’s fee comes out of each payment.',
+    summary: 'Players pay into your own Stripe account; the HyperTournaments fee comes out of each payment.',
     sections: [
       {
         heading: 'Connect Stripe',
         body: 'In Setup → Payments, tap Connect Stripe. Stripe asks for your business details and a bank account, and pays out to you directly. Only the tournament’s owner can connect it.',
         screenshot: 'Setup → Payments card',
       },
-      { heading: 'What comes out of each payment', body: 'Two fees come out of each payment, and the rest is yours: Stripe’s card fee (2.9% + 30¢) and Courtside’s fee per player (see Pricing for the current amount). For example, with a $2.50 fee per player, a $40 entry leaves you $36.04: Stripe takes $1.46 and Courtside $2.50. A player who pays for their partner pays Courtside’s fee for both. Payouts wait in your Stripe balance until you tap Pay out to bank in Setup → Payments, so do that after the tournament, once refunds are done.' },
-      { heading: 'Refunds', body: 'When a player withdraws, they’re credited what that entry cost, under your refund policy. To send it back, open Players, tap the player and choose Refund to their card: it goes back to the card they paid with. Courtside’s fee and Stripe’s card fee aren’t returned to you, so set Kept on refunds under Prices if you want to keep a fee. To keep what they’re owed instead, as your policy allows, keep it and their balance goes to $0. Refunded with cash or a check? Record it in the same place.', screenshot: 'Refund to their card' },
-      { heading: 'Players who didn’t pay by card', body: 'Players you add at the desk, free entries and cash payments don’t go through a card payment, so Courtside’s fee for them couldn’t come out of one. The Finance page shows Courtside fees due, with a button to pay them.' },
+      { heading: 'What comes out of each payment', body: 'Two fees come out of each payment, and the rest is yours: Stripe’s card fee (2.9% + 30¢) and the HyperTournaments fee per player (see Pricing for the current amount). For example, with a $2.50 fee per player, a $40 entry leaves you $36.04: Stripe takes $1.46 and HyperTournaments $2.50. A player who pays for their partner pays the HyperTournaments fee for both. Payouts wait in your Stripe balance until you tap Pay out to bank in Setup → Payments, so do that after the tournament, once refunds are done.' },
+      { heading: 'Refunds', body: 'When a player withdraws, they’re credited what that entry cost, under your refund policy. To send it back, open Players, tap the player and choose Refund to their card: it goes back to the card they paid with. The HyperTournaments fee and Stripe’s card fee aren’t returned to you, so set Kept on refunds under Prices if you want to keep a fee. To keep what they’re owed instead, as your policy allows, keep it and their balance goes to $0. Refunded with cash or a check? Record it in the same place.', screenshot: 'Refund to their card' },
+      { heading: 'Players who didn’t pay by card', body: 'Players you add at the desk, free entries and cash payments don’t go through a card payment, so the HyperTournaments fee for them couldn’t come out of one. The Finance page shows HyperTournaments fees due, with a button to pay them.' },
     ],
   },
   {
@@ -186,7 +186,7 @@ export const guides: Guide[] = [
       },
       {
         heading: 'Enter the teams',
-        body: 'Under the division, the New team tab adds one team at a time: type its name, then its players, one per line with M or F after the name, and tap Save team. Courtside counts the players and warns about anything that doesn’t fit, such as a team without two women for a women’s game. The team gets its own tab above, and the form clears for the next one. Tap a team’s tab later to edit its name and players, or remove it. A team can have up to 16 players. On the public pages, players show as first name and last initial.',
+        body: 'Under the division, the New team tab adds one team at a time: type its name, then its players, one per line with M or F after the name, and tap Save team. HyperTournaments counts the players and warns about anything that doesn’t fit, such as a team without two women for a women’s game. The team gets its own tab above, and the form clears for the next one. Tap a team’s tab later to edit its name and players, or remove it. A team can have up to 16 players. On the public pages, players show as first name and last initial.',
         screenshot: 'Team tabs and the New team form',
       },
       {
@@ -213,7 +213,7 @@ export const guides: Guide[] = [
     sections: [
       { heading: 'Finishing divisions', body: 'When every match is played, the division’s page asks you to review the scores. Fix any that are wrong, then tap Results are right: finalize. Final results are locked, and rated divisions can go to DUPR. Need to change one later? Reopen the division, fix it, and finalize again. Once every division is final, mark the tournament complete at the top of Settings. Results stay public.' },
       { heading: 'DUPR', body: 'DUPR is optional: a division only goes to DUPR if Results go to DUPR is on. On the Players page, Check eligibility flags anyone outside a division’s rules, and Refresh DUPR ratings brings in current ratings. More → DUPR checks three things: the divisions are final, every player has a DUPR ID, and the venue and scoring are set. Then download each division’s file and upload it in your DUPR club under Matches → Add Matches → Import Matches via CSV. Forfeits and byes are left out.', screenshot: 'DUPR page' },
-      { heading: 'The Finance page', body: 'More → Finance shows card payments, payments at the desk, refunds, Stripe’s card fees, Courtside’s fees, and what’s yours after fees. Still open lists players who owe you, players you owe a refund, and any Courtside fees due. Below that are paid registrations, the waitlist and players by division.', screenshot: 'Finance page' },
+      { heading: 'The Finance page', body: 'More → Finance shows card payments, payments at the desk, refunds, Stripe’s card fees, HyperTournaments fees, and what’s yours after fees. Still open lists players who owe you, players you owe a refund, and any HyperTournaments fees due. Below that are paid registrations, the waitlist and players by division.', screenshot: 'Finance page' },
     ],
   },
 ];
@@ -231,8 +231,8 @@ export const faq: { group: string; items: { q: string; a?: string }[] }[] = [
   {
     group: 'Directors',
     items: [
-      { q: 'What does Courtside cost?', a: 'A setup fee per tournament and a fee per player; see Pricing.' },
-      { q: 'Where does the money go?', a: 'Into your own Stripe account. Courtside’s fee comes out of each payment.' },
+      { q: 'What does HyperTournaments cost?', a: 'A setup fee per tournament and a fee per player; see Pricing.' },
+      { q: 'Where does the money go?', a: 'Into your own Stripe account. The HyperTournaments fee comes out of each payment.' },
       {
         q: 'Can I run a team league night or club team event?',
         a: 'Yes, for free: tap Start a team event on the home page. Teams play women’s, men’s and mixed doubles games, with a singles tiebreaker. See Running a team event.',

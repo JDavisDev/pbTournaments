@@ -1,6 +1,6 @@
 package com.rocketventuresllc.courtside
 
-// Find a tournament: ones run on Courtside (open them: divisions, courts,
+// Find a tournament: ones run on HyperTournaments (open them: divisions, courts,
 // standings; Register opens the website's form, where payment happens), then
 // ones that take sign-ups on other sites (Sign up opens their page).
 import androidx.compose.foundation.clickable
@@ -125,7 +125,7 @@ fun FindScreen(nav: Navigator) {
                     else -> {
                         // Each group in one panel, like a settings list: easier to scan than a stack of cards.
                         if (ours.isNotEmpty()) {
-                            item { SectionTitle("On Courtside", Modifier.padding(top = 14.dp)) }
+                            item { SectionTitle("On HyperTournaments", Modifier.padding(top = 14.dp)) }
                             item {
                                 Panel {
                                     ours.forEachIndexed { i, t ->

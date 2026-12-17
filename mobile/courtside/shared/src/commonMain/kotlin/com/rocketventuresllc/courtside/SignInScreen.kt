@@ -4,21 +4,18 @@ package com.rocketventuresllc.courtside
 // in), then a short form for each. Both end with an emailed 6-digit code, the
 // same as the website; Log in can use a password instead for accounts that
 // set one. Supabase's bot check (Turnstile) runs on the forms when it's on.
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -39,9 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
@@ -60,8 +55,8 @@ import kotlinx.serialization.json.put
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
-/** The icon's dark green (web/src/app/icon.svg). */
-val BrandDark = Color(0xFF0F2A20)
+/** The icon's black (web/src/app/icon.png). */
+val BrandDark = Color(0xFF111111)
 
 private val emailPattern = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 
@@ -110,15 +105,13 @@ private fun Welcome(onSignUp: () -> Unit, onLogIn: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.weight(1f))
-            Mark(Color.White, Modifier.width(132.dp))
-            Spacer(Modifier.height(28.dp))
-            Text("Courtside", style = MaterialTheme.typography.displaySmall, color = Color.White)
+            Wordmark(Color.White, BrandGreen, Modifier.fillMaxWidth())
             Text(
                 "Your matches, your court and your scores on tournament day.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White.copy(alpha = 0.85f),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.padding(top = 24.dp),
             )
             Spacer(Modifier.weight(1.2f))
             Button(
@@ -134,33 +127,13 @@ private fun Welcome(onSignUp: () -> Unit, onLogIn: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
             ) { Text("Log in") }
             Text(
-                "Register for tournaments at courtsidetournaments.com",
+                "Register for tournaments at hypertournaments.com",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.75f),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 20.dp),
             )
         }
-    }
-}
-
-/** The Courtside mark: two dots and a slash (192 × 120 units in the website's icon). */
-@Composable
-fun Mark(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.aspectRatio(192f / 120f)) {
-        val s = size.width / 192f
-        drawCircle(color, radius = 21 * s, center = Offset(21 * s, 65 * s))
-        drawCircle(color, radius = 21 * s, center = Offset(171 * s, 65 * s))
-        drawPath(
-            Path().apply {
-                moveTo(90 * s, 0f)
-                lineTo(148 * s, 0f)
-                lineTo(101 * s, 120 * s)
-                lineTo(43 * s, 120 * s)
-                close()
-            },
-            color,
-        )
     }
 }
 
@@ -276,7 +249,7 @@ private fun SignUpForm(onBack: () -> Unit, onLogIn: () -> Unit, onSent: (String,
         Row(verticalAlignment = Alignment.Top) {
             Checkbox(agreed, { agreed = it })
             Text(
-                "I’m 18 or older, and I agree to the Terms of Service and Privacy Policy at courtsidetournaments.com.",
+                "I’m 18 or older, and I agree to the Terms of Service and Privacy Policy at hypertournaments.com.",
                 modifier = Modifier.padding(top = 12.dp),
             )
         }

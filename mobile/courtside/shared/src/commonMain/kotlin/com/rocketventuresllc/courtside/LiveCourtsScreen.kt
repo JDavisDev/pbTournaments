@@ -195,10 +195,7 @@ private fun CourtSearch(query: String, onChange: (String) -> Unit) {
     )
 }
 
-/** The website's podium colors: gold and bronze, with the text that reads on each. */
-private val GoldColor = Color(0xFFD4A72C)
-private val BronzeColor = Color(0xFFB5734A)
-
+/** The website's podium colors (Celebrate.kt), with the text that reads on each. */
 private fun Medal.color() = if (this == Medal.Gold) GoldColor else BronzeColor
 private fun Medal.onColor() = if (this == Medal.Gold) Color.Black else Color.White
 private fun Medal.title() = if (this == Medal.Gold) "Gold medal match" else "Bronze medal match"

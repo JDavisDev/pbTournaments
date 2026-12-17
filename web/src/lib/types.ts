@@ -122,7 +122,7 @@ export interface Tournament {
   announcement_at: string | null;
   /** When its managers cancelled it (cancel_tournament). */
   cancelled_at: string | null;
-  /** When Courtside archived it: hidden from the public, closed to registration and play, kept for its directors. */
+  /** When HyperTournaments archived it: hidden from the public, closed to registration and play, kept for its directors. */
   archived_at: string | null;
   /** Division start times show to players only once published. */
   times_published_at: string | null;
@@ -159,9 +159,9 @@ export interface TournamentFees extends PlatformPricing {
   players: number;
   texts_enabled: boolean;
   player_fees_cents: number;
-  /** Courtside's fee taken from card payments so far. */
+  /** The HyperTournaments fee taken from card payments so far. */
   fees_collected_cents: number;
-  /** Players no card payment covered, and Courtside's fees for them still due. */
+  /** Players no card payment covered, and HyperTournaments fees for them still due. */
   uncovered_players: number;
   fees_owed_cents: number;
 }
@@ -263,7 +263,7 @@ export interface MyTournament {
   role: 'owner' | StaffRole;
   /** Cancelled: how many players it still owes a refund. */
   refunds_due: number;
-  /** Archived by Courtside: hidden from the public. */
+  /** Archived by HyperTournaments: hidden from the public. */
   archived: boolean;
 }
 

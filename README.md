@@ -1,4 +1,4 @@
-# Courtside
+# HyperTournaments
 
 Pickleball tournament platform: registration, brackets and automatic court assignment. Built for our gym's tournaments (100–300 players) and for other tournament directors to run theirs on the same platform.
 

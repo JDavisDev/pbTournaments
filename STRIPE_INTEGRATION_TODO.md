@@ -1,6 +1,6 @@
 # Stripe integration: what's left
 
-Courtside already uses Stripe's hosted Checkout, so the Checkout Studio settings went into the existing sessions. Nothing new was added. The full payments design (Connect, fees, refunds) is in [docs/payments.md](docs/payments.md).
+HyperTournaments already uses Stripe's hosted Checkout, so the Checkout Studio settings went into the existing sessions. Nothing new was added. The full payments design (Connect, fees, refunds) is in [docs/payments.md](docs/payments.md).
 
 ## Values to Replace
 
@@ -29,7 +29,7 @@ These came from Checkout Studio. They're set once in `checkoutSettings` and used
 | billing_address_collection | `auto` |
 | phone_number_collection | `{ enabled: false }` |
 | automatic_tax | `{ enabled: false }` |
-| allow_promotion_codes | `false` (Courtside has its own discount codes, applied before checkout) |
+| allow_promotion_codes | `false` (HyperTournaments has its own discount codes, applied before checkout) |
 | submit_type | `auto` |
 | integration_identifier | `hosted_web_0001` |
 | origin_context | `web` |
@@ -38,7 +38,7 @@ These came from Checkout Studio. They're set once in `checkoutSettings` and used
 
 The prompt said to remove every other parameter. These were kept because payments depend on them:
 - `metadata` and `payment_intent_data.metadata`: how the webhook finds the registration or tournament that was paid.
-- `payment_intent_data.application_fee_amount`: Courtside's fee on each registration.
+- `payment_intent_data.application_fee_amount`: The HyperTournaments fee on each registration.
 - `expires_at`: a checkout closes when the registration's 30-minute hold on its spots ends.
 - `customer_email`: fills in the player's email.
 - The connected account (`stripeAccount`): registrations are direct charges on the director's own account.
@@ -61,7 +61,7 @@ The prompt said to remove every other parameter. These were kept because payment
 ### Stripe dashboard
 
 1. **Turn on Connect:** Settings → Connect, with **Standard** accounts.
-2. **Add two webhooks,** both to `https://courtsidetournaments.com/api/stripe/webhook`:
+2. **Add two webhooks,** both to `https://hypertournaments.com/api/stripe/webhook`:
    - **Your account:** `checkout.session.completed`
    - **Connected accounts:** `checkout.session.completed`, `account.updated`, `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`
 3. **Database:** run `npx supabase db push` so the payment tables and functions exist.
@@ -79,10 +79,10 @@ It prints a `whsec_` secret to use for both webhook variables.
 ## How it works
 
 1. **Connect:** a director clicks **Connect Stripe** in Setup and finishes Stripe's onboarding. `account.updated` records when the account can take payments.
-2. **Register:** a player registers and is sent to Checkout, on the director's account. Courtside's fee comes out as the application fee.
+2. **Register:** a player registers and is sent to Checkout, on the director's account. The HyperTournaments fee comes out as the application fee.
 3. **Confirm:** `checkout.session.completed` marks the registration paid. It counts only if the money went to the account the checkout was started on.
-4. **Courtside's own fees:** the setup fee and fees for players who didn't pay by card are separate checkouts, paid to Courtside's own account.
-5. **Refunds:** these go through Courtside (Players → a player → **Refund to their card**). They're made on the director's account, and Courtside keeps its fee.
+4. **HyperTournaments' own fees:** the setup fee and fees for players who didn't pay by card are separate checkouts, paid to HyperTournaments' own account.
+5. **Refunds:** these go through HyperTournaments (Players → a player → **Refund to their card**). They're made on the director's account, and HyperTournaments keeps its fee.
 
 ## Testing
 

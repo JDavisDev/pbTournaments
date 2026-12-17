@@ -1,4 +1,4 @@
-// What it costs to run Courtside, shown on the pricing page ("Where the money
+// What it costs to run HyperTournaments, shown on the pricing page ("Where the money
 // goes"). Keep this current: when a plan or bill changes, change it here and
 // move COSTS_UPDATED. Amounts are what we're billed, in US cents.
 
@@ -20,7 +20,7 @@ export const MONTHLY_COSTS: MonthlyCost[] = [
   { name: 'Vercel', does: 'Runs the website and sends every page to your phone', plan: 'Pro', monthlyCents: 2000 },
   { name: 'Supabase', does: 'The database: tournaments, teams, brackets, scores and sign-ins, with daily backups', plan: 'Pro', monthlyCents: 2500 },
   { name: 'Resend', does: 'Registration receipts, waitlist offers and sign-in emails', plan: 'Pro, up to 50,000 emails a month', monthlyCents: 2000 },
-  { name: 'Domain name', does: 'The courtside address, paid yearly', plan: 'Yearly, shown per month', monthlyCents: 125 },
+  { name: 'Domain name', does: 'The hypertournaments.com address, paid yearly', plan: 'Yearly, shown per month', monthlyCents: 125 },
   { name: 'Cloudflare Turnstile', does: 'Keeps bots off the sign-up and registration forms', plan: 'Free', monthlyCents: 0 },
   { name: 'Twilio number', does: 'The toll-free number court calls are texted from', plan: 'Toll-free number', monthlyCents: 215, texting: true },
 ];

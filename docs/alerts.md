@@ -33,7 +33,7 @@ Players choose how they hear about match day on their profile (website or app), 
 The database calls the sender every 30 seconds when messages are waiting (pg_cron + pg_net, `private.send_outbox`). It's off until two secrets are in Supabase's Vault (SQL Editor):
 
 ```sql
-select vault.create_secret('https://courtsidetournaments.com/api/texts/send', 'outbox_url');
+select vault.create_secret('https://hypertournaments.com/api/texts/send', 'outbox_url');
 select vault.create_secret('<the website''s CRON_SECRET>', 'cron_secret');
 ```
 

@@ -1,7 +1,7 @@
 // Registration checkout. With STRIPE_SECRET_KEY (use a sk_test_ key while
 // testing) players pay on Stripe Checkout, into the organization's own
 // connected Stripe account (Stripe Connect, server/connect.ts), with
-// Courtside's fee taken as Stripe's application fee; the webhook confirms
+// The HyperTournaments fee taken as Stripe's application fee; the webhook confirms
 // payment. Without it, a built-in test checkout stands in, so the whole flow
 // can be tried with no Stripe account.
 import Stripe from 'stripe';
@@ -43,7 +43,7 @@ interface RegistrationView {
   /** The organization's connected Stripe account, and whether Stripe lets it take payments. */
   stripe_account_id: string | null;
   payments_ready: boolean;
-  /** Courtside's fee from this payment. */
+  /** The HyperTournaments fee from this payment. */
   platform_fee_cents: number;
   /** The Stripe checkout already started for it, and the account it runs on. */
   checkout_session_id: string | null;
@@ -97,7 +97,7 @@ export async function startCheckout(registrationId: string): Promise<string> {
   }
 
   // A direct charge on the organization's account: the payment, its card fee,
-  // refunds and disputes are theirs; Courtside's fee comes out of it.
+  // refunds and disputes are theirs; the HyperTournaments fee comes out of it.
   const session = await stripe().checkout.sessions.create(
     {
     ...checkoutSettings,
@@ -196,7 +196,7 @@ export async function startSetupCheckout(tournamentId: string): Promise<string> 
 }
 
 /**
- * A checkout for one of Courtside's fees, on Courtside's own account. The one
+ * A checkout for one of the HyperTournaments fees, on HyperTournaments' own account. The one
  * already open for the same amount is reused (a second tab, or Pay pressed
  * twice, goes to the same checkout), so it can't be paid twice; one for a
  * different amount is closed first. One just paid goes to `done`.
@@ -232,7 +232,7 @@ async function platformCheckout(
 }
 
 // ---------------------------------------------------------------------------
-// Courtside's fee for players who didn't pay by card (paid by the director)
+// The HyperTournaments fee for players who didn't pay by card (paid by the director)
 // ---------------------------------------------------------------------------
 
 interface PlayerFees {

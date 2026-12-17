@@ -1,6 +1,6 @@
 # The demo site
 
-A hosted copy of Courtside for real people to try before we run live tournaments. No account needed: **Sign in** (or starting a practice tournament) signs a visitor in to one shared guest account in a click, and anyone signed in is a director of every practice tournament. Organizations are hidden; practice tournaments start from the home page. Real tournaments keep their organization's directors only. No payments are taken and no texts are sent, whatever keys are set.
+A hosted copy of HyperTournaments for real people to try before we run live tournaments. No account needed: **Sign in** (or starting a practice tournament) signs a visitor in to one shared guest account in a click, and anyone signed in is a director of every practice tournament. Organizations are hidden; practice tournaments start from the home page. Real tournaments keep their organization's directors only. No payments are taken and no texts are sent, whatever keys are set.
 
 What testers can do:
 
@@ -39,7 +39,7 @@ update private.site set demo = true;
 
 In the Supabase dashboard:
 
-- **Authentication → Users → Add user → Create new user:** the shared guest account every visitor signs in to, e.g. `guest@courtside.demo` with a long random password, **Auto Confirm User** on. One account for everyone keeps Supabase from collecting a user per visitor. Its password goes into the website's settings (step 2) and so reaches the browser: fine while the demo is private, but use this account for nothing else. Anonymous sign-ins can stay off.
+- **Authentication → Users → Add user → Create new user:** the shared guest account every visitor signs in to, e.g. `guest@hypertournaments.demo` with a long random password, **Auto Confirm User** on. One account for everyone keeps Supabase from collecting a user per visitor. Its password goes into the website's settings (step 2) and so reaches the browser: fine while the demo is private, but use this account for nothing else. Anonymous sign-ins can stay off.
 - **Authentication → Sign In / Providers → Email:** turn off **Confirm email**, for testers who do make their own account. Supabase's built-in email only sends a few messages an hour.
 - **Authentication → URL Configuration:** set **Site URL** to the demo address (step 2), and add it under **Redirect URLs**.
 - **Database → Extensions:** check that `pg_cron` is on (the reset turns it on). The jobs are `assign-live-tournaments`, `log-demo-texts` and `clean-up-demo-tournaments`.
@@ -62,7 +62,7 @@ Sign in when it asks. Accept the detected Next.js settings. Then, in the Vercel 
 | `NEXT_PUBLIC_DEMO_MODE` | `1` |
 | `NEXT_PUBLIC_DEMO_GUEST_EMAIL` | The shared guest account's email (step 1) |
 | `NEXT_PUBLIC_DEMO_GUEST_PASSWORD` | Its password |
-| `NEXT_PUBLIC_APP_URL` | The site's address, e.g. `https://courtside-demo.vercel.app` |
+| `NEXT_PUBLIC_APP_URL` | The site's address, e.g. `https://hypertournaments-demo.vercel.app` |
 
 Leave out `NEXT_PUBLIC_DATA_MODE`, and all Stripe and Twilio keys. Then deploy again so the settings take effect:
 

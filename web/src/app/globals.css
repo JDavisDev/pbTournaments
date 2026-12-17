@@ -32,6 +32,11 @@
   --called-soft: #fdf1e2;
   --late: #d30005;
   --late-soft: #fde7e7;
+  /* Medals (components/Podium.tsx and Bracket.tsx); gold-ink is gold for icons on light. */
+  --gold: #d4a72c;
+  --gold-ink: #8a6510;
+  --silver: #b4b9bf;
+  --bronze: #b5734a;
   --idle: #8d8d90;
   --info: #2450c4;
   --info-soft: #e8eefc;
@@ -61,6 +66,7 @@
   --late: #ff4f45;
   --late-soft: #33110f;
   --idle: #6d6d70;
+  --gold-ink: #e6c25a;
   --info: #86a6ff;
   --info-soft: #131c35;
   --warn: #e6c229;
@@ -86,6 +92,7 @@
   --called-soft: #2e1f06;
   --late: #ff4f45;
   --late-soft: #33110f;
+  --gold-ink: #e6c25a;
 }
 
 @theme inline {
@@ -102,6 +109,8 @@
   --color-hero: var(--hero);
   --color-hero-ink: var(--hero-ink);
   --color-logo: var(--logo);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
   --color-live: var(--live);
   --color-live-soft: var(--live-soft);
   --color-called: var(--called);
@@ -251,7 +260,7 @@ h3,
 
 /* Brackets (components/Bracket.tsx), when a result comes in: the loser is
    struck through, the winner glows, and the line to the next round draws in
-   green and settles to gray. */
+   green and fades to gray. */
 @keyframes slash-in {
   from {
     transform: scaleX(0);
@@ -273,21 +282,203 @@ h3,
 @keyframes draw-in {
   from {
     stroke-dashoffset: 1;
-    stroke: var(--live);
   }
-  55% {
+  55%,
+  to {
     stroke-dashoffset: 0;
-    stroke: var(--live);
   }
 }
 .draw-in {
   stroke-dasharray: 1;
   animation: draw-in 1800ms ease-out 400ms both;
 }
+/* The green copy drawn over a fresh line: it draws in with it, then fades. */
+@keyframes draw-in-glow {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  55% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+.draw-in-glow {
+  stroke: var(--live);
+  stroke-dasharray: 1;
+  animation: draw-in-glow 1800ms ease-out 400ms both;
+}
+
+/* Medal places: the row takes the medal's color, with a bar of it at the left. */
+.medal-gold {
+  background-color: color-mix(in srgb, var(--gold) 26%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.medal-silver {
+  background-color: color-mix(in srgb, var(--silver) 30%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--silver);
+}
+.medal-bronze {
+  background-color: color-mix(in srgb, var(--bronze) 24%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--bronze);
+}
+/* A medal just settled: its color fills in from the left. */
+@keyframes medal-in {
+  from {
+    background-color: var(--surface);
+    box-shadow: inset 0 0 0 transparent;
+  }
+}
+.medal-in {
+  animation: medal-in 900ms ease-out 300ms both;
+}
+/* The champion's final: a gold edge, and when it's just been won, a glow that
+   pulses three times, a shine across the champion's row, a trophy that pops in
+   and two bursts of sparks. Gold is written out (212 167 44) so the glow fades
+   without changing color. */
+.champion {
+  box-shadow: 0 0 0 1px var(--gold), 0 0 14px rgb(212 167 44 / 0.25);
+}
+@keyframes champion-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgb(212 167 44 / 0), 0 0 0 0 rgb(212 167 44 / 0);
+  }
+  15%,
+  50%,
+  85% {
+    box-shadow: 0 0 0 4px rgb(212 167 44 / 0.45), 0 0 36px 6px rgb(212 167 44 / 0.6);
+  }
+  32%,
+  68% {
+    box-shadow: 0 0 0 2px rgb(212 167 44 / 0.3), 0 0 18px 2px rgb(212 167 44 / 0.3);
+  }
+  100% {
+    box-shadow: 0 0 0 1px rgb(212 167 44 / 1), 0 0 14px 0 rgb(212 167 44 / 0.25);
+  }
+}
+.champion-glow {
+  animation: champion-glow 3200ms ease-in-out 400ms both;
+}
+.medal-shine {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.medal-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.75) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: medal-shine 1100ms ease-in-out 800ms 2 both;
+}
+@keyframes medal-shine {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes trophy-pop {
+  from {
+    transform: scale(0) rotate(-25deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.4) rotate(8deg);
+    opacity: 1;
+  }
+}
+.trophy-pop {
+  display: inline-block;
+  animation: trophy-pop 650ms cubic-bezier(0.2, 0.8, 0.2, 1) 700ms both;
+}
+@keyframes spark {
+  from {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.2);
+    opacity: 0;
+  }
+}
+.spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--size, 6px);
+  height: var(--size, 6px);
+  border-radius: 9999px;
+  animation: spark 1200ms cubic-bezier(0.15, 0.7, 0.3, 1) var(--delay) both;
+}
+@keyframes champion-caption {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+.champion-caption {
+  animation: champion-caption 600ms ease-out 1000ms both;
+}
+/* Finals time: the earlier rounds step back and the final comes forward
+   (from its left edge, where the line from the semifinals meets it). */
+.bracket-step {
+  transition: opacity 700ms ease;
+}
+.bracket-step.receded {
+  opacity: 0.35;
+}
+.final-box {
+  transform-origin: left center;
+  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.final-box.focused {
+  transform: scale(1.12);
+}
+
+/* The champions' screen (components/ChampionsTakeover.tsx): it fades in,
+   then each line springs up in turn. */
+@keyframes champ-in {
+  from {
+    opacity: 0;
+  }
+}
+.champ-in {
+  animation: champ-in 250ms ease-out both;
+}
+@keyframes champ-line {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.8);
+  }
+}
+.champ-line {
+  animation: champ-line 700ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .slash-in,
   .win-flash,
-  .draw-in {
+  .draw-in,
+  .medal-in,
+  .champion-glow,
+  .champion-caption,
+  .champ-in,
+  .champ-line,
+  .trophy-pop {
     animation: none;
+  }
+  .draw-in-glow,
+  .medal-shine,
+  .spark {
+    display: none;
+  }
+  .bracket-step,
+  .final-box {
+    transition: none;
   }
 }

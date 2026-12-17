@@ -380,7 +380,7 @@ function MoneyActions({ who, tournament, onChanged }: { who: Registrant; tournam
 
 /**
  * Refund what they're owed to the card they paid with. Stripe's card fee and
- * Courtside's fee aren't returned: the tournament covers them, and can keep
+ * the HyperTournaments fee aren't returned: the tournament covers them, and can keep
  * its refund fee from what goes back.
  */
 function CardRefund({ who, tournament, owed, onChanged }: { who: Registrant; tournament: Tournament; owed: number; onChanged: () => void }) {
@@ -432,7 +432,7 @@ function CardRefund({ who, tournament, owed, onChanged }: { who: Registrant; tou
       {cents + kept > owed && <p className="text-sm text-late">That’s more than the {formatMoney(owed)} they’re owed.</p>}
       {cents > refundable && <p className="text-sm text-late">Only {formatMoney(refundable)} of their card payments is left to refund.</p>}
       <p className="text-sm text-muted">
-        Stripe’s card fee and Courtside’s fee on the payment aren’t returned; they stay with the tournament. To refund more than
+        Stripe’s card fee and the HyperTournaments fee on the payment aren’t returned; they stay with the tournament. To refund more than
         they’re owed, add a credit first.
       </p>
       <ErrorText>{error}</ErrorText>

@@ -4,7 +4,10 @@ package com.rocketventuresllc.courtside
 // (web/src/components/ScoreEntry.tsx): type the games, then tap the winner to
 // confirm (winner's row green, loser's below). Tapping the loser points out
 // the scores are likely in the wrong boxes. Unusual scores get a warning on
-// the confirm step. Nothing is saved until the winner is tapped.
+// the confirm step. Nothing is saved until the winner is tapped. When the
+// player saves their own win, the sheet celebrates for 2 seconds (Celebrate.kt);
+// winning the final takes over the whole screen instead. Any other score
+// closes it at once.
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
@@ -60,7 +63,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScoreSheet(match: Match, onDismiss: () -> Unit, onDone: () -> Unit) {
+fun ScoreSheet(match: Match, onDismiss: () -> Unit, onDone: () -> Unit, mine: Set<String> = emptySet(), tournamentName: String = "") {
     val rules = remember(match) { match.rules() }
     // Each game's points as typed, team 1 first.
     val rows = remember { mutableStateListOf<Pair<String, String>>().apply { repeat(rules.bestOf) { add("" to "") } } }
@@ -68,6 +71,8 @@ fun ScoreSheet(match: Match, onDismiss: () -> Unit, onDone: () -> Unit) {
     var tried by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    // The winner (1 or 2) once the player's own win is saved: the sheet celebrates.
+    var saved by remember { mutableStateOf<Int?>(null) }
     // They tapped the losing team on the confirm step.
     var mismatch by remember { mutableStateOf(false) }
     val check = checkScore(rows.toList(), rules)
@@ -92,7 +97,19 @@ fun ScoreSheet(match: Match, onDismiss: () -> Unit, onDone: () -> Unit) {
         scope.launch {
             try {
                 reportScore(match.id, check.games)
-                onDone()
+                val winnerId = if (check.winner == 1) match.team1Id else match.team2Id
+                val won = winnerId != null && winnerId in mine
+                // The final (or the grand final's reset) decides the champions: the whole screen is theirs.
+                val champions = match.stage == "bracket" && (match.roundKey == "final" || (match.roundKey == "grand_final" && match.round == 2))
+                when {
+                    won && champions -> {
+                        val opponent = if (match.team1Id in mine) match.team2Name else match.team1Name
+                        Champions.show(ChampionsMoment(match.eventName, tournamentName, "Won the final ${check.winnerScoreline()} over $opponent"))
+                        onDone()
+                    }
+                    won -> saved = check.winner
+                    else -> onDone()
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -104,7 +121,7 @@ fun ScoreSheet(match: Match, onDismiss: () -> Unit, onDone: () -> Unit) {
     }
 
     ModalBottomSheet(
-        onDismissRequest = { if (!busy) onDismiss() },
+        onDismissRequest = { if (saved != null) onDone() else if (!busy) onDismiss() },
         sheetState = sheet,
         // Never taller than the screen below the status bar, with room to spare; the content scrolls instead.
         modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 24.dp),
@@ -116,7 +133,10 @@ fun ScoreSheet(match: Match, onDismiss: () -> Unit, onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val winner = check.winner
-            if (confirming && winner != null) {
+            val savedWinner = saved
+            if (savedWinner != null) {
+                SavedResult(match, teams, savedWinner, check, mine, onDone)
+            } else if (confirming && winner != null) {
                 val loser = 3 - winner
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Tap the winner to confirm", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
@@ -217,6 +237,22 @@ fun ScoreSheet(match: Match, onDismiss: () -> Unit, onDone: () -> Unit) {
 }
 
 private val BOX = 64.dp
+
+/** The player's saved win, and the celebration to match. */
+@Composable
+private fun SavedResult(match: Match, teams: List<String>, winner: Int, check: ScoreCheck, mine: Set<String>, onDone: () -> Unit) {
+    val opponent = teams[(if (match.team1Id in mine) 2 else 1) - 1]
+    val score = check.winnerScoreline()
+    val grandFinal = match.stage == "bracket" && match.roundKey == "grand_final"
+    val (outcome, headline, detail) = when {
+ // Winning the final takes over the screen instead (Champions, Celebrate.kt).
+        // The grand final's first game may still need a reset, so it doesn't say champions.
+        grandFinal -> Triple(Outcome.Champion, "You won the grand final!", "$score over $opponent.")
+        match.stage == "bracket" && match.roundKey == "bronze" -> Triple(Outcome.Bronze, "Bronze medal!", "You won $score.")
+        else -> Triple(Outcome.Won, "You won!", "$score over $opponent.")
+    }
+    ScoreSaved(outcome, headline, detail, onDone)
+}
 
 @Composable
 private fun ScoreBox(value: String, onChange: (String) -> Unit, label: String, last: Boolean, onDone: () -> Unit, modifier: Modifier) {

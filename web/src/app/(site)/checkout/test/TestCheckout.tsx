@@ -16,7 +16,7 @@ export function TestCheckout() {
   return setup ? <SetupFeeCheckout tournamentId={setup} /> : <RegistrationCheckout />;
 }
 
-/** Courtside's fees for players who didn't pay by card. */
+/** HyperTournaments fees for players who didn't pay by card. */
 function PlayerFeesCheckout({ tournamentId }: { tournamentId: string }) {
   const data = useLoad(() => Promise.all([getTournament(tournamentId), getTournamentFinance(tournamentId)]), [tournamentId]);
   const pay = useAction();
@@ -35,7 +35,7 @@ function PlayerFeesCheckout({ tournamentId }: { tournamentId: string }) {
         {t.name} · {f.courtside.uncovered_players} players not paid by card
       </p>
       <div className="mt-4 flex items-baseline justify-between border-t border-border pt-4">
-        <span className="text-muted">Due to Courtside</span>
+        <span className="text-muted">Due to HyperTournaments</span>
         <span className="tnum font-display text-5xl font-extrabold">{formatMoney(f.courtside.owed_cents)}</span>
       </div>
       <ErrorText>{pay.error}</ErrorText>

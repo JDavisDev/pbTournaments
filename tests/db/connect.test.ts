@@ -26,7 +26,7 @@ async function setup() {
 }
 
 describe('Stripe Connect', () => {
-  it('takes Courtside’s fee from each payment and pays into the organization’s account', async () => {
+  it('takes the HyperTournaments fee from each payment and pays into the organization’s account', async () => {
     const { tournamentId, org, owner, reg } = await setup();
     let checkout = (await one(db, 'select public.registration_for_checkout($1) as r', [reg])).r;
     expect(checkout).toMatchObject({ stripe_account_id: null, payments_ready: false, platform_fee_cents: 250 });

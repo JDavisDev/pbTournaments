@@ -1,4 +1,4 @@
-# Courtside app (Android and iPhone)
+# HyperTournaments app (Android and iPhone)
 
 Kotlin Multiplatform with shared Compose UI: `shared/` holds the app, `androidApp/` and `iosApp/` start it on each platform. It talks to the same Supabase project as the website, through the functions in [docs/api.md](../../docs/api.md).
 
@@ -8,7 +8,7 @@ For players, in Material 3 with the website's brand green (light and dark), larg
 
 - **Welcome, Sign up and Log in:** sign-up takes a name and email; both send a 6-digit code by email, the same as the website (no password needed). Log in can use a password instead, for accounts that set one on the website.
 - **My matches** (tab): each tournament coming up or going on, with the court to go to now, their place in line, and results. **Enter the score** for a match on court, which frees the court. Refreshes every 20 seconds, or pull down.
-- **Tournaments** (tab): Courtside tournaments taking sign-ups or being played, and tournaments on other sites (Sign up opens their page). Search by name, city or state.
+- **Tournaments** (tab): tournaments run on HyperTournaments, taking sign-ups or being played, and tournaments on other sites (Sign up opens their page). Search by name, city or state.
 - **A tournament:** date, place, the organizer's announcement, who's on court now, its divisions, and Register and Find a partner (the website's pages, where payment happens).
 - **A division:** standings by pool, and matches (the bracket by round, then each pool) with scores and courts. Team events show games won and each game's score (WD 11–7 · MD 9–11 …), and standings by games won–lost; live courts show a team match's score game by game. Team match scores are entered on the website.
 - **Live courts:** every court in play with its match and how long it's been on, the queue in order, and the open courts.
@@ -26,7 +26,7 @@ Registering and paying, and everything directors do, stay on the website.
    supabase.key=<publishable key>
    ```
    The build writes them into a generated `Config` object (`shared/build.gradle.kts`).
-   With Supabase's Bot and Abuse Protection on (Turnstile), also set the website's `NEXT_PUBLIC_TURNSTILE_SITE_KEY` as `turnstile.siteKey`. The check runs in a small web view loaded as if from `turnstile.host` (default `courtsidetournaments.com`), which must be one of the widget's hostnames in Cloudflare → Turnstile.
+   With Supabase's Bot and Abuse Protection on (Turnstile), also set the website's `NEXT_PUBLIC_TURNSTILE_SITE_KEY` as `turnstile.siteKey`. The check runs in a small web view loaded as if from `turnstile.host` (default `hypertournaments.com`), which must be one of the widget's hostnames in Cloudflare → Turnstile.
 2. iPhone signing: set `TEAM_ID` in `iosApp/Configuration/Config.xcconfig` to your Apple Developer Team ID.
 
 ## Run

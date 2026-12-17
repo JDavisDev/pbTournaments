@@ -49,7 +49,7 @@ sealed interface Pinned {
     val tournamentId: String
 
     /** Called to a court. */
-    data class OnCourt(override val tournamentId: String, val match: Match, val mine: Set<String>) : Pinned
+    data class OnCourt(override val tournamentId: String, val match: Match, val mine: Set<String>, val tournamentName: String = "") : Pinned
 
     /** Their next match. place: in line (1 is next up), null when it isn't queued yet. due: when it should start, in words. */
     data class InLine(override val tournamentId: String, val match: Match, val mine: Set<String>, val place: Int?, val due: String?) : Pinned
@@ -106,7 +106,7 @@ class PinnedLoader {
 
         // 1. On a court now.
         for ((d, list) in matches) {
-            list.firstOrNull { it.status in onCourtStatuses }?.let { return@coroutineScope Pinned.OnCourt(d.reg.tournamentId, it, d.teams) }
+            list.firstOrNull { it.status in onCourtStatuses }?.let { return@coroutineScope Pinned.OnCourt(d.reg.tournamentId, it, d.teams, d.reg.tournamentName) }
         }
 
         // 2. The next match: place in line and when it should start.

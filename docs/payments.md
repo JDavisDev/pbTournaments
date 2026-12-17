@@ -1,17 +1,17 @@
 # Payments (Stripe Connect)
 
-Players pay **into the director's own Stripe account**. Courtside never holds tournament money.
+Players pay **into the director's own Stripe account**. HyperTournaments never holds tournament money.
 
 - Each organization connects a Stripe account (Setup → **Payments** → **Connect Stripe**), owners and admins only. Stripe's hosted form collects their business details and bank account.
 - **Payouts are held** (a manual payout schedule, set when the account is made and again when the owner comes back from onboarding). Players' money waits in the organization's Stripe balance until an owner or admin presses **Pay out to bank** (Setup → Payments), so refunds come out of the balance. It's a soft hold: a Standard account's owner can still pay out from their own Stripe dashboard. US balances can be held up to 2 years.
 - Each registration is a **direct charge** on that account. The director is the seller: Stripe's card fee, refunds, disputes and the tax form (1099-K) are theirs.
 - **One checkout at a time:** a registration's checkout closes after 31 minutes (its spots are held for 30), and starting a new one closes the old one, so a player can't pay twice or pay after their spot went to someone else.
-- **The webhook trusts where the money went, not the metadata:** directors can make checkouts on their own Stripe accounts with any metadata. A registration counts as paid only when paid to the account its checkout was started on (`registrations.stripe_account_id`), and setup and player fees only when paid to Courtside's own account (events with no `account`).
-- **Courtside's fee** (per player, plus texting when it's on, from `private.platform_pricing`) comes out of each payment as Stripe's *application fee*. It counts the registrant and any partner they paid for, and never exceeds the payment. Registrations keep `platform_fee_cents`.
-- The **setup fee** is still paid to Courtside's own Stripe account (`/api/checkout/setup`).
-- **Refunds** go through Courtside: Players → a player → **Refund to their card**, up to what they're owed (a withdrawal credit, or a credit the director adds). The refund goes back on Stripe, on the director's account, to the card payments it came from (newest first), and is recorded on the books with Stripe's refund id. **Courtside never loses money on a refund:** its fee from the payment isn't refunded (`refund_application_fee` stays off) and Stripe keeps its card fee, so the tournament covers both. The tournament can also keep its refund fee (Setup), recorded as a `fee`. Refunds made straight in the Stripe dashboard aren't seen by Courtside: record those as "Refunded another way".
-- **Players who didn't pay by card** (added at the desk, free entries, cash): Courtside's per-player fee couldn't come out of a payment, so the director pays it from the **Finance** page (`/api/checkout/fees`, to Courtside's own Stripe account). `private.uncovered_players` counts players on a team that no paid card registration covered (their own, or a partner's who paid for them).
-- **Finance page** (`/t/<id>/finance`, More → Finance): card and desk payments, refunds, Courtside and (estimated) Stripe fees, what's left after fees, who still owes or is owed, fees due, and players by division.
+- **The webhook trusts where the money went, not the metadata:** directors can make checkouts on their own Stripe accounts with any metadata. A registration counts as paid only when paid to the account its checkout was started on (`registrations.stripe_account_id`), and setup and player fees only when paid to HyperTournaments' own account (events with no `account`).
+- **The HyperTournaments fee** (per player, plus texting when it's on, from `private.platform_pricing`) comes out of each payment as Stripe's *application fee*. It counts the registrant and any partner they paid for, and never exceeds the payment. Registrations keep `platform_fee_cents`.
+- The **setup fee** is still paid to HyperTournaments' own Stripe account (`/api/checkout/setup`).
+- **Refunds** go through HyperTournaments: Players → a player → **Refund to their card**, up to what they're owed (a withdrawal credit, or a credit the director adds). The refund goes back on Stripe, on the director's account, to the card payments it came from (newest first), and is recorded on the books with Stripe's refund id. **HyperTournaments never loses money on a refund:** its fee from the payment isn't refunded (`refund_application_fee` stays off) and Stripe keeps its card fee, so the tournament covers both. The tournament can also keep its refund fee (Setup), recorded as a `fee`. Refunds made straight in the Stripe dashboard aren't seen by HyperTournaments: record those as "Refunded another way".
+- **Players who didn't pay by card** (added at the desk, free entries, cash): The HyperTournaments per-player fee couldn't come out of a payment, so the director pays it from the **Finance** page (`/api/checkout/fees`, to HyperTournaments' own Stripe account). `private.uncovered_players` counts players on a team that no paid card registration covered (their own, or a partner's who paid for them).
+- **Finance page** (`/t/<id>/finance`, More → Finance): card and desk payments, refunds, HyperTournaments and (estimated) Stripe fees, what's left after fees, who still owes or is owed, fees due, and players by division.
 
 ## Free tournaments
 
@@ -24,7 +24,7 @@ Players pay **into the director's own Stripe account**. Courtside never holds to
 
 ## Setup
 
-1. In Stripe, turn on **Connect** for Courtside's account (Settings → Connect). Choose **Standard** accounts (directors get their own full Stripe dashboard).
+1. In Stripe, turn on **Connect** for HyperTournaments' account (Settings → Connect). Choose **Standard** accounts (directors get their own full Stripe dashboard).
    Then, under Connect settings → **Payouts → schedules**, let the platform manage connected accounts' payout schedules and stop accounts from changing their own. Without it, holding payouts fails (logged) and Stripe pays out on its usual schedule.
 2. Set `STRIPE_SECRET_KEY` (an `sk_test_` key while testing).
 3. Two webhooks, both to `https://<site>/api/stripe/webhook`:

@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { use, useMemo, type ReactNode } from 'react';
+import { use, useMemo, useState, type ReactNode } from 'react';
 import { Bracket } from '@/components/Bracket';
+import { ChampionsTakeover, championsFor, type ChampionsMoment } from '@/components/ChampionsTakeover';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { textingAvailable } from '@/lib/config';
 import { DemoInbox } from '@/components/DemoTools';
@@ -143,6 +144,7 @@ export function TeamView({ params }: { params: Promise<{ id: string; teamId: str
 
       <MatchDayPanel
         tournamentId={id}
+        names={{ division: event.name, tournament: data.tournament.name }}
         team={team}
         simple={data.tournament.simple}
         checkin={usesCheckin(data.tournament)}
@@ -281,6 +283,7 @@ function EstimatedWait({ data, matchId, now }: { data: Awaited<ReturnType<typeof
 /** What this team should do right now, in the five match-day steps. */
 function MatchDayPanel({
   tournamentId,
+  names,
   team,
   mine,
   onCourt,
@@ -295,6 +298,8 @@ function MatchDayPanel({
   scoreEntry,
 }: {
   tournamentId: string;
+  /** For the champions' screen: the division and tournament names. */
+  names: { division: string; tournament: string };
   team: Team;
   /** A simple (Basic) tournament: no texts. */
   simple: boolean;
@@ -325,12 +330,23 @@ function MatchDayPanel({
   // Scores go in right here: with the code from the player's text link (it
   // proves they're in the match), logged in as one of its players, as
   // tournament staff, or by anyone when the tournament allows it.
-  const enterScore =
+  const save =
     onCourt && scoreCode && scoreEntry !== 'staff'
       ? (games: [number, number][]) => reportScoreByCode(scoreCode, games)
       : onCourt && (staff.role || scoreEntry === 'anyone' || myPlayer)
         ? (games: [number, number][]) => reportScore(onCourt.id, games)
         : null;
+  // Winning the final, as one of this team (signed in as a player, from their
+  // text's link, or this phone's team): the whole screen is theirs for a moment.
+  const [champions, setChampions] = useState<ChampionsMoment | null>(null);
+  const ours = myPlayer || !!scoreCode || myTeam === team.id;
+  const enterScore =
+    save && onCourt
+      ? async (games: [number, number][]) => {
+          await save(games);
+          setChampions(championsFor(onCourt, games, ours ? team.id : null, names));
+        }
+      : null;
   // Team matches can be saved game by game, signed in (a text's link reports the finished score).
   const saveProgress =
     onCourt?.team_games.length && enterScore && !(scoreCode && scoreEntry !== 'staff')
@@ -342,6 +358,7 @@ function MatchDayPanel({
 
   return (
     <section className="flex flex-col gap-4" aria-label="Your match day">
+      {champions && <ChampionsTakeover moment={champions} onClose={() => setChampions(null)} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-3xl">Match day</h3>
         {myTeam === team.id ? (

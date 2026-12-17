@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { BRAND } from '@/lib/brand';
 import { faq, guides, type Guide } from '@/lib/guides';
 
-export const metadata = { title: 'Guides', description: 'How to play in and run tournaments on Courtside.' };
+export const metadata = { title: 'Guides', description: 'How to play in and run tournaments on HyperTournaments.' };
 
 function GuideList({ title, list }: { title: string; list: Guide[] }) {
   return (

@@ -59,9 +59,9 @@ export function AlertSteps() {
 }
 
 const troubles: [string, string][] = [
-  ['“Add Courtside to your Home Screen first”', 'You’re in the browser. Open Courtside from its Home Screen icon.'],
+  ['“Add HyperTournaments to your Home Screen first”', 'You’re in the browser. Open HyperTournaments from its Home Screen icon.'],
   ['“This browser can’t show alerts”', 'iPhones need iOS 16.4 or later (Settings → General → About). You’ll get texts instead, if you turned them on.'],
-  ['“Notifications are blocked”', 'Go to Settings → Notifications → Courtside and turn on Allow Notifications.'],
+  ['“Notifications are blocked”', 'Go to Settings → Notifications → HyperTournaments and turn on Allow Notifications.'],
   ['“Nothing went out”', 'Tap Turn off, then Turn on match alerts again.'],
   ['No Match alerts on your profile', 'Log in with your own account. A shared guest account can’t get alerts.'],
 ];

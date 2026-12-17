@@ -386,7 +386,7 @@ function MyRegistrations() {
   );
 }
 
-/** Courtside's own people: a way to every tournament on the site. */
+/** HyperTournaments' own people: a way to every tournament on the site. */
 function PlatformAdmin() {
   const admin = useLoad(() => isPlatformAdmin(), []);
   if (!admin.data) return null;

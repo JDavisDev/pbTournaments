@@ -15,7 +15,7 @@ import platform.darwin.dispatch_get_main_queue
 /** Called from Swift (iOSApp.swift) when Apple gives this phone its push token. */
 object PushBridge {
     fun didRegister(token: String) {
-        appScope.launch { runCatching { savePushToken(token, "ios") }.onFailure { println("Courtside: alert token not saved: ${it.message}") } }
+        appScope.launch { runCatching { savePushToken(token, "ios") }.onFailure { println("HyperTournaments: alert token not saved: ${it.message}") } }
     }
 }
 

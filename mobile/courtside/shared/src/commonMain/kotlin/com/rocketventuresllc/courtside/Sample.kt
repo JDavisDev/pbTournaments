@@ -140,5 +140,33 @@ object Sample {
         Standing(2, "B", "s10", "Pryor/Wade", 4, 0, 4, -16, 5),
     )
 
-    fun divisionMatches(eventId: String): List<Match> = myMatches(LIVE)
+    /** Mixed 3.5 has finished its bracket (medals to show); the others show this player's pool. */
+    fun divisionMatches(eventId: String): List<Match> = if (eventId == MIXED) mixedBracket else myMatches(LIVE)
+
+    private fun played(id: String, label: String, round: Int, position: Int, roundKey: String, a: String, b: String, score: List<Int>, side: String = "main") = Match(
+        id = id,
+        tournamentId = LIVE,
+        eventName = "Mixed 3.5",
+        label = label,
+        status = "completed",
+        team1Id = "mx-$a",
+        team1Name = a,
+        team2Id = "mx-$b",
+        team2Name = b,
+        games = listOf(score),
+        winnerTeamId = if (score[0] > score[1]) "mx-$a" else "mx-$b",
+        eventId = MIXED,
+        stage = "bracket",
+        side = side,
+        round = round,
+        position = position,
+        roundKey = roundKey,
+    )
+
+    private val mixedBracket = listOf(
+        played("mx-sf1", "Semifinal 1", 1, 0, "semifinal", "Kim/Owens", "Bell/Young", listOf(11, 6)),
+        played("mx-sf2", "Semifinal 2", 1, 1, "semifinal", "Reyes/Fox", "Vega/Stone", listOf(9, 11)),
+        played("mx-f", "Final", 2, 0, "final", "Kim/Owens", "Vega/Stone", listOf(11, 8)),
+        played("mx-b", "Bronze", 1, 0, "bronze", "Bell/Young", "Reyes/Fox", listOf(7, 11), side = "final"),
+    )
 }

@@ -1,4 +1,4 @@
-// One command to try Courtside on this computer: installs the website's
+// One command to try HyperTournaments on this computer: installs the website's
 // packages if they're missing, then starts it in local mode (its own
 // database, practice tournaments, fast-forward, texts to the log). Nothing is
 // charged or sent, and no Supabase account or keys are needed.

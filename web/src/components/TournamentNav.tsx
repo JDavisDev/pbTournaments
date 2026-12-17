@@ -51,7 +51,7 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
   const [t, events] = tournament.data;
   const base = `/t/${id}`;
   const draft = t.status === 'draft';
-  // Cancelled, or archived by Courtside: closed to registration and play, hidden from the public.
+  // Cancelled, or archived by HyperTournaments: closed to registration and play, hidden from the public.
   // Managers see the players (and refunds), settings, messages and money.
   const archived = !!t.archived_at;
   const cancelled = t.status === 'cancelled' || archived;
@@ -193,7 +193,7 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
       {/* Only its managers can see an archived tournament at all. */}
       {archived && (
         <p role="status" className="mb-6 rounded-2xl bg-surface-2 px-4 py-3 text-sm">
-          <span className="font-semibold">Archived by Courtside.</span> Hidden from players and the public, and closed to registration
+          <span className="font-semibold">Archived by HyperTournaments.</span> Hidden from players and the public, and closed to registration
           and play. Everything is kept for your records, and you can still send refunds. Ask us if you need it restored.
         </p>
       )}

@@ -18,8 +18,8 @@ val generateConfig by tasks.registering {
     val url = localProperties.getProperty("supabase.url", "").trim()
     val key = localProperties.getProperty("supabase.key", "").trim()
     val captchaKey = localProperties.getProperty("turnstile.siteKey", "").trim()
-    val captchaHost = localProperties.getProperty("turnstile.host", "courtsidetournaments.com").trim()
-    val siteUrl = localProperties.getProperty("site.url", "https://courtsidetournaments.com").trim().trimEnd('/')
+    val captchaHost = localProperties.getProperty("turnstile.host", "hypertournaments.com").trim()
+    val siteUrl = localProperties.getProperty("site.url", "https://hypertournaments.com").trim().trimEnd('/')
     // Made-up data for store screenshots (Sample.kt). Never on for a release.
     val sampleData = localProperties.getProperty("sample.data", "false").trim() == "true"
     // Firebase (Android match alerts): from the Firebase console's Android app settings.

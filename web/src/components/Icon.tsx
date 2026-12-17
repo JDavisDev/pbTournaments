@@ -34,6 +34,7 @@ const paths = {
   pen: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   bag: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.2-4.2',
+  trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5.5a2.5 2.5 0 0 0 2.8 3.9M16 6h2.5a2.5 2.5 0 0 1-2.8 3.9M12 13v4M8.5 20h7M10 17h4v3h-4z',
 } as const;
 
 export type IconName = keyof typeof paths;

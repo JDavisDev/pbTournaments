@@ -1,6 +1,6 @@
 // Refunds to the player's card, from the Players page. Each goes back to the
 // card payments it came from (newest first), on the organization's own Stripe
-// account. Courtside's fee from the payment isn't refunded, and Stripe keeps
+// account. The HyperTournaments fee from the payment isn't refunded, and Stripe keeps
 // its card fee, so the tournament covers those; it can also keep its refund fee.
 import { randomUUID } from 'node:crypto';
 import { paymentsMode, stripe } from './payments';

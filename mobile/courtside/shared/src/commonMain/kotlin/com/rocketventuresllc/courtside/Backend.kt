@@ -140,6 +140,8 @@ data class Match(
     val side: String = "main",
     val round: Int = 0,
     val position: Int = 0,
+    /** The bracket round: final, grand_final, bronze, semifinal, ... (null in pool play). */
+    @SerialName("round_key") val roundKey: String? = null,
     @SerialName("pool_letter") val poolLetter: String? = null,
     @SerialName("is_bye") val isBye: Boolean = false,
     /** A team match (team events): its games in order, e.g. womens, mens, mixed, mixed. Empty otherwise. */
@@ -148,7 +150,7 @@ data class Match(
     @SerialName("tiebreaker_to") val tiebreakerTo: Int? = null,
 )
 
-/** A tournament run on Courtside (the tournaments table; public once out of draft). */
+/** A tournament run on HyperTournaments (the tournaments table; public once out of draft). */
 @Serializable
 data class TournamentInfo(
     val id: String,
@@ -283,7 +285,7 @@ suspend fun matchesFor(tournamentId: String, teamIds: List<String>): List<Match>
 suspend fun upNext(tournamentId: String): List<QueuedMatch> =
     if (sampleData) Sample.queue(tournamentId) else supabase.postgrest.rpc("up_next", buildJsonObject { put("p_tournament", tournamentId) }).decodeList()
 
-/** Courtside tournaments taking sign-ups or being played (not archived or practice ones). */
+/** Tournaments run on HyperTournaments, taking sign-ups or being played (not archived or practice ones). */
 suspend fun openTournaments(): List<TournamentInfo> =
     if (sampleData) Sample.tournaments else supabase.from("tournaments").select {
         filter {
@@ -545,6 +547,11 @@ fun siteUrl(path: String) = Config.SITE_URL + path
 
 /** Finishes the match and frees the court. games: [team1, team2] points per game. */
 suspend fun reportScore(matchId: String, games: List<Pair<Int, Int>>) {
+    // Sample data: nothing to save to, so it just takes a moment (to see what follows).
+    if (sampleData) {
+        kotlinx.coroutines.delay(500)
+        return
+    }
     supabase.postgrest.rpc(
         "report_score",
         buildJsonObject {
@@ -565,7 +572,7 @@ suspend fun reportScore(matchId: String, games: List<Pair<Int, Int>>) {
 fun Throwable.readable(): String {
     // The app misreading what came back: nothing the player can fix.
     if (this is kotlinx.serialization.SerializationException || this is IllegalArgumentException) {
-        println("Courtside: couldn't read a response: $message")
+        println("HyperTournaments: couldn't read a response: $message")
         return "Something went wrong loading this. Pull down to try again, or update the app."
     }
     val text = message.orEmpty()

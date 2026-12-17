@@ -50,7 +50,7 @@ describe('refunds to card', () => {
   });
 });
 
-describe('Courtside’s fee for every player', () => {
+describe('The HyperTournaments fee for every player', () => {
   it('bills the director for players no card payment covered', async () => {
     const { tournamentId } = await setup();
     const f = await finance(tournamentId);
