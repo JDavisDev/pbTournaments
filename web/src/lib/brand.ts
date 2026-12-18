@@ -14,6 +14,14 @@ export const BRAND = {
   domain: 'hypertournaments.com',
   /** The merch store (Fourthwall), linked from the footer and the phone Menu. */
   shopUrl: 'https://courtside-tournaments-shop.fourthwall.com',
+  /**
+   * The mobile app in the stores, for the badges (components/AppBadges).
+   * Leave one blank until the app is live there: its badge stays hidden.
+   * App Store: App Store Connect → the app → App Information → Apple ID, as
+   * https://apps.apple.com/app/id<that number>.
+   */
+  appStoreUrl: 'https://apps.apple.com/app/id6842753137',
+  playStoreUrl: 'https://play.google.com/store/apps/details?id=com.rocketventuresllc.courtside',
   /** The Terms and Privacy Policy's effective date (YYYY-MM-DD); change it with them. */
   legalUpdated: '2026-12-17',
 };

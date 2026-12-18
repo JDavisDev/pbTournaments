@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { HelpButton } from '@/components/Help';
+import { AppBadges, hasAppLinks } from '@/components/AppBadges';
 import { AppHeader } from '@/components/AppHeader';
 import { KeyboardShortcuts, ShortcutsLink } from '@/components/KeyboardShortcuts';
 import { BRAND } from '@/lib/brand';
@@ -11,6 +12,12 @@ export default function SiteLayout({ children }: LayoutProps<'/'>) {
       <KeyboardShortcuts />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
       <footer className="border-t border-border">
+        {hasAppLinks && (
+          <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 pt-6">
+            <p className="font-display text-xl font-bold uppercase">Get the app</p>
+            <AppBadges />
+          </div>
+        )}
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-6 text-sm text-muted">
           <p>
             {BRAND.name} © {BRAND.since} {BRAND.owner}. All rights reserved.

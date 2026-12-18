@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AddToCalendar } from '@/components/AddToCalendar';
+import { AppBadges, hasAppLinks } from '@/components/AppBadges';
 import { MatchAlerts } from '@/components/MatchAlerts';
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Modal, Spinner, Textarea } from '@/components/ui';
 import { getCancelledTournament, getEvents, getRegistration, postPartnerListing, setEntryPartner, withdrawRegistration } from '@/lib/api';
@@ -241,6 +242,12 @@ export function RegistrationDone() {
       {paid && (
         <div className="mt-5">
           <MatchAlerts next={`/t/${reg.tournament_id}/register/done?r=${reg.id}`} />
+        </div>
+      )}
+      {paid && hasAppLinks && (
+        <div className="mt-5 flex flex-col gap-3">
+          <p className="font-medium">Your court, your matches and your scores, in the app.</p>
+          <AppBadges />
         </div>
       )}
       <Link href={`/t/${reg.tournament_id}`} className="mt-5 inline-block text-accent hover:underline">
