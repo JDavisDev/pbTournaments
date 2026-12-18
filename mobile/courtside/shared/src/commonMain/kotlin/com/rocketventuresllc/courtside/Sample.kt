@@ -106,11 +106,16 @@ object Sample {
 
     fun tournament(id: String) = tournaments.firstOrNull { it.id == id } ?: tournaments.first()
 
-    fun divisions(tournamentId: String): List<Division> = if (tournamentId != LIVE) listOf(
-        Division("$tournamentId-a", "Men's 3.5"),
-        Division("$tournamentId-b", "Mixed 3.5"),
-        Division("$tournamentId-c", "Women's 4.0"),
-    ) else listOf(
+    fun divisions(tournamentId: String): List<Division> = if (tournamentId != LIVE) {
+        // Published start times, in UTC like the server's.
+        val day = tournament(tournamentId).startsOn
+        val published = TimesPublished("${day}T00:00:00Z")
+        listOf(
+            Division("$tournamentId-a", "Men's 3.5", notBefore = "${day}T15:00:00Z", tournament = published),
+            Division("$tournamentId-b", "Mixed 3.5", notBefore = "${day}T17:30:00Z", tournament = published),
+            Division("$tournamentId-c", "Women's 4.0", notBefore = "${day}T20:00:00Z", tournament = published),
+        )
+    } else listOf(
         Division(MENS, "Men's 3.5", startedAt = ago(95)),
         Division(MIXED, "Mixed 3.5", startedAt = ago(70)),
         Division(WOMENS, "Women's 4.0", startedAt = ago(40)),

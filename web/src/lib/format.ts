@@ -178,7 +178,7 @@ export function podium(bracket: MatchDetails[]): Podium | null {
   return { gold: final.winner_team_id, silver: loser(final), bronze };
 }
 
-/** "Bo3 to 15" style shorthand for a round's format. */
+/** "Bo3 to 15, win by 2, cap 17" style shorthand for a round's format. */
 export function shortFormat(f: {
   games_to: number;
   best_of: number;
@@ -186,7 +186,8 @@ export function shortFormat(f: {
   team_games?: TeamGame[] | null;
   tiebreaker_to?: number | null;
 }) {
-  const cap = !f.point_cap ? '' : f.point_cap === f.games_to ? ' (win by 1)' : ` (cap ${f.point_cap})`;
+  // Always say how a game is won: a cap at the game score is win by 1.
+  const cap = f.point_cap && f.point_cap === f.games_to ? ', win by 1' : `, win by 2${f.point_cap ? `, cap ${f.point_cap}` : ''}`;
   if (f.team_games?.length) {
     const games = f.team_games.map((_, i) => teamGameShort(f.team_games!, i)).join(', ');
     return `${games} to ${f.games_to}${cap}${f.tiebreaker_to ? `, tiebreaker to ${f.tiebreaker_to}` : ''}`;

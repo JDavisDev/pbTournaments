@@ -97,6 +97,7 @@ fun TournamentScreen(id: String, name: String, nav: Navigator) {
             val t = d.tournament
             item { Header(t) }
             t.announcement?.takeIf { it.isNotBlank() }?.let { item { Announcement(it) } }
+            d.divisions.filter { it.activeAlert != null }.sortedByDescending { it.alertAt }.forEach { item { DivisionAlertCard(it) } }
             item { Actions(t, d.divisions) { path -> runCatching { uri.openUri(siteUrl(path)) } } }
 
             // Tournament day, for players with a team here: check in with the QR code at the desk.
@@ -222,7 +223,7 @@ private fun LiveCourtsButton(playing: Int, waiting: Int, onOpen: () -> Unit) {
 
 @Composable
 private fun DivisionRow(d: Division, onOpen: () -> Unit) {
-    ListRow(d.name, onClick = onOpen, trailing = {
+    ListRow(d.name, subtitle = d.startLabel, onClick = onOpen, trailing = {
         when {
             d.finalizedAt != null -> StatusText("Final")
             d.startedAt != null -> StatusText("Playing", Tone.Live)

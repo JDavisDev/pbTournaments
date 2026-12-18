@@ -367,3 +367,16 @@ fun PollWhileVisible(vararg keys: Any?, everyMs: Long, load: suspend () -> Unit)
         }
     }
 }
+
+/** The desk's alert to a division, while it's up: the division, the words and when. */
+@Composable
+fun DivisionAlertCard(d: Division) {
+    val alert = d.activeAlert ?: return
+    PaddedPanel(color = MaterialTheme.colorScheme.liveSoft, spacing = 4.dp) {
+        Text(d.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.live, fontWeight = FontWeight.SemiBold)
+        Text(alert, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        formatTimeOf(d.alertAt)?.let {
+            Text("From the desk · $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

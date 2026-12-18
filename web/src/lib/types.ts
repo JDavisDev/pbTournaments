@@ -894,6 +894,9 @@ export interface TournamentEvent {
   started_at: string | null;
   /** When a director marked the results final (finalize_event): scores are locked and it can go to DUPR. */
   finalized_at: string | null;
+  /** The desk's latest alert to the division (send_division_alert), shown for ALERT_MINUTES after alert_at. */
+  alert: string | null;
+  alert_at: string | null;
   gender: 'open' | 'mens' | 'womens' | 'mixed';
   min_age: number | null;
   max_age: number | null;

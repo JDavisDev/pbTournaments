@@ -73,6 +73,10 @@ fun DivisionScreen(tournamentId: String, division: Division, nav: Navigator) {
 
     DetailScreen(division.name, onBack = nav::back) { frame ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(frame), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (division.activeAlert != null) item { DivisionAlertCard(division) }
+            division.startLabel?.let { start ->
+                item { Text(start, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+            }
             item { Segmented(listOf("Standings", "Matches"), view, onSelect = { view = it }, Modifier.padding(bottom = 8.dp)) }
             error?.let { item { ErrorBanner(it) } }
             val d = data

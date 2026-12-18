@@ -28,6 +28,22 @@ Players choose how they hear about match day on their profile (website or app), 
 - The desk's messages go by email (texting off); players who want alerts for them get one too, and those who turned the desk's email off skip the email when an alert went to a phone.
 - `private.skip_disabled_texts` does the routing as each message is queued.
 
+### Division alerts
+
+Directors can send a short alert to one or more divisions ("Please come to the
+tournament desk") with **Alert players**, in the tournament header or on a
+division's page, during play. It's queued as a text of kind `division_alert`,
+so each player gets it as an alert on their phone (app or Home Screen
+website), as a text only with texting on and no phone for alerts, and never as
+an email. It follows the "messages from the desk" alert setting. It also shows
+under the announcement on the tournament's pages and in the app for 30 minutes
+(`events.alert`, `alert_at`); directors can clear it.
+
+To stay quiet, `send_division_alert` keeps alerts to 140 characters, sends one
+per player however many of their divisions were chosen, and allows each
+division one alert every 2 minutes. Each alert replaces the last on the phone
+(same notification tag).
+
 ### Sending the outbox
 
 The database calls the sender every 30 seconds when messages are waiting (pg_cron + pg_net, `private.send_outbox`). It's off until two secrets are in Supabase's Vault (SQL Editor):

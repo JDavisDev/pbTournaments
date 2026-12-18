@@ -184,7 +184,29 @@ data class Division(
     @SerialName("finalized_at") val finalizedAt: String? = null,
     /** A team division: the games of each match. Empty otherwise. */
     @SerialName("team_games") val teamGames: List<String> = emptyList(),
-)
+    /** The planned start; players see it only once the tournament's times are published. */
+    @SerialName("not_before") val notBefore: String? = null,
+    /** Its tournament's publish date for start times (embedded by divisions()). */
+    val tournament: TimesPublished? = null,
+    /** The desk's latest alert to the division (send_division_alert). */
+    val alert: String? = null,
+    @SerialName("alert_at") val alertAt: String? = null,
+) {
+    /** The alert while it's up: 30 minutes, as on the website. */
+    val activeAlert: String?
+        get() = alert?.takeIf { minutesSince(alertAt)?.let { it < 30 } == true }
+
+    /** "Starts 9:00 AM" (or with the day, when it isn't today): published and not started yet, else null. */
+    val startLabel: String?
+        get() {
+            if (tournament?.publishedAt == null || startedAt != null || finalizedAt != null) return null
+            val time = formatTimeOf(notBefore) ?: return null
+            return if (localDateOf(notBefore) == localToday()) "Starts $time" else "Starts ${formatDay(notBefore!!)} at $time"
+        }
+}
+
+@Serializable
+data class TimesPublished(@SerialName("times_published_at") val publishedAt: String? = null)
 
 /** A court and what's on it now (the court_board view). */
 @Serializable
@@ -310,7 +332,7 @@ suspend fun tournament(id: String): TournamentInfo =
     if (sampleData) Sample.tournament(id) else supabase.from("tournaments").select { filter { eq("id", id) } }.decodeSingle()
 
 suspend fun divisions(tournamentId: String): List<Division> =
-    if (sampleData) Sample.divisions(tournamentId) else supabase.from("events").select {
+    if (sampleData) Sample.divisions(tournamentId) else supabase.from("events").select(Columns.raw("*, tournament:tournaments(times_published_at)")) {
         filter { eq("tournament_id", tournamentId) }
         order("sort_order", Order.ASCENDING)
     }.decodeList()

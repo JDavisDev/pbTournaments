@@ -33,8 +33,8 @@ async function load(id: string) {
     getMatches(id),
     getCourtBoard(id),
   ]);
-  // Simple tournaments send no texts, so players watch the line here.
-  const queue = tournament.simple && tournament.status === 'live' ? await getQueue(id) : [];
+  // The line under On court: who plays next (the TV board shows only the courts).
+  const queue = tournament.status === 'live' ? await getQueue(id) : [];
   return { tournament, events, teams, matches, courts, queue };
 }
 
@@ -331,7 +331,7 @@ export function Overview({ params }: { params: Promise<{ id: string }> }) {
             <section className="flex flex-col gap-3">
               <h2 className="text-2xl">Up next</h2>
               <ol className="flex flex-col divide-y divide-border rounded-2xl border border-border">
-                {queue.slice(0, 8).map((q) => (
+                {queue.slice(0, 10).map((q) => (
                   <li key={q.match_id} className="flex gap-3 px-4 py-3">
                     <span className="tnum w-6 shrink-0 font-display text-xl font-bold">{q.queue_rank}</span>
                     <span className="min-w-0">
@@ -345,7 +345,7 @@ export function Overview({ params }: { params: Promise<{ id: string }> }) {
                   </li>
                 ))}
               </ol>
-              {queue.length > 8 && <p className="text-sm text-muted">{queue.length - 8} more after these.</p>}
+              {queue.length > 10 && <p className="text-sm text-muted">{queue.length - 10} more after these.</p>}
             </section>
           )}
           {tournament.details && (

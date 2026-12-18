@@ -300,6 +300,12 @@ const ops: Record<string, Op> = {
         startTimes,
       ])
     ).n,
+  sendDivisionAlert: async (tx, id: string, events: string[], body: string) =>
+    (await one<{ n: number }>(tx, 'select public.send_division_alert($1, $2, $3) as n', [id, events, body])).n,
+  clearDivisionAlert: async (tx, eventId: string) => {
+    await one(tx, 'select public.clear_division_alert($1)', [eventId]);
+    return null;
+  },
   getPartnerList: async (tx, id: string) => (await one<{ r: unknown }>(tx, 'select public.partner_list($1) as r', [id])).r,
   postPartnerListing: async (tx, eventId: string, post: unknown) =>
     (await one<{ r: unknown }>(tx, 'select public.post_partner_listing($1, $2::jsonb) as r', [eventId, JSON.stringify(post)])).r,

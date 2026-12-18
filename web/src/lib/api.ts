@@ -124,6 +124,8 @@ export const {
   updatePlayer,
   sendMessage,
   sendDivisionMessage,
+  sendDivisionAlert,
+  clearDivisionAlert,
   getDivisionEligibility,
   importDuprRatings,
   getTournamentFinance,

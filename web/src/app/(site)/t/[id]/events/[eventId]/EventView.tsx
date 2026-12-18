@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
 import { Bracket } from '@/components/Bracket';
 import { ConnectNotice } from '@/components/ConnectNotice';
-import { DivisionStatus, divisionState } from '@/components/DivisionStatus';
+import { DivisionStatus, dayHeading, divisionState } from '@/components/DivisionStatus';
+import { AlertButton } from '@/components/DivisionAlert';
 import { FinalizeDivision } from '@/components/FinalizeDivision';
 import { Icon } from '@/components/Icon';
 import { MatchActionsDialog, QueuedMatchDialog } from '@/components/desk/MatchActionsDialog';
@@ -44,7 +45,7 @@ import {
   swapPoolTeams,
 } from '@/lib/api';
 import { describeDivision } from '@/lib/eligibility';
-import { advanceRule, bracketSeeds, formatSummary, formatTime, isPlayable, podium, poolName, shortFormat, wasPlayed } from '@/lib/format';
+import { advanceRule, bracketSeeds, formatSummary, formatTime, isPlayable, podium, poolName, shortFormat, toZonedInput, wasPlayed } from '@/lib/format';
 import { useAction, useLiveTournament, useLoad, useNow, useStaffAccess } from '@/lib/hooks';
 import { rulesOf } from '@/lib/scoring';
 import { isTeamMatch } from '@/lib/teamPlay';
@@ -234,9 +235,20 @@ export function EventView({ params }: { params: Promise<{ id: string; eventId: s
           <p className="text-muted">
             {describeDivision(event)} · {formatSummary(event)}
           </p>
+          {/* The start time: players see it once the director publishes times; directors see the plan before that. */}
+          {!event.started_at && event.not_before && (data.tournament.times_published_at || isDirector) && (
+            <p className="mt-1 font-semibold">
+              Starts {dayHeading(toZonedInput(event.not_before, data.tournament.time_zone).slice(0, 10))} at{' '}
+              {formatTime(event.not_before, data.tournament.time_zone)}
+              {!data.tournament.times_published_at && <span className="font-normal text-muted"> · not published to players yet</span>}
+            </p>
+          )}
         </div>
         {isDirector && (
-          <div className="flex flex-wrap gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            {data.tournament.status === 'live' && !event.finalized_at && (
+              <AlertButton tournament={data.tournament} events={data.events} division={event} onSent={reload} />
+            )}
             <a href={`/print/${id}?event=${eventId}`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-muted underline hover:text-text">
               Print sheets
             </a>

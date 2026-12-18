@@ -102,6 +102,9 @@ private val ColorScheme.isDark get() = background.luminance() < 0.5f
 val ColorScheme.live: Color get() = if (isDark) Color(0xFF43B97A) else Color(0xFF1D6B44)
 
 /** Text and icons on the brand green. */
+/** A soft green behind the desk's alerts (the website's --live-soft). */
+val ColorScheme.liveSoft: Color get() = if (isDark) Color(0xFF0F2A1C) else Color(0xFFE3F1E9)
+
 val ColorScheme.onLive: Color get() = if (isDark) Color(0xFF00210F) else Color(0xFFFFFFFF)
 
 /** Buttons are pills, as on the website. */

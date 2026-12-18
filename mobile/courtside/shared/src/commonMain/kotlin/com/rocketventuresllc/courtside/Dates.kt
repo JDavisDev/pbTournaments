@@ -88,7 +88,14 @@ fun isTournamentDay(startsOn: String): Boolean {
 @OptIn(ExperimentalTime::class)
 fun formatClock(epochMs: Long): String {
     val five = 5 * 60_000L
-    val t = Instant.fromEpochMilliseconds((epochMs + five / 2) / five * five).toLocalDateTime(zone)
+    return clockText(Instant.fromEpochMilliseconds((epochMs + five / 2) / five * five).toLocalDateTime(zone))
+}
+
+/** A server timestamp as the phone's clock time, as it is: "9:00 AM". */
+@OptIn(ExperimentalTime::class)
+fun formatTimeOf(value: String?): String? = parseInstant(value)?.let { clockText(it.toLocalDateTime(zone)) }
+
+private fun clockText(t: kotlinx.datetime.LocalDateTime): String {
     val hour = if (t.hour % 12 == 0) 12 else t.hour % 12
     return "$hour:${t.minute.toString().padStart(2, '0')} ${if (t.hour < 12) "AM" else "PM"}"
 }

@@ -797,6 +797,11 @@ export const sendDivisionMessage = (
     p_start_times: startTimes,
   });
 
+/** Staff: a short alert to everyone in these divisions, on their phones and the division's pages. Returns the players alerted. */
+export const sendDivisionAlert = (tournamentId: string, eventIds: string[], body: string) =>
+  rpc<number>('send_division_alert', { p_tournament: tournamentId, p_events: eventIds, p_body: body });
+export const clearDivisionAlert = (eventId: string) => rpc<null>('clear_division_alert', { p_event: eventId });
+
 export const sendMessage = (
   tournamentId: string,
   scope: MessageScope,

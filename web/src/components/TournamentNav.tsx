@@ -10,6 +10,7 @@ import { useAction, useLiveTournament, useLoad, useNow, useSession, useStaffAcce
 import { isBackendConfigured, isDemoMode } from '@/lib/config';
 import { setViewMode, type ViewMode } from '@/lib/viewMode';
 import { AnnounceButton, Announcement } from './Announcement';
+import { AlertButton, DivisionAlerts } from './DivisionAlert';
 import { DemoClock } from './DemoTools';
 import { useMyTeam } from './MatchDay';
 import { ShareDialog } from './ShareDialog';
@@ -203,6 +204,12 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
           <Announcement tournament={t} editable={!!staff.data} onChanged={tournament.reload} />
         </div>
       )}
+      {/* The desk's alerts to divisions, for half an hour (components/DivisionAlert). */}
+      {!cancelled && (
+        <div className="mb-6 empty:hidden">
+          <DivisionAlerts events={events} now={now} timeZone={t.time_zone} editable={!!staff.data} onChanged={tournament.reload} />
+        </div>
+      )}
       <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${compact ? 'max-sm:hidden' : ''}`}>
         <Badge tone={tournamentStatusTone[t.status]}>
           {t.simple && t.status === 'registration' ? 'Upcoming' : tournamentStatusText[t.status]}
@@ -223,6 +230,7 @@ export function TournamentNav({ params }: { params: Promise<{ id: string }> }) {
         <h1 className={compact ? 'min-w-0 text-2xl max-sm:truncate sm:text-6xl' : 'text-5xl sm:text-6xl'}>{t.name}</h1>
         <div className="flex shrink-0 gap-2">
           {staff.data && !t.announcement && <AnnounceButton tournament={t} onChanged={tournament.reload} labelClass={label} />}
+          {staff.data && t.status === 'live' && <AlertButton tournament={t} events={events} onSent={tournament.reload} labelClass={label} />}
           {!staff.data && t.contact_email && !t.is_demo && (
             <a
               href={`mailto:${t.contact_email}?subject=${encodeURIComponent(`Question about ${t.name}`)}`}
