@@ -91,7 +91,7 @@ export function entryProblem(e: Division, startsOn: string, p: PlayerFacts): str
     if (age < (e.min_age ?? 0) || age > (e.max_age ?? 200)) return `is for ages ${ageText(e)}`;
   }
 
-  if (e.require_dupr_id && !p.dupr_id.trim()) return 'needs your DUPR ID';
+  if (e.require_dupr_id && !p.dupr_id.trim()) return 'needs a connected DUPR account';
 
   if (e.skill_rule !== 'open') {
     let rating = num(e.kind === 'singles' ? p.dupr_singles : p.dupr_doubles);

@@ -16,6 +16,7 @@ import { Captcha } from '@/lib/captcha';
 import { logInPlayer, logOut, saveProfile, signUpPlayer, useProfile, type PlayerProfile } from '@/lib/profile';
 import { setViewMode } from '@/lib/viewMode';
 import { ConnectNotice } from '@/components/ConnectNotice';
+import { DuprSection } from '@/components/ConnectDupr';
 import { EmailCode } from '@/components/EmailCode';
 import { MatchAlerts } from '@/components/MatchAlerts';
 import { NotificationSettings } from '@/components/NotificationSettings';
@@ -66,6 +67,7 @@ export function ProfileForm() {
         <MyRegistrations />
         {/* Keyed so a fake player from the Test menu shows up here too. */}
         <Details key={session.id} user={session} saved={profile} home={home} />
+        <DuprSection />
         <MatchAlerts />
         <NotificationSettings />
         <MyTournaments />
@@ -300,6 +302,18 @@ function Details({ user, saved, home }: { user: AuthUser; saved: PlayerProfile |
             <Input type="email" disabled value={user.email ?? ''} />
           </Field>
         </PersonFields>
+        <Field label="Self rating" hint="Your own estimate, not official. Used only where a division accepts self-ratings.">
+          <Input
+            type="number"
+            step="any"
+            min="1"
+            max="6"
+            inputMode="decimal"
+            placeholder="e.g. 3.5"
+            value={p.self_rating}
+            onChange={(e) => setP({ ...p, self_rating: e.target.value })}
+          />
+        </Field>
       </Card>
       <ErrorText>{error}</ErrorText>
       <Button variant="primary" type="submit" className="h-14 text-base" disabled={busy}>

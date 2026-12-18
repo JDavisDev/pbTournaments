@@ -6,6 +6,7 @@ import {
   addPair,
   asRole,
   checkIn,
+  connectDupr,
   createDb,
   createLiveTournament,
   generate,
@@ -50,30 +51,29 @@ describe('registration rules', () => {
     return { tournamentId, eventId, register };
   }
 
-  it('requires a DUPR ID only where a division asks for it, and checks its format', async () => {
+  it('needs a DUPR connection only where a division asks for it, and never takes a typed DUPR ID', async () => {
     const optional = await openEvent({});
-    await optional.register({ dupr_doubles: 3.2, dupr_id: null });
+    await optional.register({ self_rating: 3.0, dupr_id: null });
 
     const { register } = await openEvent({ require_dupr_id: true });
-    await expect(register({ dupr_doubles: 3.2, dupr_id: null })).rejects.toThrow(/needs your DUPR ID/);
-    await expect(register({ dupr_doubles: 3.2, dupr_id: '  ' })).rejects.toThrow(/needs your DUPR ID/);
-    await expect(register({ dupr_doubles: 3.2, dupr_id: 'no way!' })).rejects.toThrow(/letters and numbers/);
-    await register({ dupr_doubles: 3.2, dupr_id: '7k2qxw' });
-    expect((await one(db, 'select dupr_id from public.players where last_name = $1 and dupr_id is not null', ['Ray'])).dupr_id).toBe('7K2QXW');
+    await expect(register({ self_rating: 3.0, dupr_id: '7K2QXW', dupr_doubles: 3.2 })).rejects.toThrow(/needs a DUPR account/);
+    await connectDupr(db, await signInAs(db, 'ray@x.test'), '7k2qxw', { doubles: 3.2 });
+    await register({ email: 'ray@x.test', dupr_id: 'TYPED1' });
+    expect((await one(db, 'select dupr_id from public.players where email = $1 and user_id is null', ['ray@x.test'])).dupr_id).toBe('7K2QXW');
   });
 
   it('lets players just over the cap in with a tolerance', async () => {
     const strict = await openEvent({});
-    await expect(strict.register({ dupr_doubles: 4.1 })).rejects.toThrow(/rated under 4/);
+    await expect(strict.register({ self_rating: 4.1 })).rejects.toThrow(/rated under 4/);
     const lenient = await openEvent({ rating_tolerance: 0.25 });
-    await lenient.register({ dupr_doubles: 4.1 });
-    await expect(lenient.register({ dupr_doubles: 4.3 })).rejects.toThrow(/rated under 4.25/);
+    await lenient.register({ self_rating: 4.1 });
+    await expect(lenient.register({ self_rating: 4.3 })).rejects.toThrow(/rated under 4.25/);
   });
 
   it('limits how far a player may play up', async () => {
     const { register } = await openEvent({ skill_rule: 'only', allow_play_up: true, play_up_limit: 0.5 });
-    await register({ dupr_doubles: 3.1 });
-    await expect(register({ dupr_doubles: 2.8 })).rejects.toThrow(/3.0 and up play up|3.00 and up play up/);
+    await register({ self_rating: 3.1 });
+    await expect(register({ self_rating: 2.8 })).rejects.toThrow(/3.0 and up play up|3.00 and up play up/);
   });
 });
 

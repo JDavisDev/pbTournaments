@@ -1,0 +1,155 @@
+'use client';
+
+// Connecting DUPR: DUPR's own login in a dialog. Only this makes a rating
+// official: DUPR doesn't allow typed DUPR IDs.
+import { useEffect, useState, type ReactNode } from 'react';
+import { disconnectMyDupr, getMyDupr } from '@/lib/api';
+import { connectDupr, duprLogin, loginTokens } from '@/lib/duprLink';
+import { useAction, useLoad } from '@/lib/hooks';
+import { reloadProfile } from '@/lib/profile';
+import type { DuprLink } from '@/lib/types';
+import { Badge, Button, ErrorText, Modal, Spinner } from './ui';
+
+/** A DUPR rating as DUPR shows it (3.825), or NR for none yet. */
+export const duprRating = (v: string | number | null) => (v === null || v === '' ? 'NR' : Number(v).toFixed(3));
+
+/** Opens DUPR's login; once the player logs in, connects that account. */
+export function ConnectDuprButton({
+  onConnected,
+  variant = 'primary',
+  size = 'md',
+  children = 'Connect DUPR',
+}: {
+  onConnected: (link: DuprLink) => void;
+  variant?: 'primary' | 'secondary';
+  size?: 'sm' | 'md';
+  children?: ReactNode;
+}) {
+  const [frame, setFrame] = useState<{ url: string; origin: string } | null>(null);
+  const { busy, error, setError, run } = useAction();
+
+  useEffect(() => {
+    if (!frame) return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== frame.origin) return;
+      const tokens = loginTokens(e.data);
+      if (!tokens) return;
+      setFrame(null);
+      run(async () => {
+        const link = await connectDupr(tokens);
+        await reloadProfile().catch(() => null);
+        onConnected(link);
+      });
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [frame, run, onConnected]);
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant={variant}
+        size={size}
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            const login = await duprLogin();
+            if (!login.available || !login.url || !login.origin) {
+              return setError('Connecting DUPR isn’t available on this site yet.');
+            }
+            setFrame({ url: login.url, origin: login.origin });
+          })
+        }
+      >
+        {busy ? 'Connecting…' : children}
+      </Button>
+      <ErrorText>{error}</ErrorText>
+      <Modal open={!!frame} onClose={() => setFrame(null)} title="Connect DUPR">
+        {frame && (
+          <iframe
+            src={frame.url}
+            title="DUPR login"
+            allow="payment"
+            className="h-[min(40rem,72dvh)] w-full rounded-xl border-0 bg-white"
+          />
+        )}
+      </Modal>
+    </>
+  );
+}
+
+/** The profile's DUPR section: the official rating once connected, or a way to connect. */
+export function DuprSection() {
+  const link = useLoad(() => getMyDupr(), []);
+  const { busy, error, run } = useAction();
+  const [confirming, setConfirming] = useState(false);
+  const reload = () => link.reload();
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-3xl">DUPR</h2>
+      {link.error ? (
+        <ErrorText>{link.error}</ErrorText>
+      ) : link.data === undefined ? (
+        <Spinner />
+      ) : link.data === null ? (
+        <>
+          <p className="text-muted">
+            Connect your DUPR account to show your official rating. You only need it for tournaments that require DUPR.
+          </p>
+          <div className="self-start">
+            <ConnectDuprButton onConnected={reload} />
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col gap-4 rounded-2xl bg-surface-2 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm text-muted">DUPR ID</p>
+              <p className="font-mono text-lg font-semibold">{link.data.dupr_id}</p>
+            </div>
+            <Badge tone="live">Connected</Badge>
+          </div>
+          <dl className="grid grid-cols-2 gap-3">
+            <div>
+              <dt className="text-sm text-muted">Doubles</dt>
+              <dd className="text-3xl font-semibold tabular-nums">{duprRating(link.data.doubles)}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted">Singles</dt>
+              <dd className="text-3xl font-semibold tabular-nums">{duprRating(link.data.singles)}</dd>
+            </div>
+          </dl>
+          <p className="text-sm text-muted">Official DUPR ratings, updated {new Date(link.data.checked_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.</p>
+          {!link.data.rated_play && (
+            <p className="rounded-lg bg-late-soft px-3 py-2 text-sm text-late">
+              DUPR has restricted your account from rated play, so you can’t enter divisions that require DUPR.
+            </p>
+          )}
+          <ErrorText>{error}</ErrorText>
+          {confirming ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm">Disconnect DUPR from this account?</span>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={busy}
+                onClick={() => run(async () => (await disconnectMyDupr(), await reloadProfile().catch(() => null)), () => (setConfirming(false), reload()))}
+              >
+                Disconnect
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
+                Keep
+              </Button>
+            </div>
+          ) : (
+            <Button size="sm" variant="ghost" className="self-start" onClick={() => setConfirming(true)}>
+              Disconnect DUPR
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -92,6 +92,12 @@ export async function saveProfile(profile: PlayerProfile) {
   publish({ userId: user.id, profile: await saveMyProfile(profile) });
 }
 
+/** Loads the signed-in account's profile again, e.g. after DUPR changed its rating. */
+export async function reloadProfile() {
+  const user = await auth.current();
+  if (user) publish({ userId: user.id, profile: await getMyProfile() });
+}
+
 /** Creates the account. 'confirm-email' when the address has to be confirmed before logging in. */
 export async function signUpPlayer(profile: PlayerProfile, password: string) {
   const result = await auth.signUp(profile.email.trim().toLowerCase(), password, profile);
@@ -130,10 +136,10 @@ export async function becomeFakePlayer(current: PlayerProfile | null | undefined
       sms_opt_in: true,
       gender: pick(['male', 'female']),
       birth_date: '1985-06-15',
-      dupr_doubles: '3.500',
-      dupr_singles: '3.500',
-      self_rating: '',
-      dupr_id: `T${n}X`,
+      dupr_doubles: '',
+      dupr_singles: '',
+      self_rating: '3.5',
+      dupr_id: '',
     },
     TEST_PASSWORD,
   );

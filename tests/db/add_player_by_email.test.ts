@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type Db, actAs, addEvent, asRole, createDb, createLiveTournament, one, rows, signInAs } from './harness';
+import { type Db, actAs, addEvent, asRole, connectDupr, createDb, createLiveTournament, one, rows, signInAs } from './harness';
 
 let db: Db;
 beforeEach(async () => {
@@ -20,9 +20,15 @@ async function account(email: string, first = 'Pat') {
   await signInAs(db, email);
   await asRole(db, 'authenticated', () =>
     db.query('select public.save_my_profile($1::jsonb)', [
-      JSON.stringify({ first_name: first, last_name: 'Lee', phone: '+15550001111', gender: 'male', birth_date: '1960-04-02', dupr_doubles: 3.6 }),
+      JSON.stringify({ first_name: first, last_name: 'Lee', phone: '+15550001111', gender: 'male', birth_date: '1960-04-02' }),
     ]),
   );
+}
+
+/** A player with a profile who connected DUPR. */
+async function connected(email: string, first = 'Pat') {
+  await account(email, first);
+  await connectDupr(db, await signInAs(db, email), 'PL3600', { doubles: 3.6 });
 }
 
 const asDirector = async <T>(director: string, fn: () => Promise<T>) => {
@@ -39,11 +45,21 @@ const add = (director: string, t: string, email: string, entries: unknown[], opt
 describe('adding a player by email', () => {
   it('finds an account by email, showing only a name and ratings', async () => {
     const { director, tournamentId } = await openTournament();
-    await account('pat@x.test');
+    await connected('pat@x.test');
     const found = await find(director, tournamentId, ' PAT@x.test ');
     expect(found).toMatchObject({ found: true, complete: true, first_name: 'Pat', last_name: 'Lee', dupr_doubles: 3.6 });
     expect(JSON.stringify(found)).not.toMatch(/1960|5550001111/);
     expect(await find(director, tournamentId, 'nobody@x.test')).toEqual({ found: false });
+  });
+
+  it('needs DUPR connected for a division that requires it', async () => {
+    const { director, tournamentId, singles } = await openTournament();
+    await db.query('update public.events set require_dupr_id = true where id = $1', [singles]);
+    await account('sam@x.test', 'Sam');
+    expect(await find(director, tournamentId, 'sam@x.test')).toMatchObject({ dupr_connected: false, dupr_doubles: null });
+    await expect(add(director, tournamentId, 'sam@x.test', [{ event_id: singles }])).rejects.toThrow(/hasn’t connected one/);
+    await connectDupr(db, await signInAs(db, 'sam@x.test'), 'SA3500');
+    await expect(add(director, tournamentId, 'sam@x.test', [{ event_id: singles }])).resolves.toMatchObject({ status: 'pending' });
   });
 
   it('is for directors only', async () => {
@@ -62,7 +78,7 @@ describe('adding a player by email', () => {
 
   it('registers them from their profile and emails a link to pay', async () => {
     const { director, tournamentId, singles } = await openTournament();
-    await account('pat@x.test');
+    await connected('pat@x.test');
     const r = await add(director, tournamentId, 'pat@x.test', [{ event_id: singles }]);
     expect(r).toMatchObject({ status: 'pending', amount_cents: 4000 });
 

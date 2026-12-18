@@ -1,12 +1,16 @@
 'use client';
 
-// One division's results for DUPR: who's missing a DUPR ID, and the file for
-// DUPR's club CSV import. Only final divisions have results here.
+// One division's results for DUPR: Send to DUPR (its API, on a site with DUPR
+// keys) or the file for DUPR's club CSV import, and who's missing a DUPR ID.
+// Only final divisions have results here.
 import Link from 'next/link';
+import { useState } from 'react';
 import { Badge, Button, Card, ErrorText } from '@/components/ui';
 import { markDuprExported } from '@/lib/api';
 import { downloadText, duprCsv } from '@/lib/dupr';
-import { useAction } from '@/lib/hooks';
+import { duprLogin, sendDivisionToDupr } from '@/lib/duprLink';
+import type { DuprSendResult } from '@/lib/duprUpload';
+import { useAction, useLoad } from '@/lib/hooks';
 import type { DuprResultRow, Tournament, TournamentEvent } from '@/lib/types';
 
 const slug = (s: string) => s.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
@@ -26,6 +30,9 @@ export function DivisionDupr({
   onChanged: () => void;
 }) {
   const action = useAction();
+  // Send to DUPR needs the site's DUPR keys; without them, the file.
+  const api = useLoad(() => duprLogin().then((l) => l.available).catch(() => false), []);
+  const [result, setResult] = useState<DuprSendResult | null>(null);
   const ready = rows.filter((r) => r.missing_ids.length === 0);
   const toSend = ready.filter((r) => !r.exported_at);
   const sent = rows.filter((r) => r.exported_at).length;
@@ -38,6 +45,12 @@ export function DivisionDupr({
       await action.run(() => markDuprExported(t.id, list.map((r) => r.match_id)), onChanged);
     }
   }
+
+  const send = () =>
+    action.run(async () => {
+      setResult(null);
+      setResult(await sendDivisionToDupr(t.id, event.id));
+    }, onChanged);
 
   return (
     <Card className="flex flex-col gap-3 p-4">
@@ -52,14 +65,25 @@ export function DivisionDupr({
         </div>
         {rows.length > 0 && (
           <div className="flex items-center gap-2">
-            {sent === rows.length ? (
+            {api.data && sent === rows.length ? (
+              <>
+                <Badge tone="live">All sent</Badge>
+                <Button variant="ghost" size="sm" disabled={action.busy} onClick={send}>
+                  Send corrections
+                </Button>
+              </>
+            ) : api.data ? (
+              <Button variant="primary" disabled={action.busy} onClick={send}>
+                {action.busy ? 'Sending…' : toSend.length ? `Send ${toSend.length} to DUPR` : 'Send to DUPR'}
+              </Button>
+            ) : sent === rows.length ? (
               <Badge tone="live">All sent</Badge>
             ) : (
               <Button variant="primary" disabled={action.busy || toSend.length === 0} onClick={() => download(toSend)}>
                 Download {toSend.length} for DUPR
               </Button>
             )}
-            {sent > 0 && (
+            {api.data === false && sent > 0 && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -75,15 +99,21 @@ export function DivisionDupr({
           </div>
         )}
       </div>
-      {missing.length > 0 && (
-        <p className="rounded-lg bg-called-soft px-3 py-2 text-sm text-called">
-          No DUPR ID: {missing.join(', ')}. Add them on the{' '}
-          <Link href={`/t/${t.id}/players`} className="font-semibold underline">
-            Players
-          </Link>{' '}
-          page.
-        </p>
-      )}
+      {result && <SendSummary result={result} />}
+      {missing.length > 0 &&
+        (api.data ? (
+          <p className="rounded-lg bg-called-soft px-3 py-2 text-sm text-called">
+            No DUPR ID: {missing.join(', ')}. Their matches can’t go to DUPR until they connect DUPR on their profile.
+          </p>
+        ) : (
+          <p className="rounded-lg bg-called-soft px-3 py-2 text-sm text-called">
+            No DUPR ID: {missing.join(', ')}. Add them on the{' '}
+            <Link href={`/t/${t.id}/players`} className="font-semibold underline">
+              Players
+            </Link>{' '}
+            page.
+          </p>
+        ))}
       {!t.location && (
         <p className="text-sm text-muted">
           DUPR needs the venue:{' '}
@@ -94,6 +124,47 @@ export function DivisionDupr({
         </p>
       )}
       <ErrorText>{action.error}</ErrorText>
+      {api.data && toSend.length > 0 && (
+        <button
+          type="button"
+          className="self-start text-sm text-muted underline underline-offset-4"
+          disabled={action.busy}
+          onClick={() => download(toSend)}
+        >
+          Or download the file for DUPR’s club import
+        </button>
+      )}
     </Card>
+  );
+}
+
+/** What Send to DUPR did. */
+function SendSummary({ result: r }: { result: DuprSendResult }) {
+  const done = [
+    r.sent && `${r.sent} sent`,
+    r.updated && `${r.updated} corrected`,
+    r.unchanged && `${r.unchanged} already in DUPR`,
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      <p className={r.failed.length ? '' : 'text-live'}>
+        {done.length ? done.join(' · ') : 'Nothing new to send'}
+        {r.failed.length > 0 && ` · ${r.failed.length} turned down`}
+      </p>
+      {[...r.failed.map((f) => ({ label: f.label, why: f.error })), ...r.skipped.map((s) => ({ label: s.label, why: s.reason }))].length > 0 && (
+        <ul className="flex flex-col gap-1 rounded-lg bg-late-soft px-3 py-2 text-late">
+          {r.failed.map((f, i) => (
+            <li key={`f${i}`}>
+              <span className="font-semibold">{f.label}:</span> {f.error}
+            </li>
+          ))}
+          {r.skipped.map((s, i) => (
+            <li key={`s${i}`}>
+              <span className="font-semibold">{s.label}:</span> {s.reason}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

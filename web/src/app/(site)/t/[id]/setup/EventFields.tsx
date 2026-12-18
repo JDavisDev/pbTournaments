@@ -169,6 +169,13 @@ export function DivisionFields({
         checked={form.dupr_rated}
         onChange={(v) => set('dupr_rated', v)}
       />
+      {form.dupr_rated && (
+        <Check
+          label="Players must connect a DUPR account to register"
+          checked={form.require_dupr_id}
+          onChange={(v) => set('require_dupr_id', v)}
+        />
+      )}
       {firstEventIncluded && (
         <Check
           label="Can be the event included in registration"

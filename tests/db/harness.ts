@@ -74,6 +74,18 @@ export async function signInAs(db: Db, email: string): Promise<string> {
   return id;
 }
 
+/** This login's DUPR connection, as the server saves it once DUPR confirms a DUPR login. */
+export async function connectDupr(
+  db: Db,
+  userId: string,
+  duprId: string,
+  { doubles = 3.5 as number | null, singles = null as number | null, entitlements = ['BASIC_L1'] } = {},
+) {
+  return (
+    await one(db, 'select public.dupr_save_link($1, $2, $3, $4, $5, $6) as link', [userId, duprId, doubles, singles, entitlements, 'token'])
+  ).link;
+}
+
 export async function createUser(db: Db): Promise<string> {
   return (await one<{ id: string }>(db, 'insert into auth.users default values returning id')).id;
 }

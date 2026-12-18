@@ -13,6 +13,7 @@ import {
   liveMatches,
   one,
   rows,
+  connectDupr,
   setClock, signInAs } from './harness';
 
 const START = new Date('2026-11-07T13:00:00Z');
@@ -39,7 +40,6 @@ interface Who {
   email: string;
   gender?: 'male' | 'female';
   birth_date?: string;
-  dupr_doubles?: number;
   self_rating?: number;
 }
 
@@ -59,9 +59,7 @@ async function register(
     sms_opt_in: true,
     gender: who.gender ?? null,
     birth_date: who.birth_date ?? null,
-    dupr_doubles: 'dupr_doubles' in who ? who.dupr_doubles : 3.5,
-    self_rating: who.self_rating ?? null,
-    dupr_id: Math.random().toString(36).slice(2, 8).toUpperCase(),
+    self_rating: 'self_rating' in who ? who.self_rating : 3.5,
   };
   return asRole(db, 'authenticated', async () =>
     (
@@ -305,24 +303,64 @@ describe('division rules', () => {
   it('applies skill rules: no playing down, playing up only when allowed', async () => {
     const only = await division({ skill_rule: 'only', skill_level: 3.5 });
     await expect(
-      register(only.tournamentId, { first: 'A', last: 'B', email: 'a@x.test', dupr_doubles: 4.02 }, partner(only.eventId)),
+      register(only.tournamentId, { first: 'A', last: 'B', email: 'a@x.test', self_rating: 4.02 }, partner(only.eventId)),
     ).rejects.toThrow(/rated under 4.0/);
     await expect(
-      register(only.tournamentId, { first: 'A', last: 'B', email: 'b@x.test', dupr_doubles: 3.2 }, partner(only.eventId)),
+      register(only.tournamentId, { first: 'A', last: 'B', email: 'b@x.test', self_rating: 3.2 }, partner(only.eventId)),
     ).rejects.toThrow(/rated 3.5 and up/);
     await expect(
-      register(only.tournamentId, { first: 'A', last: 'B', email: 'c@x.test', dupr_doubles: 3.99 }, partner(only.eventId)),
+      register(only.tournamentId, { first: 'A', last: 'B', email: 'c@x.test', self_rating: 3.99 }, partner(only.eventId)),
     ).resolves.toBeTruthy();
 
     const playUp = await division({ skill_rule: 'only', skill_level: 3.5, allow_play_up: true });
     await expect(
-      register(playUp.tournamentId, { first: 'A', last: 'B', email: 'd@x.test', dupr_doubles: 3.2 }, partner(playUp.eventId)),
+      register(playUp.tournamentId, { first: 'A', last: 'B', email: 'd@x.test', self_rating: 3.2 }, partner(playUp.eventId)),
     ).resolves.toBeTruthy();
 
     const dupr = await division({ skill_rule: 'and_under', skill_level: 3.0, rating_source: 'dupr' });
     await expect(
-      register(dupr.tournamentId, { first: 'A', last: 'B', email: 'e@x.test', dupr_doubles: null as never, self_rating: 2.5 }, partner(dupr.eventId)),
+      register(dupr.tournamentId, { first: 'A', last: 'B', email: 'e@x.test', self_rating: 2.5 }, partner(dupr.eventId)),
     ).rejects.toThrow(/needs your DUPR rating/);
+  });
+
+  it('takes DUPR from the DUPR connection, never the form, and requires it where a division says so', async () => {
+    const { tournamentId, eventId } = await division({ skill_rule: 'only', skill_level: 3.5, rating_source: 'dupr', require_dupr_id: true });
+    await expect(
+      register(tournamentId, { first: 'A', last: 'B', email: 'a@x.test' }, partner(eventId)),
+    ).rejects.toThrow(/Division needs a DUPR account/);
+
+    // A typed DUPR ID and rating count for nothing.
+    await signInAs(db, 'a@x.test');
+    await expect(
+      asRole(db, 'authenticated', () =>
+        db.query('select public.start_registration($1, $2::jsonb, $3::jsonb)', [
+          tournamentId,
+          JSON.stringify({ first_name: 'A', last_name: 'B', email: 'a@x.test', terms_accepted: true, dupr_id: 'TYPED1', dupr_doubles: 3.7 }),
+          JSON.stringify(partner(eventId)),
+        ]),
+      ),
+    ).rejects.toThrow(/needs a DUPR account/);
+
+    await connectDupr(db, await signInAs(db, 'a@x.test'), 'ab12cd', { doubles: 3.72 });
+    const r = await register(tournamentId, { first: 'A', last: 'B', email: 'a@x.test' }, partner(eventId));
+    const player = await one(
+      db,
+      `select p.dupr_id, p.dupr_doubles::float as doubles, p.dupr_verified_at is not null as verified
+       from public.registrations r join public.players p on p.id = r.player_id where r.id = $1`,
+      [r.registration_id],
+    );
+    expect(player).toEqual({ dupr_id: 'AB12CD', doubles: 3.72, verified: true });
+
+    // DUPR has restricted this one from rated play.
+    await connectDupr(db, await signInAs(db, 'c@x.test'), 'ZZ99ZZ', { doubles: 3.6, entitlements: [] });
+    await expect(register(tournamentId, { first: 'C', last: 'D', email: 'c@x.test' }, partner(eventId))).rejects.toThrow(/restricted/);
+  });
+
+  it('doesn’t need DUPR for a division that doesn’t require it', async () => {
+    const { tournamentId, eventId } = await division({ skill_rule: 'only', skill_level: 3.5 });
+    await expect(
+      register(tournamentId, { first: 'A', last: 'B', email: 'a@x.test', self_rating: 3.5 }, partner(eventId)),
+    ).resolves.toMatchObject({ status: 'pending' });
   });
 
   it('waitlists entries once an event fills up', async () => {

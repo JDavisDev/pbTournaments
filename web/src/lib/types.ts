@@ -254,6 +254,22 @@ export interface EventMerge {
   source_name: string;
 }
 
+/** get_my_dupr(): the DUPR account a player connected through DUPR's login. Ratings are official. */
+export interface DuprLink {
+  dupr_id: string;
+  doubles: string | null;
+  singles: string | null;
+  connected_at: string;
+  /** When ratings and entitlements were last fetched from DUPR. */
+  checked_at: string;
+  /** DUPR allows them organized, rated play (BASIC_L1). */
+  rated_play: boolean;
+  /** DUPR+ (PREMIUM_L1). */
+  premium: boolean;
+  /** Identity verified by DUPR (VERIFIED_L1). */
+  verified: boolean;
+}
+
 /** my_tournaments(): a tournament this account runs. */
 export interface MyTournament {
   id: string;
@@ -455,8 +471,9 @@ export interface RegistrationForm {
     sms_opt_in: boolean;
     gender: 'male' | 'female' | null;
     birth_date: string | null;
-    dupr_doubles: number | null;
-    dupr_singles: number | null;
+    /** Ignored: start_registration takes DUPR from the registering player's DUPR connection. */
+    dupr_doubles?: number | null;
+    dupr_singles?: number | null;
     self_rating: number | null;
     dupr_id?: string | null;
     discount_code?: string | null;

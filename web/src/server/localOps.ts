@@ -460,6 +460,8 @@ const ops: Record<string, Op> = {
   getMyProfile: async (tx) => mapProfile((await one<{ p: Row | null }>(tx, 'select public.get_my_profile() as p')).p),
   saveMyProfile: async (tx, profile: unknown) =>
     mapProfile((await one<{ p: Row | null }>(tx, 'select public.save_my_profile($1::jsonb) as p', [JSON.stringify(profile)])).p),
+  getMyDupr: async (tx) => (await one<{ d: unknown }>(tx, 'select public.get_my_dupr() as d')).d,
+  disconnectMyDupr: (tx) => tx.query('select public.disconnect_my_dupr()').then(() => null),
   getMyTournaments: (tx) => all(tx, 'select * from public.my_tournaments()'),
   getNotificationSettings: async (tx) => (await one<{ s: unknown }>(tx, 'select public.my_notification_settings() as s')).s,
   saveNotificationSettings: async (tx, settings: unknown) =>

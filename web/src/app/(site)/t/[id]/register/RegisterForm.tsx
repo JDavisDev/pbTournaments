@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { use, useEffect, useState } from 'react';
+import { ConnectDuprButton, duprRating } from '@/components/ConnectDupr';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { DivisionGroups } from '@/components/DivisionGroups';
 import { EmailCode } from '@/components/EmailCode';
@@ -10,6 +11,7 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Spinner } 
 import {
   checkDiscountCode,
   getEvents,
+  getMyDupr,
   postPartnerListing,
   getPartnerPaidEvents,
   getRegistrationAvailability,
@@ -19,6 +21,7 @@ import {
 } from '@/lib/api';
 import { isGuest } from '@/lib/auth';
 import { textingAvailable } from '@/lib/config';
+import { duprStale, syncMyDupr } from '@/lib/duprLink';
 import { describeDivision, entryProblem, type PlayerFacts } from '@/lib/eligibility';
 import { entryCost, formatMoney, formatTime, priceAt, priceSummary, registrationOpen } from '@/lib/format';
 import { useAction, useLoad, useNow, useSession, useStaffAccess } from '@/lib/hooks';
@@ -100,13 +103,17 @@ function Form({
   const [facts, setFacts] = useState<PlayerFacts>({
     gender: saved?.gender ?? '',
     birth_date: saved?.birth_date ?? '',
-    dupr_doubles: saved?.dupr_doubles ?? '',
-    dupr_singles: saved?.dupr_singles ?? '',
+    // DUPR comes from the player's DUPR connection (below), never typed.
+    dupr_doubles: '',
+    dupr_singles: '',
     self_rating: saved?.self_rating ?? '',
-    dupr_id: saved?.dupr_id ?? '',
+    dupr_id: '',
   });
   const [editing, setEditing] = useState(false);
   const session = useSession();
+  // The signed-in player's DUPR connection. Directors registering someone else don't use theirs.
+  const signedIn = !!session && !isGuest(session);
+  const dupr = useLoad(() => (signedIn && !isStaff ? getMyDupr() : Promise.resolve(null)), [signedIn, isStaff, session?.id]);
   const [chosen, setChosen] = useState<Record<string, Choice>>(() =>
     linkedEvent ? { [linkedEvent]: { partner_name: '', partner_email: '', pay_for_partner: false, list_me: false } } : {},
   );
@@ -178,30 +185,39 @@ function Form({
   const applied = discount && discount.price === price ? discount : null;
   const total = Math.max(0, price - (applied?.cents ?? 0));
   const needsWaiver = !!t.waiver_text?.trim();
+  // The DUPR connection counts for the email it belongs to, as start_registration checks.
+  const accountEmail = signedIn ? session?.email?.toLowerCase() ?? null : null;
+  const mine = !director && !!accountEmail && accountEmail === me.email.trim().toLowerCase();
+  const linked = mine ? (dupr.data ?? null) : null;
+  const withDupr: PlayerFacts = {
+    ...facts,
+    dupr_id: linked?.dupr_id ?? '',
+    dupr_doubles: linked?.doubles ?? '',
+    dupr_singles: linked?.singles ?? '',
+  };
   // A started division has its schedule: players can't join it; a director adds an alternate.
   const problems = Object.fromEntries(
-    events.map((e) => [e.id, e.started_at && !director ? 'has already started' : entryProblem(e, t.starts_on, facts)]),
+    events.map((e) => [e.id, e.started_at && !director ? 'has already started' : entryProblem(e, t.starts_on, withDupr)]),
   );
   // Only ask for what some event needs.
   const needsAge = events.some((e) => e.min_age !== null || e.max_age !== null);
   const needsRating = events.some((e) => e.skill_rule !== 'open');
-  const hasSingles = events.some((e) => e.kind === 'singles' && e.skill_rule !== 'open');
   const needsGender = events.some((e) => e.gender !== 'open');
-  const needsDuprId = events.some((e) => e.require_dupr_id);
+  const needsDupr = events.some((e) => e.require_dupr_id);
+  const linkedRated = !!linked && (linked.doubles !== null || linked.singles !== null);
   // With everything on file, the details fold away to a line. They open again
   // if a chosen event needs something more, like a rating.
   const onFile =
     !!me.first_name.trim() &&
     !!me.last_name.trim() &&
     emailPattern.test(me.email.trim()) &&
-    (!needsDuprId || !!facts.dupr_id.trim()) &&
+    (!needsDupr || !!linked) &&
     (!needsGender || !!facts.gender) &&
     (!needsAge || !!facts.birth_date);
   const needsMore = picks.some(([eventId]) => problems[eventId]?.startsWith('needs'));
   // A confirmed email: signed in to that email's account (an emailed code does it, no password).
   // Not for directors registering someone, or practice tournaments (made-up emails).
   const needsVerify = !director && !t.is_demo;
-  const accountEmail = session && !isGuest(session) ? session.email?.toLowerCase() ?? null : null;
   const verified = !needsVerify || (!!accountEmail && accountEmail === me.email.trim().toLowerCase());
   const folded = !!saved && onFile && !editing && !needsMore && verified;
 
@@ -223,15 +239,14 @@ function Form({
         submit.run(async () => {
           const unanswered = questions.find((q) => q.required && q.kind === 'choices' && !(answers[q.id] as string[] | undefined)?.length);
           if (unanswered) throw new Error(`Please answer “${unanswered.label}”`);
+          // DUPR entitlements are good for a day: fetch them again first.
+          if (linked && duprStale(linked)) await syncMyDupr().then(() => dupr.reload()).catch(() => null);
           const reg = await startRegistration(id, {
             player: {
               ...me,
               gender: facts.gender || null,
               birth_date: facts.birth_date || null,
-              dupr_doubles: optionalNumber(facts.dupr_doubles),
-              dupr_singles: optionalNumber(facts.dupr_singles),
               self_rating: optionalNumber(facts.self_rating),
-              dupr_id: facts.dupr_id.trim() || null,
               discount_code: applied?.code ?? (code.trim() || null),
               waiver_accepted: needsWaiver ? waiverOk : undefined,
               terms_accepted: termsOk,
@@ -303,7 +318,7 @@ function Form({
               {me.first_name} {me.last_name}
             </p>
             <p className="truncate text-sm text-muted">
-              {needsVerify && <span className="font-medium text-live">Confirmed · </span>}{[me.email, me.phone, needsDuprId && facts.dupr_id && `DUPR ${facts.dupr_id}`].filter(Boolean).join(' · ')}</p>
+              {needsVerify && <span className="font-medium text-live">Confirmed · </span>}{[me.email, me.phone, linked && `DUPR ${linked.dupr_id}`].filter(Boolean).join(' · ')}</p>
           </div>
           <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(true)}>
             Change
@@ -371,74 +386,63 @@ function Form({
             </Field>
           )}
         </div>
-        {needsDuprId && (
-          <Field
-            label="DUPR ID"
-            hint="On your DUPR profile, under your name. We use it to check ratings and send your results to DUPR. No account yet? It’s free at dupr.com."
-          >
-            <Input
-              required
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="e.g. 7K2QXW"
-              value={facts.dupr_id}
-              onChange={(e) => setFacts({ ...facts, dupr_id: e.target.value.toUpperCase() })}
-            />
-          </Field>
+        {linked && (needsDupr || needsRating) && (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-surface px-4 py-3">
+            <div className="min-w-0">
+              <p className="font-medium">
+                DUPR <span className="font-mono">{linked.dupr_id}</span>
+              </p>
+              <p className="text-sm text-muted">
+                Doubles {duprRating(linked.doubles)} · Singles {duprRating(linked.singles)}
+              </p>
+            </div>
+            <Badge tone="live">Connected</Badge>
+          </div>
         )}
-        {needsRating && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="DUPR doubles">
-              <Input
-                type="number"
-                step="0.001"
-                min="1"
-                max="8"
-                inputMode="decimal"
-                value={facts.dupr_doubles}
-                onChange={(e) => setFacts({ ...facts, dupr_doubles: e.target.value })}
-              />
-            </Field>
-            {hasSingles ? (
-              <Field label="DUPR singles">
-                <Input
-                  type="number"
-                  step="0.001"
-                  min="1"
-                  max="8"
-                  inputMode="decimal"
-                  value={facts.dupr_singles}
-                  onChange={(e) => setFacts({ ...facts, dupr_singles: e.target.value })}
-                />
-              </Field>
+        {linked && needsDupr && !linked.rated_play && (
+          <p className="rounded-lg bg-late-soft px-3 py-2 text-sm text-late">
+            DUPR has restricted your account from rated play, so you can’t enter divisions that require DUPR.
+          </p>
+        )}
+        {!linked && needsDupr && (
+          <div className="flex flex-col items-start gap-2 rounded-xl bg-surface p-4">
+            <p className="font-medium">Some divisions here require DUPR</p>
+            {director ? (
+              <p className="text-sm text-muted">
+                For those, the player connects their own DUPR account and registers themselves. DUPR doesn’t allow entering
+                DUPR IDs for someone.
+              </p>
+            ) : mine ? (
+              <>
+                <p className="text-sm text-muted">Log in to DUPR to connect your account. No account yet? It’s free at dupr.com.</p>
+                <ConnectDuprButton size="sm" onConnected={() => dupr.reload()} />
+              </>
             ) : (
-              <Field label="Self-rating" hint="If you have no DUPR">
-                <Input
-                  type="number"
-                  step="0.5"
-                  min="1"
-                  max="6"
-                  inputMode="decimal"
-                  value={facts.self_rating}
-                  onChange={(e) => setFacts({ ...facts, self_rating: e.target.value })}
-                />
-              </Field>
+              <p className="text-sm text-muted">Confirm your email above, then connect your DUPR account here.</p>
             )}
           </div>
         )}
-        {needsRating && hasSingles && (
-          <Field label="Self-rating" hint="If you have no DUPR">
+        {needsRating && !linkedRated && (
+          <Field label="Self rating" hint="Your own estimate, not official. Divisions that accept self-ratings use it when there’s no DUPR rating.">
             <Input
               type="number"
-              step="0.5"
+              step="any"
               min="1"
               max="6"
               inputMode="decimal"
+              placeholder="e.g. 3.5"
               value={facts.self_rating}
               onChange={(e) => setFacts({ ...facts, self_rating: e.target.value })}
             />
           </Field>
+        )}
+        {needsRating && !linked && !needsDupr && mine && (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            Have a DUPR account?
+            <ConnectDuprButton size="sm" variant="secondary" onConnected={() => dupr.reload()}>
+              Connect DUPR
+            </ConnectDuprButton>
+          </div>
         )}
         {textingAvailable && (
         <label className="flex items-start gap-3 rounded-xl bg-surface p-3 text-sm">

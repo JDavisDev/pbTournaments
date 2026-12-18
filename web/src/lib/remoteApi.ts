@@ -71,6 +71,7 @@ import type {
   TournamentListing,
   TournamentStatus,
   WithdrawalRow,
+  DuprLink,
 } from './types';
 
 function toError(error: { message: string }) {
@@ -641,6 +642,8 @@ export const getEventMerges = (eventIds: string[]) =>
 export const getMyProfile = async () => mapProfile(await rpc<Record<string, unknown> | null>('get_my_profile', {}));
 export const saveMyProfile = async (profile: PlayerProfile) =>
   mapProfile(await rpc<Record<string, unknown> | null>('save_my_profile', { p_profile: profile }));
+export const getMyDupr = () => rpc<DuprLink | null>('get_my_dupr', {});
+export const disconnectMyDupr = () => rpc<null>('disconnect_my_dupr', {});
 export const getMyTournaments = () => rpc<MyTournament[]>('my_tournaments', {});
 export const getNotificationSettings = () => rpc<NotificationSettings | null>('my_notification_settings', {});
 export const saveNotificationSettings = (settings: NotificationSettings) =>
