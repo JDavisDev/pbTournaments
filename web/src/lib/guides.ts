@@ -65,7 +65,7 @@ export const guides: Guide[] = [
     summary: 'One account for every tournament: your details, sign-in links and deleting it.',
     sections: [
       { heading: 'Signing up', body: 'Tap Sign up at the top and enter your email and a password. You must be 18 or older. You may be asked to confirm your email: the link opens in your browser, so confirm there, then log in again if you use the Home Screen app. Your profile (name, phone, gender, birth date and ratings) fills in every registration, so after that registering only asks which events.', screenshot: 'Sign-up form' },
-      { heading: 'Logging in', body: 'Log in with your email and password. Forgot your password? On the log-in page, tap Email me a sign-in link. The Home Screen app on iPhone keeps its own login, separate from your browser, so log in there too.' },
+      { heading: 'Logging in', body: 'Log in with your email and password. Forgot your password? Enter your email on the log-in page and tap “Forgot password?” We’ll email you a sign-in link, then you can set a new password on your profile. The Home Screen app on iPhone keeps its own login, separate from your browser, so log in there too.' },
       { heading: 'Deleting your account', body: 'At the bottom of your profile, tap Delete my account. Your name becomes “Deleted player”, and your contact details, birthday, gender, ratings and DUPR ID are removed, along with your answers, alerts and any staff roles. Tournaments keep their registrations, payment records and results, without your name. You can’t delete it while you’re entered in a tournament that isn’t over, while you owe or are owed money, or while you’re the only one running a tournament that isn’t over.' },
     ],
   },

@@ -45,6 +45,8 @@ export function ProfileForm() {
   const profile = useProfile();
   const params = useSearchParams();
   const router = useRouter();
+  // An email typed on Sign up that already has an account, filled in on Log in.
+  const [knownEmail, setKnownEmail] = useState('');
   // From the address, not kept in state: Next keeps this page mounted between
   // visits, so the header's Log in and Sign up links must still switch it.
   // ?mode=code: log in with an emailed code, e.g. to find a registration.
@@ -85,9 +87,21 @@ export function ProfileForm() {
         </p>
       )}
       {logIn ? (
-        <LogIn key={params.get('mode')} home={home} withCode={params.get('mode') === 'code'} onSignUp={() => showForm(null)} />
+        <LogIn
+          key={params.get('mode')}
+          home={home}
+          withCode={params.get('mode') === 'code'}
+          initialEmail={knownEmail}
+          onSignUp={() => showForm(null)}
+        />
       ) : (
-        <SignUp home={home} onLogIn={() => showForm('login')} />
+        <SignUp
+          home={home}
+          onLogIn={(email) => {
+            setKnownEmail(email ?? '');
+            showForm('login');
+          }}
+        />
       )}
     </>
   );
@@ -107,10 +121,20 @@ function GuestNote() {
   );
 }
 
-function LogIn({ home, withCode, onSignUp }: { home: string; withCode: boolean; onSignUp: () => void }) {
+function LogIn({
+  home,
+  withCode,
+  initialEmail,
+  onSignUp,
+}: {
+  home: string;
+  withCode: boolean;
+  initialEmail: string;
+  onSignUp: () => void;
+}) {
   const router = useRouter();
   const [codeMode, setCodeMode] = useState(withCode);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const { busy, error, setError, run } = useAction();
@@ -201,19 +225,38 @@ function LogIn({ home, withCode, onSignUp }: { home: string; withCode: boolean; 
   );
 }
 
-function SignUp({ home, onLogIn }: { home: string; onLogIn: () => void }) {
+function SignUp({ home, onLogIn }: { home: string; onLogIn: (email?: string) => void }) {
   const router = useRouter();
   const [p, setP] = useState<PlayerProfile>(blank);
   const [password, setPassword] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [exists, setExists] = useState(false);
   const { busy, error, run } = useAction();
+  const email = p.email.trim().toLowerCase();
+  if (exists) {
+    return (
+      <Card className="mx-auto flex max-w-md flex-col gap-3 p-6">
+        <h1 className="text-3xl">You already have an account</h1>
+        <p className="text-muted">
+          {email} is already signed up. Log in instead. No password, or forgot it? On the log-in page, tap “Forgot password?” or log in with an
+          emailed code.
+        </p>
+        <Button variant="primary" onClick={() => onLogIn(email)}>
+          Log in
+        </Button>
+        <button type="button" className="min-h-11 self-start font-medium underline underline-offset-4" onClick={() => setExists(false)}>
+          Use a different email
+        </button>
+      </Card>
+    );
+  }
   if (confirming) {
     return (
       <Card className="mx-auto flex max-w-md flex-col gap-3 p-6">
         <h1 className="text-3xl">Check your email</h1>
         <p className="text-muted">Confirm your address using the link we sent to {p.email}, then log in.</p>
-        <Button onClick={onLogIn}>Log in</Button>
+        <Button onClick={() => onLogIn(email)}>Log in</Button>
       </Card>
     );
   }
@@ -224,7 +267,9 @@ function SignUp({ home, onLogIn }: { home: string; onLogIn: () => void }) {
         e.preventDefault();
         run(async () => {
           if (isUnder18(p.birth_date)) throw new Error(under18);
-          if ((await signUpPlayer({ ...p, email: p.email.trim().toLowerCase() }, password)) === 'signed-in') router.push(home);
+          const result = await signUpPlayer({ ...p, email }, password);
+          if (result === 'signed-in') router.push(home);
+          else if (result === 'exists') setExists(true);
           else setConfirming(true);
         });
       }}
@@ -233,7 +278,7 @@ function SignUp({ home, onLogIn }: { home: string; onLogIn: () => void }) {
         <h1 className="text-4xl">Sign up</h1>
         <p className="mt-1 text-muted">
           One account to play in tournaments and run them, for adults 18 and older. Already have one?{' '}
-          <button type="button" className="font-medium text-text underline" onClick={onLogIn}>
+          <button type="button" className="font-medium text-text underline" onClick={() => onLogIn()}>
             Log in
           </button>
         </p>

@@ -98,7 +98,7 @@ export async function reloadProfile() {
   if (user) publish({ userId: user.id, profile: await getMyProfile() });
 }
 
-/** Creates the account. 'confirm-email' when the address has to be confirmed before logging in. */
+/** Creates the account. 'confirm-email' when the address has to be confirmed before logging in; 'exists' when it already has one. */
 export async function signUpPlayer(profile: PlayerProfile, password: string) {
   const result = await auth.signUp(profile.email.trim().toLowerCase(), password, profile);
   if (result === 'signed-in') await saveProfile(profile);

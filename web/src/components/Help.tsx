@@ -200,7 +200,7 @@ export function HelpContent() {
       <Section id="account">
         <ul className="flex list-disc flex-col gap-2 pl-6">
           <li>Sign up once and registering for any tournament only asks which events. You must be 18 or older.</li>
-          <li>Forgot your password? On the log-in page, tap Email me a sign-in link.</li>
+          <li>Forgot your password? Enter your email on the log-in page and tap “Forgot password?” We’ll email you a sign-in link, then you can set a new password on your profile.</li>
           <li>
             Signing up may ask you to confirm your email. The link opens in your browser: confirm there, then log in again in the
             Home Screen app.

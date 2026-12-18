@@ -16,8 +16,9 @@ interface Auth {
   /**
    * 'confirm-email' when Supabase needs the address confirmed first. The
    * profile then waits on the account (pendingProfile) until it's logged in.
+   * 'exists' when the email already has an account (nothing is sent then).
    */
-  signUp(email: string, password: string, profile?: PlayerProfile): Promise<'signed-in' | 'confirm-email'>;
+  signUp(email: string, password: string, profile?: PlayerProfile): Promise<'signed-in' | 'confirm-email' | 'exists'>;
   /** Supabase only: details from a sign-up that had to confirm its email, not saved yet. */
   pendingProfile?(): Promise<PlayerProfile | null>;
   clearPendingProfile?(): Promise<void>;
@@ -68,7 +69,13 @@ const remoteAuth: Auth = {
         data: { terms_accepted_at: new Date().toISOString(), ...(profile ? { pending_profile: profile } : {}) },
       },
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (/already (registered|exists)/i.test(error.message)) return 'exists';
+      throw new Error(error.message);
+    }
+    // With email confirmation on, Supabase doesn't say an email is taken: it
+    // returns a stand-in user with no identities and sends nothing.
+    if (!data.session && data.user?.identities?.length === 0) return 'exists';
     return data.session ? 'signed-in' : 'confirm-email';
   },
   async pendingProfile() {
@@ -172,7 +179,13 @@ const localAuth: Auth = {
     notifyLocal(user);
   },
   async signUp(email, password) {
-    const user = await localCall<AuthUser>('signUp', [email, password]);
+    let user: AuthUser;
+    try {
+      user = await localCall<AuthUser>('signUp', [email, password]);
+    } catch (e) {
+      if (/already exists/i.test((e as Error).message)) return 'exists';
+      throw e;
+    }
     setLocalUser(user);
     notifyLocal(user);
     return 'signed-in';
