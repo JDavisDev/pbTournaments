@@ -212,7 +212,7 @@ private fun Tabs(tab: Tab, onTab: (Tab) -> Unit, nav: Navigator) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            // Flat, on the page color with a hairline above; the open tab in green.
+            // Flat, on the page color with a hairline above; the open tab in ink.
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {

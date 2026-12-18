@@ -83,7 +83,7 @@ fun DivisionScreen(tournamentId: String, division: Division, nav: Navigator) {
                 return@LazyColumn
             }
             if (d.matches.isEmpty() && d.standings.isEmpty()) {
-                item { EmptyState("Not started yet", "The schedule and standings show up here once the division starts.") }
+                item { EmptyState("Not started yet", "Schedule and standings appear once it starts.") }
                 return@LazyColumn
             }
             if (view == 0) {
@@ -138,7 +138,7 @@ private fun PoolCard(rows: List<Standing>, showTitle: Boolean, teamPlay: Boolean
                                 "${s.poolRank}",
                                 Modifier.width(36.dp),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = if (leader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (leader) MaterialTheme.colorScheme.live else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
                                 s.teamName,

@@ -65,7 +65,7 @@ Once a DUPR-rated division is final, its DUPR card (on the division page and on 
 - Held back, with the reason shown: a player without a DUPR ID, a tied game, the same DUPR ID twice. Forfeits and byes are left out, as in the file.
 - A match marked sent by file is never sent again by the API.
 
-Not yet: sending under a DUPR club (`matchSource: CLUB` with a `clubId`), and sending automatically.
+Matches go in as the platform's (`PARTNER`), not under a DUPR club: the site isn't tied to a club, so directors don't need one. Not yet: sending automatically.
 
 ### The club import file
 

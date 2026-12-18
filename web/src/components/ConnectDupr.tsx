@@ -2,9 +2,9 @@
 
 // Connecting DUPR: DUPR's own login in a dialog. Only this makes a rating
 // official: DUPR doesn't allow typed DUPR IDs.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { disconnectMyDupr, getMyDupr } from '@/lib/api';
-import { connectDupr, duprLogin, loginTokens } from '@/lib/duprLink';
+import { connectDupr, duprLogin, duprStale, loginTokens, syncMyDupr } from '@/lib/duprLink';
 import { useAction, useLoad } from '@/lib/hooks';
 import { reloadProfile } from '@/lib/profile';
 import type { DuprLink } from '@/lib/types';
@@ -85,6 +85,15 @@ export function DuprSection() {
   const { busy, error, run } = useAction();
   const [confirming, setConfirming] = useState(false);
   const reload = () => link.reload();
+  // Ratings over a day old: fetch them from DUPR again, once, quietly.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (!link.data || synced.current || !duprStale(link.data)) return;
+    synced.current = true;
+    syncMyDupr()
+      .then((fresh) => fresh && (link.reload(), reloadProfile()))
+      .catch(() => null);
+  }, [link]);
 
   return (
     <section className="flex flex-col gap-3">

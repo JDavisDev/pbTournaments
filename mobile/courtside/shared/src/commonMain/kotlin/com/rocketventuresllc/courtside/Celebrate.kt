@@ -136,7 +136,7 @@ fun Modifier.resultGlow(won: Boolean, place: Place?): Modifier {
     var lastPlace by remember { mutableStateOf(place) }
     if (place != null) lastPlace = place
     val medal by animateFloatAsState(if (place != null) 1f else 0f, tween(900), label = "medal")
-    val green = MaterialTheme.colorScheme.primary
+    val green = MaterialTheme.colorScheme.live
     return drawBehind {
         lastPlace?.let { p ->
             if (medal > 0f) {
@@ -257,7 +257,7 @@ private class Piece(val angle: Float, val speed: Float, val spin: Float, val col
  */
 @Composable
 private fun Confetti(outcome: Outcome, modifier: Modifier) {
-    val greens = listOf(MaterialTheme.colorScheme.primary, Color(0xFF43B97A), Color(0xFFA7DFC0), GoldColor)
+    val greens = listOf(MaterialTheme.colorScheme.live, Color(0xFF43B97A), Color(0xFFA7DFC0), GoldColor)
     val palette = when (outcome) {
         Outcome.Champion -> listOf(GoldColor, Color(0xFFF0D27A), Color(0xFFC48D1A), Color(0xFF43B97A))
         Outcome.Bronze -> listOf(BronzeColor, Color(0xFFD9A07A), Color(0xFF8C5634), GoldColor)

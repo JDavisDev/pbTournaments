@@ -124,7 +124,7 @@ fun MatchesScreen(nav: Navigator) {
                     }
                     list != null && list.isEmpty() -> item {
                         EmptyState("No tournaments coming up",
-                            "Find one on the Tournaments tab and register with this email. Your matches show up here.",
+                            "Register for one with this email and your matches show up here.",
                         )
                     }
                     list != null -> items(list, key = { it.registration.registrationId }) { day ->
@@ -199,7 +199,7 @@ private fun DayCard(day: Day, onOpen: () -> Unit, onScore: (Match) -> Unit, onCh
         if (reg.status == "paid" && day.teamIds.isNotEmpty() && isTournamentDay(reg.startsOn) && day.matches.none { it.status == "completed" }) {
             androidx.compose.material3.FilledTonalButton(
                 onClick = onCheckIn,
-                shape = MaterialTheme.shapes.medium,
+                shape = PillShape,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) {
                 Icon(Icons.Scan, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -280,9 +280,9 @@ private fun Matches(day: Day, onScore: (Match) -> Unit) {
 /** Called to a court: the one thing to look at. Where to go, who they play, and the score button. */
 @Composable
 private fun NowCard(m: Match, mine: Set<String>, onScore: (Match) -> Unit) {
-    val on = MaterialTheme.colorScheme.onPrimary
+    val on = MaterialTheme.colorScheme.onLive
     Surface(
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.live,
         contentColor = on,
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth(),
@@ -310,8 +310,8 @@ private fun NowCard(m: Match, mine: Set<String>, onScore: (Match) -> Unit) {
             } else {
                 Button(
                     onClick = { onScore(m) },
-                    colors = ButtonDefaults.buttonColors(containerColor = on, contentColor = MaterialTheme.colorScheme.primary),
-                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(containerColor = on, contentColor = MaterialTheme.colorScheme.live),
+                    shape = PillShape,
                     modifier = Modifier.padding(top = 22.dp).fillMaxWidth().heightIn(min = 56.dp),
                 ) { Text("Enter the score") }
             }

@@ -17,6 +17,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.serializer.KotlinXSerializer
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -514,6 +515,39 @@ suspend fun deleteAccount() {
     }
     pushToken = null
     runCatching { supabase.auth.signOut() }
+}
+
+/** The DUPR connection (get_my_dupr), or null when DUPR isn't connected. */
+suspend fun myDupr(): JsonObject? = supabase.postgrest.rpc("get_my_dupr").decodeAsOrNull<JsonObject>()
+
+/** DUPR's current ratings for the connected account, through the website. Quiet if it can't. */
+suspend fun syncDupr() {
+    val session = supabase.auth.currentSessionOrNull() ?: return
+    val client = io.ktor.client.HttpClient()
+    try {
+        client.post(siteUrl("/api/dupr/sync")) { header("authorization", "Bearer ${session.accessToken}") }
+    } finally {
+        client.close()
+    }
+}
+
+/** Connects the DUPR account these tokens (from DUPR's login, as JSON) belong to, through the website. */
+suspend fun connectDupr(tokensJson: String) {
+    val session = supabase.auth.currentSessionOrNull() ?: error("Log in first")
+    val client = io.ktor.client.HttpClient()
+    try {
+        val res = client.post(siteUrl("/api/dupr/connect")) {
+            header("authorization", "Bearer ${session.accessToken}")
+            setBody(io.ktor.http.content.TextContent(tokensJson, io.ktor.http.ContentType.Application.Json))
+        }
+        if (res.status.value !in 200..299) {
+            val text = res.bodyAsText()
+            val message = runCatching { Json.parseToJsonElement(text).jsonObjectOrNull?.get("error")?.jsonPrimitive?.contentOrNull }.getOrNull()
+            error(message ?: "Couldn’t connect DUPR (${res.status.value}). Try again.")
+        }
+    } finally {
+        client.close()
+    }
 }
 
 /** Debug builds: a test notification to this account's phones (/api/push/app-test). Returns what happened. */

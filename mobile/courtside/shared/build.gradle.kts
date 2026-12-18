@@ -136,3 +136,9 @@ kotlin {
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }
+
+// Bundled fonts (src/commonMain/composeResources): the website's headline face.
+compose.resources {
+    packageOfResClass = "com.rocketventuresllc.courtside.resources"
+    publicResClass = false
+}

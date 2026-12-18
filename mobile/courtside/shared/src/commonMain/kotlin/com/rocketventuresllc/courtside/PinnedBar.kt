@@ -166,8 +166,8 @@ class PinnedLoader {
 fun PinnedBar(pinned: Pinned, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val urgent = pinned is Pinned.OnCourt
-    val bg = if (urgent) c.primary else c.primaryContainer
-    val fg = if (urgent) c.onPrimary else c.onPrimaryContainer
+    val bg = if (urgent) c.live else c.primaryContainer
+    val fg = if (urgent) c.onLive else c.onPrimaryContainer
 
     val title: String
     val detail: String

@@ -104,7 +104,7 @@ fun TournamentScreen(id: String, name: String, nav: Navigator) {
                 item {
                     androidx.compose.material3.FilledTonalButton(
                         onClick = { nav.open(Route.CheckIn(id, t.name)) },
-                        shape = MaterialTheme.shapes.medium,
+                        shape = PillShape,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) {
                         Icon(Icons.Scan, contentDescription = null, modifier = Modifier.size(22.dp))
@@ -181,7 +181,7 @@ private fun Actions(t: TournamentInfo, divisions: List<Division>, open: (String)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(
             onClick = { open("/t/${t.id}/register") },
-            shape = MaterialTheme.shapes.medium,
+            shape = PillShape,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
             Text("Register")
@@ -190,7 +190,7 @@ private fun Actions(t: TournamentInfo, divisions: List<Division>, open: (String)
         if (divisions.any { it.kind == "doubles" && it.startedAt == null }) {
             OutlinedButton(
                 onClick = { open("/t/${t.id}/partners") },
-                shape = MaterialTheme.shapes.medium,
+                shape = PillShape,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) {
                 Text("Find a partner")
@@ -214,7 +214,7 @@ private fun LiveCourtsButton(playing: Int, waiting: Int, onOpen: () -> Unit) {
             subtitle = "${if (playing == 1) "1 match" else "$playing matches"} on court · $waiting waiting",
             onClick = onOpen,
             leading = {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(10.dp)) {}
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.live, modifier = Modifier.size(10.dp)) {}
             },
         )
     }

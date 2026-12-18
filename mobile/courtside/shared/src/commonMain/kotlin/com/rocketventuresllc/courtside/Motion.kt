@@ -127,7 +127,7 @@ fun Modifier.slideToPlace(index: Int): Modifier {
         offset.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
     }
     val surface = MaterialTheme.colorScheme.surface
-    val green = MaterialTheme.colorScheme.primary
+    val green = MaterialTheme.colorScheme.live
     return this
         .onSizeChanged { height = it.height }
         // A row moving up passes over the others.

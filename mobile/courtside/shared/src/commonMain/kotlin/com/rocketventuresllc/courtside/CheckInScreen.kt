@@ -81,7 +81,7 @@ fun CheckInScreen(tournamentId: String, tournamentName: String, nav: Navigator) 
             when (val s = state) {
                 CheckinState.Scanning -> Column(Modifier.fillMaxSize()) {
                     Text(
-                        "Point your camera at the check-in QR code at the tournament desk.",
+                        "Scan the QR code at the tournament desk.",
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
@@ -120,7 +120,7 @@ private fun Done(s: CheckinState.Done, onDone: () -> Unit) {
         Text(
             if (s.newlyIn > 0) "You’re checked in" else "You’re already checked in",
             style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.live,
             textAlign = TextAlign.Center,
         )
         Text(s.tournament, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -131,7 +131,7 @@ private fun Done(s: CheckinState.Done, onDone: () -> Unit) {
             }
         }
         Text(
-            "Watch My matches or Live courts: you’ll be called to a court when it’s your turn.",
+            "You’ll be called to a court when it’s your turn.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )

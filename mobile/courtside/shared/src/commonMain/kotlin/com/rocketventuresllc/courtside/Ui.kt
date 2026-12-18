@@ -49,6 +49,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.repeatOnLifecycle
 
 // Icons -----------------------------------------------------------------------
@@ -113,7 +114,7 @@ fun TabScreen(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(title.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = { actions() },
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -142,7 +143,7 @@ fun DetailScreen(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge) },
+                title = { Text(title.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.Back, contentDescription = "Back") }
                 },
@@ -242,13 +243,12 @@ fun ListRow(
     }
 }
 
-/** A quiet heading above a panel: "Coming up", "Results". */
+/** A heading above a panel: "Coming up", "Results". Condensed and uppercase, like the website's. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        text.uppercase(),
+        style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 24.sp),
         modifier = modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
     )
 }
@@ -259,7 +259,7 @@ enum class Tone { Neutral, Good, Live, Warn, Bad }
 private fun toneColor(tone: Tone): Color {
     val c = MaterialTheme.colorScheme
     return when (tone) {
-        Tone.Good, Tone.Live -> c.primary
+        Tone.Good, Tone.Live -> c.live
         Tone.Warn -> c.tertiary
         Tone.Bad -> c.error
         Tone.Neutral -> c.onSurfaceVariant
@@ -302,7 +302,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
     val c = MaterialTheme.colorScheme
     val dark = c.background.luminance() < 0.5f
     val track = if (dark) c.surfaceContainerLow else c.surfaceContainerHigh
-    val chosen = if (dark) c.surfaceContainerHighest else c.surface
+    val chosen = if (dark) c.surfaceContainerHighest else c.background
     Row(modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(track).padding(3.dp)) {
         options.forEachIndexed { i, label ->
             val on = i == selected

@@ -36,7 +36,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -57,14 +61,26 @@ private data class Form(
     val phone: String = "",
     val gender: String = "",
     val birthDate: String = "",
+    // Official DUPR, from the player's DUPR connection (made on the website): shown, never typed.
     val duprDoubles: String = "",
     val duprSingles: String = "",
-    val selfRating: String = "",
     val duprId: String = "",
+    val duprConnected: Boolean = false,
+    val selfRating: String = "",
     val smsOptIn: Boolean = false,
 )
 
 private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+
+/** DUPR lets partners keep ratings and entitlements about a day; older than that, fetch them again. */
+@OptIn(kotlin.time.ExperimentalTime::class)
+private fun duprStale(link: JsonObject?): Boolean {
+    val checked = link?.text("checked_at")?.let { runCatching { kotlin.time.Instant.parse(it) }.getOrNull() } ?: return false
+    return kotlin.time.Clock.System.now() - checked > kotlin.time.Duration.parse("23h")
+}
+
+/** A DUPR rating as DUPR shows it (3.825), or NR for none yet. */
+private fun duprRating(v: String) = v.toDoubleOrNull()?.let { r -> kotlin.math.round(r * 1000).toLong().toString().let { "${it.dropLast(3)}.${it.takeLast(3)}" } } ?: "NR"
 
 private fun Form(p: JsonObject?) = if (p == null) Form() else Form(
     first = p.text("first_name"),
@@ -74,8 +90,9 @@ private fun Form(p: JsonObject?) = if (p == null) Form() else Form(
     birthDate = p.text("birth_date"),
     duprDoubles = p.text("dupr_doubles"),
     duprSingles = p.text("dupr_singles"),
-    selfRating = p.text("self_rating"),
     duprId = p.text("dupr_id"),
+    duprConnected = p.text("dupr_verified_at").isNotBlank(),
+    selfRating = p.text("self_rating"),
     smsOptIn = p["sms_opt_in"]?.jsonPrimitive?.booleanOrNull ?: false,
 )
 
@@ -85,10 +102,7 @@ private fun Form.toJson() = buildJsonObject {
     put("phone", phone.trim())
     put("gender", gender)
     put("birth_date", birthDate)
-    put("dupr_doubles", duprDoubles.trim())
-    put("dupr_singles", duprSingles.trim())
     put("self_rating", selfRating.trim())
-    put("dupr_id", duprId.trim())
     put("sms_opt_in", smsOptIn)
 }
 
@@ -112,10 +126,19 @@ fun ProfileScreen(nav: Navigator) {
     var saved by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
+    var duprOpen by remember { mutableStateOf(false) }
+    var duprBusy by remember { mutableStateOf(false) }
+    var duprError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         try {
             form = Form(myProfile())
+            // DUPR ratings older than a day: fetch them again, quietly.
+            if (form?.duprConnected == true && duprStale(myDupr())) {
+                runCatching { syncDupr() }
+                val fresh = Form(myProfile())
+                form = form?.copy(duprDoubles = fresh.duprDoubles, duprSingles = fresh.duprSingles, duprId = fresh.duprId, duprConnected = fresh.duprConnected)
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -151,20 +174,83 @@ fun ProfileScreen(nav: Navigator) {
                     set(f.copy(gender = if (f.gender == value) "" else value))
                 })
                 Text("For men’s, women’s and mixed divisions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { picking = true }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                OutlinedButton(onClick = { picking = true }, shape = PillShape, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Text(if (f.birthDate.isBlank()) "Add your date of birth" else "Born ${formatLongDate(f.birthDate)}")
                 }
             }
 
             Section("Ratings") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Field("DUPR doubles", f.duprDoubles, { set(f.copy(duprDoubles = it)) }, Modifier.weight(1f), KeyboardType.Decimal)
-                    Field("DUPR singles", f.duprSingles, { set(f.copy(duprSingles = it)) }, Modifier.weight(1f), KeyboardType.Decimal)
+                if (f.duprConnected) {
+                    Text("DUPR ${f.duprId}", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Doubles ${duprRating(f.duprDoubles)} · Singles ${duprRating(f.duprSingles)}",
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Text("Official DUPR ratings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(
+                        "Shows your official rating. Only needed for tournaments that require DUPR.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    duprError?.let { ErrorBanner(it) }
+                    OutlinedButton(
+                        onClick = { duprError = null; duprOpen = true },
+                        enabled = !duprBusy,
+                        shape = PillShape,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text(if (duprBusy) "Connecting…" else "Connect DUPR") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Field("Self-rating", f.selfRating, { set(f.copy(selfRating = it)) }, Modifier.weight(1f), KeyboardType.Decimal)
-                    Field("DUPR ID", f.duprId, { set(f.copy(duprId = it.uppercase())) }, Modifier.weight(1f))
+                if (duprOpen) {
+                    // DUPR's login in a sheet. Its own pages scroll, so the sheet doesn't drag.
+                    ModalBottomSheet(
+                        onDismissRequest = { duprOpen = false },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                        sheetGesturesEnabled = false,
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = ScreenSide, end = 8.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("CONNECT DUPR", style = MaterialTheme.typography.titleLarge)
+                            TextButton(onClick = { duprOpen = false }) { Text("Close") }
+                        }
+                        DuprLoginView(
+                            onTokens = { tokens ->
+                                duprOpen = false
+                                duprBusy = true
+                                scope.launch {
+                                    try {
+                                        connectDupr(tokens)
+                                        // Only DUPR's part: anything typed and not yet saved stays.
+                                        val fresh = Form(myProfile())
+                                        form = form?.copy(
+                                            duprDoubles = fresh.duprDoubles,
+                                            duprSingles = fresh.duprSingles,
+                                            duprId = fresh.duprId,
+                                            duprConnected = fresh.duprConnected,
+                                        )
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        throw e
+                                    } catch (e: Throwable) {
+                                        duprError = e.readable()
+                                    } finally {
+                                        duprBusy = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f),
+                        )
+                    }
                 }
+                Field("Self rating", f.selfRating, { set(f.copy(selfRating = it)) }, keyboard = KeyboardType.Decimal)
+                Text(
+                    "Your own estimate. Not official.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             error?.let { ErrorBanner(it) }
@@ -186,7 +272,7 @@ fun ProfileScreen(nav: Navigator) {
                     }
                 },
                 enabled = !saving && f.first.isNotBlank() && f.last.isNotBlank(),
-                shape = MaterialTheme.shapes.medium,
+                shape = PillShape,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(if (saving) "Saving…" else if (saved) "Saved" else "Save") }
 
@@ -234,11 +320,6 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 private fun AppearanceSection() {
     Section("Appearance") {
         Segmented(ThemeMode.entries.map { it.label }, Appearance.mode.ordinal, onSelect = { Appearance.choose(ThemeMode.entries[it]) })
-        Text(
-            "Automatic follows your phone’s light or dark setting.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -276,7 +357,7 @@ private fun PasswordSection() {
     var error by remember { mutableStateOf<String?>(null) }
     Section("Password") {
         Text(
-            "Optional. With a password you can log in without waiting for an emailed code.",
+            "Optional. Log in without waiting for a code.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -288,7 +369,7 @@ private fun PasswordSection() {
             modifier = Modifier.fillMaxWidth(),
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        note?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        note?.let { Text(it, color = MaterialTheme.colorScheme.live) }
         OutlinedButton(
             onClick = {
                 busy = true
@@ -308,7 +389,7 @@ private fun PasswordSection() {
                 }
             },
             enabled = !busy && password.text.length >= 8,
-            shape = MaterialTheme.shapes.small,
+            shape = PillShape,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) { Text(if (busy) "Saving…" else "Save password") }
     }

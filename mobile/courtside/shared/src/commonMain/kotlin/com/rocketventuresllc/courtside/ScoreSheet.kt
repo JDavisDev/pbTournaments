@@ -285,7 +285,7 @@ private fun TeamResult(
         enabled = !busy,
         shape = MaterialTheme.shapes.large,
         color = if (won) colors.primaryContainer else colors.surface,
-        border = BorderStroke(2.dp, if (won) colors.primary else colors.outlineVariant),
+        border = BorderStroke(2.dp, if (won) colors.live else colors.outlineVariant),
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
             contentDescription = description
         },
@@ -294,8 +294,8 @@ private fun TeamResult(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
-                    color = if (won) colors.primary else colors.surfaceVariant,
-                    contentColor = if (won) colors.onPrimary else colors.onSurfaceVariant,
+                    color = if (won) colors.live else colors.surfaceVariant,
+                    contentColor = if (won) colors.onLive else colors.onSurfaceVariant,
                 ) {
                     Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (won) Icon(Icons.Check, contentDescription = null, modifier = Modifier.size(14.dp).padding(end = 2.dp))

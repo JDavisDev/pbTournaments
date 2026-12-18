@@ -162,7 +162,7 @@ fun TestNotificationButton() {
                 }
             },
             enabled = !busy,
-            shape = MaterialTheme.shapes.small,
+            shape = PillShape,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) { Text(if (busy) "Sending…" else "Send test notification (debug)") }
         result?.let {

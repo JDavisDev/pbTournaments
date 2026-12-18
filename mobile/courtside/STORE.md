@@ -38,6 +38,14 @@ Everything the App Store and Google Play ask for, ready to paste, plus the steps
 
 Paste into App Store Connect (What's New in This Version) and Google Play (Release notes, 500 characters at most).
 
+**1.4**
+
+> • Connect DUPR right in the app: your profile shows your official doubles and singles ratings, kept up to date.
+> • A rating you enter yourself is now your self rating, kept apart from DUPR.
+> • A fresh look to match the website: bold headings, cleaner screens, less to read.
+
+If 1.3 never went out to the stores, add its lines below to these.
+
 **1.3**
 
 > • Courtside is now HyperTournaments: a new name, a new icon and a fresh look. Same app, same account, nothing to set up again.

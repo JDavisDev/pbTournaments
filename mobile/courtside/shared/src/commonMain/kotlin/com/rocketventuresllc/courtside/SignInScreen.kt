@@ -357,7 +357,7 @@ private fun CodeForm(email: String, newName: Pair<String, String>?, onBack: () -
     val request = remember { Request() }
     var code by remember { mutableStateOf("") }
     val focus = LocalFocusManager.current
-    FormScreen("Check your email", "Enter the 6-digit code we sent to $email. It can take a minute; check your spam folder too.", onBack) {
+    FormScreen("Check your email", "Enter the 6-digit code sent to $email. Not there? Check spam.", onBack) {
         OutlinedTextField(
             value = code,
             onValueChange = { v -> code = v.filter { it.isDigit() }.take(10) },

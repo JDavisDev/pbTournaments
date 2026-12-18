@@ -1,10 +1,10 @@
 package com.rocketventuresllc.courtside
 
-// Material 3 with the website's colors (web/src/app/globals.css): neutral
-// surfaces and the brand green (#1D6B44, #43B97A in dark) as the accent. Text runs large, like the website
-// (many players are 50+); sizes are in sp, so the phone's text setting scales them.
+// Material 3 in the website's look (web/src/app/globals.css). Sizes are in
+// sp, so the phone's text setting scales them.
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -16,98 +16,123 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.russhwolf.settings.Settings
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontFamily
+import com.rocketventuresllc.courtside.resources.Res
+import com.rocketventuresllc.courtside.resources.barlow_condensed_bold
+import com.rocketventuresllc.courtside.resources.barlow_condensed_extrabold
+import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Grouped, like the phone's own Settings: a soft gray page (black in dark
-// mode) with content in white (or charcoal) panels, so sections read apart
-// without lines or tinted boxes everywhere. The brand green only where
-// something needs attention: the main button, a match being played, the
-// leader. The light green tint is the website's --live-soft.
+// The website's look (web/src/app/globals.css): a white page (black in dark
+// mode) with flat gray tiles, ink buttons (black, or white in dark mode) and
+// the brand green only for what's live or good: a match being played, a win,
+// the leader. primaryContainer stays the soft green of good news.
 private val lightScheme = lightColorScheme(
-    primary = Color(0xFF1D6B44),
+    primary = Color(0xFF111111),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFE3F1E9),
     onPrimaryContainer = Color(0xFF0E3B24),
-    secondary = Color(0xFF555555),
+    secondary = Color(0xFF55555A),
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFEDEDED),
     onSecondaryContainer = Color(0xFF111111),
     // The organizers' notices: the website's yellow.
     tertiary = Color(0xFF7A5A00),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFF4CC),
+    tertiaryContainer = Color(0xFFFFF6CC),
     onTertiaryContainer = Color(0xFF3D2E00),
-    error = Color(0xFFB3261E),
+    error = Color(0xFFD30005),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFCE8E6),
-    onErrorContainer = Color(0xFF5F1410),
-    // The page; panels are surface.
-    background = Color(0xFFF3F3F1),
+    errorContainer = Color(0xFFFDE7E7),
+    onErrorContainer = Color(0xFF7A0003),
+    // The page; tiles are surface.
+    background = Color(0xFFFFFFFF),
     onBackground = Color(0xFF111111),
-    surface = Color(0xFFFFFFFF),
+    surface = Color(0xFFF5F5F5),
     onSurface = Color(0xFF111111),
-    surfaceVariant = Color(0xFFF1F1F1),
-    onSurfaceVariant = Color(0xFF66666A),
-    outline = Color(0xFF8C8C8C),
-    outlineVariant = Color(0xFFEAEAE8),
+    surfaceVariant = Color(0xFFEDEDED),
+    onSurfaceVariant = Color(0xFF55555A),
+    outline = Color(0xFF8D8D90),
+    outlineVariant = Color(0xFFE5E5E5),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8F8F7),
-    surfaceContainer = Color(0xFFF1F1EF),
-    surfaceContainerHigh = Color(0xFFEBEBE9),
-    surfaceContainerHighest = Color(0xFFE4E4E2),
+    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFF5F5F5),
+    surfaceContainerHigh = Color(0xFFEDEDED),
+    surfaceContainerHighest = Color(0xFFE5E5E5),
 )
 
 private val darkScheme = darkColorScheme(
-    primary = Color(0xFF43B97A),
-    onPrimary = Color(0xFF00210F),
-    primaryContainer = Color(0xFF12301F),
+    primary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF000000),
+    primaryContainer = Color(0xFF0F2A1C),
     onPrimaryContainer = Color(0xFFBFEBD2),
-    secondary = Color(0xFFB0B0B0),
+    secondary = Color(0xFFB4B4B8),
     onSecondary = Color(0xFF111111),
-    secondaryContainer = Color(0xFF303030),
+    secondaryContainer = Color(0xFF2A2A2A),
     onSecondaryContainer = Color(0xFFF2F2F2),
-    tertiary = Color(0xFFFFD866),
+    tertiary = Color(0xFFE6C229),
     onTertiary = Color(0xFF2B2000),
-    tertiaryContainer = Color(0xFF3A2F00),
+    tertiaryContainer = Color(0xFF2B2504),
     onTertiaryContainer = Color(0xFFFFE9A3),
-    error = Color(0xFFF2B8B5),
-    onError = Color(0xFF601410),
-    errorContainer = Color(0xFF3B1210),
-    onErrorContainer = Color(0xFFF9DEDC),
-    // Panels a clear step up from the black page, so sections read apart.
+    error = Color(0xFFFF4F45),
+    onError = Color(0xFF33110F),
+    errorContainer = Color(0xFF33110F),
+    onErrorContainer = Color(0xFFFFD9D6),
     background = Color(0xFF000000),
-    onBackground = Color(0xFFF2F2F2),
-    surface = Color(0xFF232325),
-    onSurface = Color(0xFFF2F2F2),
-    surfaceVariant = Color(0xFF2F2F31),
-    onSurfaceVariant = Color(0xFFAAAAAE),
-    outline = Color(0xFF7A7A7A),
-    outlineVariant = Color(0xFF3A3A3C),
-    surfaceContainerLowest = Color(0xFF0B0B0B),
-    surfaceContainerLow = Color(0xFF161617),
-    surfaceContainer = Color(0xFF1E1E20),
-    surfaceContainerHigh = Color(0xFF29292B),
-    surfaceContainerHighest = Color(0xFF38383A),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF1A1A1A),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF2A2A2A),
+    onSurfaceVariant = Color(0xFFB4B4B8),
+    outline = Color(0xFF6D6D70),
+    outlineVariant = Color(0xFF2A2A2A),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF0D0D0D),
+    surfaceContainer = Color(0xFF1A1A1A),
+    surfaceContainerHigh = Color(0xFF242424),
+    surfaceContainerHighest = Color(0xFF2E2E2E),
 )
 
+private val ColorScheme.isDark get() = background.luminance() < 0.5f
+
+/** The brand green: a match being played, a win, the leader, good news. */
+val ColorScheme.live: Color get() = if (isDark) Color(0xFF43B97A) else Color(0xFF1D6B44)
+
+/** Text and icons on the brand green. */
+val ColorScheme.onLive: Color get() = if (isDark) Color(0xFF00210F) else Color(0xFFFFFFFF)
+
+/** Buttons are pills, as on the website. */
+val PillShape = RoundedCornerShape(percent = 50)
+
 private val base = Typography()
-private val type = Typography(
-    displaySmall = base.displaySmall.copy(fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold),
-    headlineLarge = base.headlineLarge.copy(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-    headlineMedium = base.headlineMedium.copy(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
-    headlineSmall = base.headlineSmall.copy(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
-    titleLarge = base.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
-    titleMedium = base.titleMedium.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
-    titleSmall = base.titleSmall.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = base.bodyLarge.copy(fontSize = 19.sp, lineHeight = 27.sp),
-    bodyMedium = base.bodyMedium.copy(fontSize = 18.sp, lineHeight = 25.sp),
-    bodySmall = base.bodySmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
-    labelLarge = base.labelLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = base.labelMedium.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-    labelSmall = base.labelSmall.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
-)
+
+/**
+ * Text runs large, like the website (many players are 50+). Headlines are
+ * the website's: Barlow Condensed, heavy; screen and section titles are
+ * also uppercase (see Ui.kt), as the website's are.
+ */
+@Composable
+private fun courtsideType(): Typography {
+    val display = FontFamily(Font(Res.font.barlow_condensed_bold, FontWeight.Bold), Font(Res.font.barlow_condensed_extrabold, FontWeight.ExtraBold))
+    return Typography(
+        displaySmall = base.displaySmall.copy(fontFamily = display, fontSize = 46.sp, lineHeight = 48.sp, fontWeight = FontWeight.ExtraBold),
+        headlineLarge = base.headlineLarge.copy(fontFamily = display, fontSize = 40.sp, lineHeight = 42.sp, fontWeight = FontWeight.ExtraBold),
+        headlineMedium = base.headlineMedium.copy(fontFamily = display, fontSize = 34.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold),
+        headlineSmall = base.headlineSmall.copy(fontFamily = display, fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
+        titleLarge = base.titleLarge.copy(fontFamily = display, fontSize = 26.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
+        titleMedium = base.titleMedium.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
+        titleSmall = base.titleSmall.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+        bodyLarge = base.bodyLarge.copy(fontSize = 19.sp, lineHeight = 27.sp),
+        bodyMedium = base.bodyMedium.copy(fontSize = 18.sp, lineHeight = 25.sp),
+        bodySmall = base.bodySmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
+        labelLarge = base.labelLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
+        labelMedium = base.labelMedium.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+        labelSmall = base.labelSmall.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
+    )
+}
 
 // Soft corners: panels at 18, fields and buttons at 12-14.
 private val shapes = Shapes(
@@ -142,5 +167,5 @@ fun CourtsideTheme(content: @Composable () -> Unit) {
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
     }
-    MaterialTheme(colorScheme = if (dark) darkScheme else lightScheme, typography = type, shapes = shapes, content = content)
+    MaterialTheme(colorScheme = if (dark) darkScheme else lightScheme, typography = courtsideType(), shapes = shapes, content = content)
 }

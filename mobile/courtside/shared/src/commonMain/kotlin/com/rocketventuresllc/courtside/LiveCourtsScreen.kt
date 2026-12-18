@@ -227,7 +227,7 @@ private fun CourtRow(c: CourtNow) {
         Text(
             c.courtName,
             style = MaterialTheme.typography.titleSmall,
-            color = if (c.matchId != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = if (c.matchId != null) MaterialTheme.colorScheme.live else MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.width(76.dp).padding(top = 1.dp),
@@ -245,7 +245,7 @@ private fun CourtRow(c: CourtNow) {
                 overflow = TextOverflow.Ellipsis,
             )
             c.teamLine()?.let {
-                RollingText(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                RollingText(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.live)
             }
             val division = listOfNotNull(c.eventName, c.label).filter { it.isNotBlank() }.joinToString(" · ")
             if (division.isNotEmpty()) {
@@ -293,7 +293,7 @@ private fun Queue(queue: List<QueuedMatch>) {
                 Text(
                     "${q.queueRank}",
                     style = MaterialTheme.typography.titleLarge,
-                    color = if (q.blockedReason == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (q.blockedReason == null) MaterialTheme.colorScheme.live else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(30.dp),
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
