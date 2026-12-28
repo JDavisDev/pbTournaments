@@ -117,7 +117,8 @@ async function pushText(n: Claimed, url: string) {
 
 async function deliver(n: Claimed) {
   const url = n.report_code ? `${appUrl()}/s/${n.report_code}` : `${appUrl()}/t/${n.tournament_id}`;
-  const body = n.body.replaceAll('{url}', url);
+  // {url}/t/… is a page on the site; {url} alone is this message's own link (the score report).
+  const body = n.body.replaceAll('{url}/', `${appUrl()}/`).replaceAll('{url}', url);
 
   if (n.via === 'sms' && (await pushText(n, url).catch((e: Error) => (console.error(`Push failed: ${e.message}`), false)))) {
     return finish(n.id, 'push', null, body, null);

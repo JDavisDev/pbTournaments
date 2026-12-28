@@ -116,7 +116,7 @@ export function ReportScore({ params }: { params: Promise<{ code: string }> }) {
       {(m.status === 'queued' || m.status === 'waiting') && (
         <Card className="p-5 text-center">
           <p className="text-lg font-semibold">This match hasn’t been called to a court yet.</p>
-          <p className="mt-1 text-muted">Stay nearby. You’ll get a text with your court number.</p>
+          <p className="mt-1 text-muted">Stay nearby. Your court number shows here when you’re called.</p>
           <div className="mt-3">
             <FormatLine text={m.format_text} />
           </div>

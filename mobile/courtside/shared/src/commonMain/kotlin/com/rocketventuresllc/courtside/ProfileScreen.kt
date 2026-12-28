@@ -127,6 +127,9 @@ fun ProfileScreen(nav: Navigator) {
     var error by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
     var duprOpen by remember { mutableStateOf(false) }
+    // Connect DUPR stays hidden until the website uses DUPR's production system.
+    var duprOffered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { duprOffered = duprOpenToPlayers() }
     var duprBusy by remember { mutableStateOf(false) }
     var duprError by remember { mutableStateOf<String?>(null) }
     var duprJustConnected by remember { mutableStateOf(false) }
@@ -196,7 +199,7 @@ fun ProfileScreen(nav: Navigator) {
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     Text("Official DUPR ratings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
+                } else if (duprOffered) {
                     Text(
                         "Shows your official rating. Only needed for tournaments that require DUPR.",
                         style = MaterialTheme.typography.bodyMedium,

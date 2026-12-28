@@ -4,6 +4,7 @@
 // (winner's row green, loser's below). Tapping the loser points out the scores
 // are likely in the wrong boxes. Unusual scores get a warning on the confirm step.
 import { useState } from 'react';
+import { errorText } from '@/lib/connection';
 import { checkScore, describeRules, winnerScoreline, type ScoringRules } from '@/lib/scoring';
 import { Icon } from './Icon';
 import { TeamScoreEntry } from './TeamScoreEntry';
@@ -69,7 +70,7 @@ function GamesScoreEntry({
       try {
         await onSubmit(check.games);
       } catch (e) {
-        setSaveError((e as Error).message);
+        setSaveError(errorText(e));
       } finally {
         setBusy(false);
       }

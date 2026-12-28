@@ -690,7 +690,7 @@ function Form({
       {waitlistPicks.length > 0 && (
         <p className="rounded-lg bg-called-soft px-3 py-2 text-called">
           You’ll join the waitlist for {waitlistPicks.map(([eventId]) => events.find((e) => e.id === eventId)?.name).join(', ')}.
-          Nothing is charged for it unless a spot opens; then we text and email you a link to pay.
+          Nothing is charged for it unless a spot opens; then we {textingAvailable ? 'text and email' : 'email'} you a link to pay.
         </p>
       )}
 

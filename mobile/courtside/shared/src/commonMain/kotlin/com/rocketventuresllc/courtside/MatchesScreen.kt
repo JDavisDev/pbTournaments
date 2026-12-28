@@ -55,6 +55,8 @@ private data class Day(
     val matches: List<Match>,
     /** Place in line by match id, for matches waiting for a court. */
     val inLine: Map<String, Int>,
+    /** Only the desk enters scores there. */
+    val deskScores: Boolean = false,
 )
 
 private val onCourt = setOf("assigned", "in_progress")
@@ -71,8 +73,9 @@ private suspend fun loadDays(): List<Day> = coroutineScope {
                 val teams = myTeams(reg.tournamentId)
                 if (teams.isEmpty()) return@async Day(reg, teams, emptyList(), emptyMap())
                 val matches = async { matchesFor(reg.tournamentId, teams) }
-                val queue = async { upNext(reg.tournamentId) }
-                Day(reg, teams, matches.await(), queue.await().associate { it.matchId to it.queueRank })
+                val queue = async { upNextOrNone(reg.tournamentId) }
+                val desk = async { deskScores(reg.tournamentId) }
+                Day(reg, teams, matches.await(), queue.await().associate { it.matchId to it.queueRank }, desk.await())
             }
         }
         .awaitAll()
@@ -230,9 +233,10 @@ private fun Matches(day: Day, onScore: (Match) -> Unit) {
     val now = day.matches.filter { it.status in onCourt }
     val waiting = day.matches.filter { it.status == "queued" || it.status == "waiting" }
         .sortedWith(compareBy<Match> { day.inLine[it.id] ?: Int.MAX_VALUE }.thenBy { it.queueSeq })
-    val done = day.matches.filter { it.status == "completed" }
+    // Latest first, as on the website.
+    val done = day.matches.filter { it.status == "completed" }.sortedByDescending { it.completedAt.orEmpty() }
 
-    now.forEach { m -> NowCard(m, mine, onScore) }
+    now.forEach { m -> NowCard(m, mine, day.deskScores, onScore) }
 
     if (waiting.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -279,7 +283,7 @@ private fun Matches(day: Day, onScore: (Match) -> Unit) {
 
 /** Called to a court: the one thing to look at. Where to go, who they play, and the score button. */
 @Composable
-private fun NowCard(m: Match, mine: Set<String>, onScore: (Match) -> Unit) {
+private fun NowCard(m: Match, mine: Set<String>, deskScores: Boolean, onScore: (Match) -> Unit) {
     val on = MaterialTheme.colorScheme.onLive
     Surface(
         color = MaterialTheme.colorScheme.live,
@@ -304,6 +308,12 @@ private fun NowCard(m: Match, mine: Set<String>, onScore: (Match) -> Unit) {
                 // Team matches are scored game by game on the website or at the desk.
                 RollingText(
                     if (m.games.isNullOrEmpty()) "Scores go in at the desk, game by game." else m.teamGamesLine(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 18.dp),
+                )
+            } else if (deskScores) {
+                Text(
+                    "When you finish, tell the tournament desk the score. They enter it.",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 18.dp),
                 )

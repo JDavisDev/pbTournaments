@@ -5,6 +5,7 @@
 // they finish ("Save games so far"); once the games decide the match, tap the
 // winner to confirm, as for any match (ScoreEntry).
 import { useState } from 'react';
+import { errorText } from '@/lib/connection';
 import { checkTeamScore, describeRules, winnerScoreline, type ScoringRules } from '@/lib/scoring';
 import { teamGameLabel } from '@/lib/teamPlay';
 import { Icon } from './Icon';
@@ -62,7 +63,7 @@ export function TeamScoreEntry({
     try {
       await fn();
     } catch (e) {
-      setSaveError((e as Error).message);
+      setSaveError(errorText(e));
     } finally {
       setBusy(false);
     }

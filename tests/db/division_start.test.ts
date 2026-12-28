@@ -25,7 +25,7 @@ beforeEach(async () => {
 /** A live tournament (10 minutes to check in) with one round-robin division of n teams; `absent` aren't checked in. */
 async function division(n: number, absent: number[] = []) {
   const { tournamentId } = await createLiveTournament(db, { courts: 8, start: START });
-  await db.query('update public.tournaments set checkin_grace_minutes = 10 where id = $1', [tournamentId]);
+  await db.query('update public.tournaments set checkin_grace_minutes = 10, texts_enabled = true where id = $1', [tournamentId]);
   const eventId = await addEvent(db, tournamentId, 'Open');
   const teams: string[] = [];
   for (let i = 1; i <= n; i++) {

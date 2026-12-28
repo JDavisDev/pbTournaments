@@ -27,7 +27,7 @@ Players pay **into the director's own Stripe account**. HyperTournaments never h
 1. In Stripe, turn on **Connect** for HyperTournaments' account (Settings → Connect). Choose **Standard** accounts (directors get their own full Stripe dashboard).
    Then, under Connect settings → **Payouts → schedules**, let the platform manage connected accounts' payout schedules and stop accounts from changing their own. Without it, holding payouts fails (logged) and Stripe pays out on its usual schedule.
 2. Set `STRIPE_SECRET_KEY` (an `sk_test_` key while testing).
-3. Two webhooks, both to `https://<site>/api/stripe/webhook`:
+3. Two webhooks, both to `https://www.hypertournaments.com/api/stripe/webhook` (with `www`: Stripe counts the redirect from the bare address as a failure):
    - **Your account:** `checkout.session.completed` (setup and player fees) → `STRIPE_WEBHOOK_SECRET`.
    - **Connected accounts:** `checkout.session.completed`, `account.updated`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` → `STRIPE_CONNECT_WEBHOOK_SECRET`.
 4. Locally: `stripe listen --forward-to localhost:3000/api/stripe/webhook --forward-connect-to localhost:3000/api/stripe/webhook`.

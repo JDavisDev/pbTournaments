@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { ConnectionNotice } from '@/components/ConnectionNotice';
 import { TvBoard } from './TvBoard';
 
 export const metadata = { title: 'Court board' };
@@ -9,6 +10,7 @@ export default function TvPage({ params }: PageProps<'/tv/[id]'>) {
       <Suspense fallback={null}>
         <TvBoard params={params} />
       </Suspense>
+      <ConnectionNotice />
     </div>
   );
 }

@@ -49,9 +49,11 @@ division one alert every 2 minutes. Each alert replaces the last on the phone
 The database calls the sender every 30 seconds when messages are waiting (pg_cron + pg_net, `private.send_outbox`). It's off until two secrets are in Supabase's Vault (SQL Editor):
 
 ```sql
-select vault.create_secret('https://hypertournaments.com/api/texts/send', 'outbox_url');
+select vault.create_secret('https://www.hypertournaments.com/api/texts/send', 'outbox_url');
 select vault.create_secret('<the website''s CRON_SECRET>', 'cron_secret');
 ```
+
+The address must be the `www` one: the others redirect to it, and the key isn't sent on to another address, so nothing goes out.
 
 `CRON_SECRET` must be set on the website host too (any long random string). Supabase → Integrations → Cron shows each run, and `select * from net._http_response order by id desc limit 5` the sender's replies.
 

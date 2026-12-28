@@ -30,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -94,19 +95,35 @@ fun App(startScreen: String? = null) {
                 return@Surface
             }
             val status by supabase.auth.sessionStatus.collectAsState()
+            // Signed in or out, as last known. The login library says Initializing each time the app
+            // comes back from the background, and RefreshFailure while an old login can't be renewed
+            // for lack of a connection. Neither is signed out: the screens stay as they were, with
+            // whatever was open or half typed, and requests wait for the login (awaitLogin).
+            val login = remember { LoginMemory() }
             when (status) {
-                is SessionStatus.Authenticated -> SignedIn()
-                is SessionStatus.Initializing -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                is SessionStatus.Authenticated, is SessionStatus.RefreshFailure -> login.signedIn = true
+                is SessionStatus.NotAuthenticated -> login.signedIn = false
+                is SessionStatus.Initializing -> {}
+            }
+            when (login.signedIn) {
+                true -> SignedIn(offline = status is SessionStatus.RefreshFailure)
+                false -> SignInScreen()
+                null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                else -> SignInScreen()
             }
         }
     }
 }
 
+/** Whether someone is signed in, as last known; null until the login has loaded. */
+private class LoginMemory {
+    var signedIn: Boolean? = null
+}
+
+/** offline: the login has expired and can't be renewed until there's a connection. */
 @Composable
-private fun SignedIn(startScreen: String? = null) {
+private fun SignedIn(startScreen: String? = null, offline: Boolean = false) {
     val nav = remember {
         Navigator().apply {
             // Screenshot builds open straight onto a screen.
@@ -138,6 +155,21 @@ private fun SignedIn(startScreen: String? = null) {
         } catch (_: Throwable) {
             // Keep what's showing; the next refresh tries again.
         }
+        if (!sampleData) {
+            try {
+                retryPushToken()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // The next refresh tries again.
+            }
+        }
+    }
+    // Back online after the login had lapsed: refresh at once.
+    var wasOffline by remember { mutableStateOf(offline) }
+    LaunchedEffect(offline) {
+        if (wasOffline && !offline) LiveRefresh.now()
+        wasOffline = offline
     }
     val top = nav.stack.lastOrNull()
     val shown = pinned?.takeIf { p ->
@@ -150,14 +182,14 @@ private fun SignedIn(startScreen: String? = null) {
     }
     fun openPinned(p: Pinned) {
         when {
-            p is Pinned.OnCourt && !p.match.isTeamMatch -> {
+            p is Pinned.OnCourt && !p.match.isTeamMatch && !p.deskScores -> {
                 scoringMine = p.mine
                 scoringTournament = p.tournamentName
                 scoring = p.match
             }
             p is Pinned.Standing -> nav.open(Route.Division(p.tournamentId, p.division))
             else -> {
-                // Team matches (scored at the desk) and the next match: My matches has the details.
+                // Matches scored at the desk and the next match: My matches has the details.
                 nav.stack.clear()
                 tab = Tab.Matches
             }

@@ -61,7 +61,7 @@ The prompt said to remove every other parameter. These were kept because payment
 ### Stripe dashboard
 
 1. **Turn on Connect:** Settings → Connect, with **Standard** accounts.
-2. **Add two webhooks,** both to `https://hypertournaments.com/api/stripe/webhook`:
+2. **Add two webhooks,** both to `https://www.hypertournaments.com/api/stripe/webhook` (with `www`: the other addresses redirect, and Stripe counts a redirect as a failed delivery):
    - **Your account:** `checkout.session.completed`
    - **Connected accounts:** `checkout.session.completed`, `account.updated`, `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`
 3. **Database:** run `npx supabase db push` so the payment tables and functions exist.

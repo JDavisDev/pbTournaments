@@ -3,6 +3,7 @@ import { HelpButton } from '@/components/Help';
 import { AppBadges, hasAppLinks } from '@/components/AppBadges';
 import { AppHeader } from '@/components/AppHeader';
 import { KeyboardShortcuts, ShortcutsLink } from '@/components/KeyboardShortcuts';
+import { ConnectionNotice } from '@/components/ConnectionNotice';
 import { Toaster } from '@/components/Toaster';
 import { BRAND } from '@/lib/brand';
 
@@ -44,6 +45,7 @@ export default function SiteLayout({ children }: LayoutProps<'/'>) {
           </nav>
         </div>
       </footer>
+      <ConnectionNotice />
       <Toaster />
     </div>
   );

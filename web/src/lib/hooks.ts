@@ -4,6 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { claimStaffInvites, getMyRole } from './api';
 import { auth, isGuest, type AuthUser } from './auth';
 import { isBackendConfigured } from './config';
+import { errorText, isConnectionError, setBehind } from './connection';
 import { invalidateTournament, serverNow, watchTournament, type LiveArea } from './live';
 import type { StaffRole } from './types';
 import { useViewMode } from './viewMode';
@@ -25,26 +26,56 @@ interface LiveState<T> {
   reload: () => void;
 }
 
-/** Data plus error from an async loader, with a way to load again. */
-function useLoader<T>(load: () => Promise<T>) {
+/** How long to wait before trying a failed load again: soon, then less often. */
+const retryMs = (tries: number) => Math.min(2_000 * 2 ** (tries - 1), 15_000);
+
+/**
+ * Data plus error from an async loader, with a way to load again. A load that
+ * fails for lack of a connection is tried again until it works. `keep` (live
+ * screens): once there's data, a failed refresh leaves it up instead of
+ * replacing the page (and a half-entered score) with the error.
+ */
+function useLoader<T>(load: () => Promise<T>, keep = false) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string | null>(isBackendConfigured ? null : 'not-configured');
   // Loads overlap (a change, a poll and a focus at once) and can finish out of
   // order: only the latest one counts, so older data never replaces newer.
   const latest = useRef(0);
+  const loaded = useRef(false);
+  const tries = useRef(0);
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reload = () => {
     if (!isBackendConfigured) return;
     const n = ++latest.current;
+    clearTimeout(retry.current);
     load()
       .then((d) => {
         if (n !== latest.current) return;
+        loaded.current = true;
+        tries.current = 0;
+        setBehind(latest, false);
         setData(d);
         setError(null);
       })
       .catch((e: Error) => {
-        if (n === latest.current) setError(e.message);
+        if (n !== latest.current) return;
+        const showing = keep && loaded.current;
+        if (showing) setBehind(latest, true);
+        else setError(errorText(e));
+        if (!showing && !isConnectionError(e)) return;
+        tries.current += 1;
+        retry.current = setTimeout(reload, retryMs(tries.current));
       });
   };
+  useEffect(
+    () => () => {
+      // Gone: whatever is still loading or waiting to retry doesn't count.
+      latest.current += 1;
+      clearTimeout(retry.current);
+      setBehind(latest, false);
+    },
+    [],
+  );
   return { data, error, reload };
 }
 
@@ -60,7 +91,7 @@ export function useLiveTournament<T>(
   pollMs = 20_000,
   areas?: LiveArea[],
 ): LiveState<T> {
-  const state = useLoader(load);
+  const state = useLoader(load, true);
   const refresh = useEffectEvent(() => state.reload());
   const areaKey = areas?.join(',') ?? '';
 
@@ -144,7 +175,7 @@ export function useAction() {
       after?.();
       return true;
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
       return false;
     } finally {
       setBusy(false);

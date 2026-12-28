@@ -85,6 +85,8 @@ describe('demo tournaments', () => {
   });
 
   it('shows a demo team the texts its players got, with the score link', async () => {
+    // Texting is off for new tournaments (texting_off): on here, to see the texts.
+    await db.query('alter table public.tournaments alter column texts_enabled set default true');
     const { id } = await demo();
     const [m] = await rows(db, `select team1_id from public.matches where tournament_id = $1 and status = 'in_progress' limit 1`, [id]);
     await actAs(db, null);

@@ -51,16 +51,20 @@ private val statusOrder = mapOf("in_progress" to 0, "assigned" to 0, "queued" to
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DivisionScreen(tournamentId: String, division: Division, nav: Navigator) {
+fun DivisionScreen(tournamentId: String, opened: Division, nav: Navigator) {
+    // As it was when opened, then kept current: the desk's alerts, and its start time until it starts.
+    var division by remember(opened.id) { mutableStateOf(opened) }
     var data by remember { mutableStateOf<DivisionData?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var view by remember { mutableIntStateOf(0) }
 
-    PollWhileVisible(division.id, everyMs = 20_000) {
+    PollWhileVisible(opened.id, everyMs = 20_000) {
         try {
             data = coroutineScope {
-                val s = async { standings(division.id) }
-                val m = async { divisionMatches(division.id) }
+                val now = async { divisions(tournamentId).firstOrNull { it.id == opened.id } }
+                val s = async { standings(opened.id) }
+                val m = async { divisionMatches(opened.id) }
+                now.await()?.let { division = it }
                 DivisionData(s.await(), m.await())
             }
             error = null

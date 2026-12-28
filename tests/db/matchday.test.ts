@@ -42,6 +42,7 @@ describe('called means playing', () => {
 
   it('swaps an alternate into a called match and texts the new players', async () => {
     const { tournamentId } = await createLiveTournament(db, { courts: 1, start: START });
+    await db.query('update public.tournaments set texts_enabled = true where id = $1', [tournamentId]);
     const eventId = await addEvent(db, tournamentId, 'Open');
     const a = await addPair(db, eventId, ['Able', 'Baker'], 1);
     const b = await addPair(db, eventId, ['Cole', 'Dunn'], 2);

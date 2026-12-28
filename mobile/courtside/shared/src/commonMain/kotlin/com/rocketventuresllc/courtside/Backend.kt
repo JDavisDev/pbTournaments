@@ -8,7 +8,9 @@ import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.OTP
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -21,6 +23,9 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -46,6 +51,25 @@ val supabase by lazy {
         install(Auth)
         install(Postgrest)
     }
+}
+
+private const val CANT_CONNECT = "Can’t reach the server. Check your connection and try again."
+
+/**
+ * Waits for the login to be ready, before anything that needs the account.
+ * The login library drops the session while the app is in the background and
+ * loads it again (refreshing it when it's old) on the way back; a request sent
+ * in between would go out signed out and be refused.
+ */
+private suspend fun awaitLogin() {
+    val status = withTimeoutOrNull(15_000) { supabase.auth.sessionStatus.first { it !is SessionStatus.Initializing } }
+    if (status == null || status is SessionStatus.RefreshFailure) throw IOException(CANT_CONNECT)
+}
+
+/** The login's access token, for the website's own pages (/api/...). */
+private suspend fun accessToken(): String {
+    awaitLogin()
+    return supabase.auth.currentSessionOrNull()?.accessToken ?: error("Log in first")
 }
 
 // Sign-in: the same 6-digit email code as the website, or a password for
@@ -90,10 +114,18 @@ suspend fun verifyEmailCode(email: String, code: String) {
     supabase.auth.verifyEmailOtp(type = OtpType.Email.EMAIL, email = email, token = code)
 }
 
-/** Signs out; this phone stops getting the account's match alerts first. */
+/** Signs out; this phone stops getting the account's match alerts first. Works without a connection too. */
 suspend fun signOut() {
-    pushToken?.let { runCatching { deletePushToken(it) } }
-    supabase.auth.signOut()
+    pushToken?.let { token -> withTimeoutOrNull(5_000) { runCatching { deletePushToken(token) } } }
+    try {
+        supabase.auth.signOut()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        // The server couldn't be told: forget the login on this phone all the same.
+        println("HyperTournaments: signed out on this phone only: ${e.message}")
+        supabase.auth.clearSession()
+    }
 }
 
 fun signedInEmail(): String? = if (sampleData) Sample.EMAIL else supabase.auth.currentUserOrNull()?.email
@@ -149,6 +181,7 @@ data class Match(
     @SerialName("team_games") val teamGames: List<String> = emptyList(),
     /** Team matches: the singles tiebreaker's game score when the games are tied. */
     @SerialName("tiebreaker_to") val tiebreakerTo: Int? = null,
+    @SerialName("completed_at") val completedAt: String? = null,
 )
 
 /** A tournament run on HyperTournaments (the tournaments table; public once out of draft). */
@@ -287,12 +320,25 @@ data class QueuedMatch(
     @SerialName("waiting_for_court") val waitingForCourt: String? = null,
 )
 
-suspend fun myRegistrations(): List<MyRegistration> =
-    if (sampleData) Sample.registrations else supabase.postgrest.rpc("my_registrations").decodeList()
+suspend fun myRegistrations(): List<MyRegistration> {
+    if (sampleData) return Sample.registrations
+    awaitLogin()
+    return supabase.postgrest.rpc("my_registrations").decodeList()
+}
 
 /** The signed-in player's teams in a tournament (not withdrawn). */
-suspend fun myTeams(tournamentId: String): List<String> =
-    if (sampleData) Sample.teams(tournamentId) else supabase.postgrest.rpc("my_teams", buildJsonObject { put("p_tournament", tournamentId) }).decodeList()
+suspend fun myTeams(tournamentId: String): List<String> {
+    if (sampleData) return Sample.teams(tournamentId)
+    awaitLogin()
+    return supabase.postgrest.rpc("my_teams", buildJsonObject { put("p_tournament", tournamentId) }).decodeList()
+}
+
+/** Whether only the desk enters scores there (the tournament's score_entry): players tell the desk theirs. */
+suspend fun deskScores(tournamentId: String): Boolean {
+    if (sampleData) return false
+    val row = supabase.from("tournaments").select(Columns.list("score_entry")) { filter { eq("id", tournamentId) } }.decodeSingleOrNull<JsonObject>()
+    return row?.get("score_entry")?.jsonPrimitive?.contentOrNull == "staff"
+}
 
 suspend fun matchesFor(tournamentId: String, teamIds: List<String>): List<Match> =
     if (sampleData) Sample.myMatches(tournamentId) else supabase.from("match_details").select {
@@ -307,6 +353,18 @@ suspend fun matchesFor(tournamentId: String, teamIds: List<String>): List<Match>
 
 suspend fun upNext(tournamentId: String): List<QueuedMatch> =
     if (sampleData) Sample.queue(tournamentId) else supabase.postgrest.rpc("up_next", buildJsonObject { put("p_tournament", tournamentId) }).decodeList()
+
+/**
+ * The queue of one of the player's tournaments. Empty when the server won't
+ * give it (a cancelled or archived tournament), so that one doesn't hide the
+ * player's other tournaments. A lost connection is still an error.
+ */
+suspend fun upNextOrNone(tournamentId: String): List<QueuedMatch> =
+    try {
+        upNext(tournamentId)
+    } catch (_: RestException) {
+        emptyList()
+    }
 
 /** Tournaments run on HyperTournaments, taking sign-ups or being played (not archived or practice ones). */
 suspend fun openTournaments(): List<TournamentInfo> =
@@ -428,14 +486,24 @@ suspend fun divisionMatches(eventId: String): List<Match> =
 var pushToken: String? = null
     private set
 
+/** The phone's token and platform when saving it didn't go through (no connection yet). */
+private var unsavedPush: Pair<String, String>? = null
+
 /** platform: "android" (Firebase) or "ios" (Apple). Only while signed in. */
 suspend fun savePushToken(token: String, platform: String) {
+    unsavedPush = token to platform
     if (supabase.auth.currentSessionOrNull() == null) return
     supabase.postgrest.rpc("save_app_push_token", buildJsonObject {
         put("p_token", token)
         put("p_platform", platform)
     })
     pushToken = token
+    unsavedPush = null
+}
+
+/** Tries a token that didn't save again (with each refresh): without it, this phone gets no match alerts. */
+suspend fun retryPushToken() {
+    unsavedPush?.let { (token, platform) -> savePushToken(token, platform) }
 }
 
 suspend fun deletePushToken(token: String) {
@@ -472,10 +540,13 @@ fun checkinCode(scanned: String): String? {
 suspend fun selfCheckinInfo(code: String): SelfCheckinInfo? =
     supabase.postgrest.rpc("self_checkin_info", buildJsonObject { put("p_code", code) }).decodeAsOrNull()
 
-suspend fun mySelfCheckin(code: String): List<SelfCheckinPlayer> =
-    supabase.postgrest.rpc("my_self_checkin", buildJsonObject { put("p_code", code) }).decodeList()
+suspend fun mySelfCheckin(code: String): List<SelfCheckinPlayer> {
+    awaitLogin()
+    return supabase.postgrest.rpc("my_self_checkin", buildJsonObject { put("p_code", code) }).decodeList()
+}
 
 suspend fun selfCheckIn(code: String, playerId: String) {
+    awaitLogin()
     supabase.postgrest.rpc("self_check_in", buildJsonObject {
         put("p_code", code)
         put("p_player", playerId)
@@ -486,10 +557,14 @@ suspend fun selfCheckIn(code: String, playerId: String) {
 // Profile and account -------------------------------------------------------------
 
 /** The signed-in account's details (get_my_profile), or null before they've saved any. */
-suspend fun myProfile(): JsonObject? = supabase.postgrest.rpc("get_my_profile").decodeAsOrNull<JsonObject>()
+suspend fun myProfile(): JsonObject? {
+    awaitLogin()
+    return supabase.postgrest.rpc("get_my_profile").decodeAsOrNull<JsonObject>()
+}
 
 /** Saves every field (save_my_profile replaces them all). */
 suspend fun saveProfile(profile: JsonObject) {
+    awaitLogin()
     supabase.postgrest.rpc("save_my_profile", buildJsonObject { put("p_profile", profile) })
 }
 
@@ -504,28 +579,33 @@ data class NotificationSettings(
     @SerialName("desk_email") val deskEmail: Boolean = true,
 )
 
-suspend fun myNotificationSettings(): NotificationSettings =
-    if (sampleData) NotificationSettings()
-    else supabase.postgrest.rpc("my_notification_settings").decodeAsOrNull<NotificationSettings>() ?: NotificationSettings()
+suspend fun myNotificationSettings(): NotificationSettings {
+    if (sampleData) return NotificationSettings()
+    awaitLogin()
+    return supabase.postgrest.rpc("my_notification_settings").decodeAsOrNull<NotificationSettings>() ?: NotificationSettings()
+}
 
-suspend fun saveNotificationSettings(settings: NotificationSettings): NotificationSettings =
-    if (sampleData) settings
-    else supabase.postgrest.rpc(
+suspend fun saveNotificationSettings(settings: NotificationSettings): NotificationSettings {
+    if (sampleData) return settings
+    awaitLogin()
+    return supabase.postgrest.rpc(
         "save_notification_settings",
         buildJsonObject { put("p_settings", Json.encodeToJsonElement(NotificationSettings.serializer(), settings)) },
     ).decodeAs<NotificationSettings>()
+}
 
 suspend fun setPassword(password: String) {
+    awaitLogin()
     supabase.auth.updateUser { this.password = password }
 }
 
 /** Deletes the account through the website (it needs the server's key), then signs out. */
 suspend fun deleteAccount() {
-    val session = supabase.auth.currentSessionOrNull() ?: error("Log in first")
+    val token = accessToken()
     val client = io.ktor.client.HttpClient()
     try {
         val res = client.post(siteUrl("/api/account/delete")) {
-            header("authorization", "Bearer ${session.accessToken}")
+            header("authorization", "Bearer $token")
         }
         if (res.status.value !in 200..299) {
             val text = res.bodyAsText()
@@ -540,14 +620,17 @@ suspend fun deleteAccount() {
 }
 
 /** The DUPR connection (get_my_dupr), or null when DUPR isn't connected. */
-suspend fun myDupr(): JsonObject? = supabase.postgrest.rpc("get_my_dupr").decodeAsOrNull<JsonObject>()
+suspend fun myDupr(): JsonObject? {
+    awaitLogin()
+    return supabase.postgrest.rpc("get_my_dupr").decodeAsOrNull<JsonObject>()
+}
 
 /** DUPR's current ratings for the connected account, through the website. False when DUPR's login expired. */
 suspend fun syncDupr(): Boolean {
-    val session = supabase.auth.currentSessionOrNull() ?: error("Log in first")
+    val token = accessToken()
     val client = io.ktor.client.HttpClient()
     try {
-        val res = client.post(siteUrl("/api/dupr/sync")) { header("authorization", "Bearer ${session.accessToken}") }
+        val res = client.post(siteUrl("/api/dupr/sync")) { header("authorization", "Bearer $token") }
         val body = runCatching { Json.parseToJsonElement(res.bodyAsText()).jsonObjectOrNull }.getOrNull()
         if (res.status.value !in 200..299) error(body?.get("error")?.jsonPrimitive?.contentOrNull ?: "Try again later (${res.status.value}).")
         return body?.get("reconnect")?.jsonPrimitive?.contentOrNull != "true"
@@ -556,13 +639,35 @@ suspend fun syncDupr(): Boolean {
     }
 }
 
+/**
+ * Whether players can connect DUPR: the website has DUPR keys, and they're not
+ * for DUPR's test environment (uat), where real DUPR accounts don't work.
+ * False when that can't be checked.
+ */
+suspend fun duprOpenToPlayers(): Boolean {
+    val client = io.ktor.client.HttpClient()
+    try {
+        val res = client.post(siteUrl("/api/dupr/login"))
+        if (res.status.value !in 200..299) return false
+        // {available, url}: DUPR's login page, https://uat.dupr.gg/… on the test environment.
+        val url = Json.parseToJsonElement(res.bodyAsText()).jsonObjectOrNull?.get("url")?.jsonPrimitive?.contentOrNull
+        return url != null && !url.startsWith("https://uat.")
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        return false
+    } finally {
+        client.close()
+    }
+}
+
 /** Connects the DUPR account these tokens (from DUPR's login, as JSON) belong to, through the website. */
 suspend fun connectDupr(tokensJson: String) {
-    val session = supabase.auth.currentSessionOrNull() ?: error("Log in first")
+    val token = accessToken()
     val client = io.ktor.client.HttpClient()
     try {
         val res = client.post(siteUrl("/api/dupr/connect")) {
-            header("authorization", "Bearer ${session.accessToken}")
+            header("authorization", "Bearer $token")
             setBody(io.ktor.http.content.TextContent(tokensJson, io.ktor.http.ContentType.Application.Json))
         }
         if (res.status.value !in 200..299) {
@@ -577,11 +682,11 @@ suspend fun connectDupr(tokensJson: String) {
 
 /** Debug builds: a test notification to this account's phones (/api/push/app-test). Returns what happened. */
 suspend fun sendTestNotification(): String {
-    val session = supabase.auth.currentSessionOrNull() ?: error("Log in first")
+    val token = accessToken()
     val client = io.ktor.client.HttpClient()
     try {
         val res = client.post(siteUrl("/api/push/app-test")) {
-            header("authorization", "Bearer ${session.accessToken}")
+            header("authorization", "Bearer $token")
         }
         val json = runCatching { Json.parseToJsonElement(res.bodyAsText()).jsonObjectOrNull }.getOrNull()
         fun field(key: String) = json?.get(key)?.jsonPrimitive?.contentOrNull
@@ -611,6 +716,7 @@ suspend fun reportScore(matchId: String, games: List<Pair<Int, Int>>) {
         kotlinx.coroutines.delay(500)
         return
     }
+    awaitLogin()
     supabase.postgrest.rpc(
         "report_score",
         buildJsonObject {
@@ -633,6 +739,11 @@ fun Throwable.readable(): String {
     if (this is kotlinx.serialization.SerializationException || this is IllegalArgumentException) {
         println("HyperTournaments: couldn't read a response: $message")
         return "Something went wrong loading this. Pull down to try again, or update the app."
+    }
+    // No connection, or it timed out. (The library's own message has the server's address in it.)
+    if (this is IOException) {
+        println("HyperTournaments: couldn't connect: $message")
+        return CANT_CONNECT
     }
     val text = message.orEmpty()
     when {

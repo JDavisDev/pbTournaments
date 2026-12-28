@@ -49,7 +49,14 @@ sealed interface Pinned {
     val tournamentId: String
 
     /** Called to a court. */
-    data class OnCourt(override val tournamentId: String, val match: Match, val mine: Set<String>, val tournamentName: String = "") : Pinned
+    data class OnCourt(
+        override val tournamentId: String,
+        val match: Match,
+        val mine: Set<String>,
+        val tournamentName: String = "",
+        /** Only the desk enters scores: nothing to enter here. */
+        val deskScores: Boolean = false,
+    ) : Pinned
 
     /** Their next match. place: in line (1 is next up), null when it isn't queued yet. due: when it should start, in words. */
     data class InLine(override val tournamentId: String, val match: Match, val mine: Set<String>, val place: Int?, val due: String?) : Pinned
@@ -67,7 +74,7 @@ sealed interface Pinned {
 private val onCourtStatuses = setOf("assigned", "in_progress")
 
 /** A tournament day: a registration and the player's teams there. */
-private class Today(val reg: MyRegistration, val teams: Set<String>)
+private class Today(val reg: MyRegistration, val teams: Set<String>, val deskScores: Boolean)
 
 /**
  * Loads what's pinned, going easy on the server. Each refresh asks only for
@@ -95,7 +102,7 @@ class PinnedLoader {
             days = myRegistrations()
                 .filter { it.status != "refunded" && isTournamentDay(it.startsOn) }
                 .sortedBy { it.startsOn }
-                .map { reg -> async { myTeams(reg.tournamentId).takeIf { it.isNotEmpty() }?.let { Today(reg, it.toSet()) } } }
+                .map { reg -> async { myTeams(reg.tournamentId).takeIf { it.isNotEmpty() }?.let { Today(reg, it.toSet(), deskScores(reg.tournamentId)) } } }
                 .awaitAll()
                 .filterNotNull()
             daysAt = now
@@ -106,14 +113,14 @@ class PinnedLoader {
 
         // 1. On a court now.
         for ((d, list) in matches) {
-            list.firstOrNull { it.status in onCourtStatuses }?.let { return@coroutineScope Pinned.OnCourt(d.reg.tournamentId, it, d.teams, d.reg.tournamentName) }
+            list.firstOrNull { it.status in onCourtStatuses }?.let { return@coroutineScope Pinned.OnCourt(d.reg.tournamentId, it, d.teams, d.reg.tournamentName, d.deskScores) }
         }
 
         // 2. The next match: place in line and when it should start.
         for ((d, list) in matches) {
             val coming = list.filter { it.status == "queued" || it.status == "waiting" }
             if (coming.isEmpty()) continue
-            val queue = upNext(d.reg.tournamentId)
+            val queue = upNextOrNone(d.reg.tournamentId)
             val rank = queue.associate { it.matchId to it.queueRank }
             val next = coming.sortedWith(compareBy<Match> { rank[it.id] ?: Int.MAX_VALUE }.thenBy { it.queueSeq ?: Double.MAX_VALUE }).first()
             val place = rank[next.id]
@@ -176,7 +183,7 @@ fun PinnedBar(pinned: Pinned, onOpen: () -> Unit, modifier: Modifier = Modifier)
         is Pinned.OnCourt -> {
             title = "Play now · ${pinned.match.courtName ?: "your court"}"
             detail = "vs ${opponent(pinned.match, pinned.mine)}"
-            action = if (pinned.match.isTeamMatch) null else "Score"
+            action = if (pinned.match.isTeamMatch || pinned.deskScores) null else "Score"
         }
         is Pinned.InLine -> {
             title = when (pinned.place) {
