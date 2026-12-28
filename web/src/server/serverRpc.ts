@@ -24,10 +24,8 @@ export async function serverRpc<T>(fn: string, args: Record<string, unknown>): P
     return data as T;
   }
   const names = Object.keys(args);
-  const values = names.map((n) => {
-    const v = args[n];
-    return v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
-  });
+  // As they are: PGlite writes each one as its parameter's type (jsonb, text[]…).
+  const values = names.map((n) => args[n]);
   const call = `select public.${fn}(${names.map((n, i) => `${n} => $${i + 1}`).join(', ')}) as result`;
   const { runAs } = await import('./localDb');
   return runAs(null, async (tx) => (await tx.query<{ result: T }>(call, values)).rows[0]?.result, { system: true });

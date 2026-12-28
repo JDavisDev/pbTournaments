@@ -542,12 +542,15 @@ suspend fun deleteAccount() {
 /** The DUPR connection (get_my_dupr), or null when DUPR isn't connected. */
 suspend fun myDupr(): JsonObject? = supabase.postgrest.rpc("get_my_dupr").decodeAsOrNull<JsonObject>()
 
-/** DUPR's current ratings for the connected account, through the website. Quiet if it can't. */
-suspend fun syncDupr() {
-    val session = supabase.auth.currentSessionOrNull() ?: return
+/** DUPR's current ratings for the connected account, through the website. False when DUPR's login expired. */
+suspend fun syncDupr(): Boolean {
+    val session = supabase.auth.currentSessionOrNull() ?: error("Log in first")
     val client = io.ktor.client.HttpClient()
     try {
-        client.post(siteUrl("/api/dupr/sync")) { header("authorization", "Bearer ${session.accessToken}") }
+        val res = client.post(siteUrl("/api/dupr/sync")) { header("authorization", "Bearer ${session.accessToken}") }
+        val body = runCatching { Json.parseToJsonElement(res.bodyAsText()).jsonObjectOrNull }.getOrNull()
+        if (res.status.value !in 200..299) error(body?.get("error")?.jsonPrimitive?.contentOrNull ?: "Try again later (${res.status.value}).")
+        return body?.get("reconnect")?.jsonPrimitive?.contentOrNull != "true"
     } finally {
         client.close()
     }

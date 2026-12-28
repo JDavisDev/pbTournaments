@@ -129,13 +129,20 @@ fun ProfileScreen(nav: Navigator) {
     var duprOpen by remember { mutableStateOf(false) }
     var duprBusy by remember { mutableStateOf(false) }
     var duprError by remember { mutableStateOf<String?>(null) }
+    var duprJustConnected by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         try {
             form = Form(myProfile())
-            // DUPR ratings older than a day: fetch them again, quietly.
+            // DUPR ratings older than a day: fetch them again. Only a problem is worth a message.
             if (form?.duprConnected == true && duprStale(myDupr())) {
-                runCatching { syncDupr() }
+                try {
+                    if (!syncDupr()) duprError = "Your DUPR login expired, so these ratings may be out of date. On the website, disconnect DUPR and connect it again."
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    duprError = "Couldn’t update your DUPR ratings. ${e.readable()}"
+                }
                 val fresh = Form(myProfile())
                 form = form?.copy(duprDoubles = fresh.duprDoubles, duprSingles = fresh.duprSingles, duprId = fresh.duprId, duprConnected = fresh.duprConnected)
             }
@@ -180,6 +187,8 @@ fun ProfileScreen(nav: Navigator) {
             }
 
             Section("Ratings") {
+                duprError?.let { ErrorBanner(it) }
+                if (duprJustConnected) SuccessBanner("DUPR connected.")
                 if (f.duprConnected) {
                     Text("DUPR ${f.duprId}", style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -193,7 +202,6 @@ fun ProfileScreen(nav: Navigator) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    duprError?.let { ErrorBanner(it) }
                     OutlinedButton(
                         onClick = { duprError = null; duprOpen = true },
                         enabled = !duprBusy,
@@ -224,6 +232,7 @@ fun ProfileScreen(nav: Navigator) {
                                 scope.launch {
                                     try {
                                         connectDupr(tokens)
+                                        duprJustConnected = true
                                         // Only DUPR's part: anything typed and not yet saved stays.
                                         val fresh = Form(myProfile())
                                         form = form?.copy(
@@ -235,7 +244,7 @@ fun ProfileScreen(nav: Navigator) {
                                     } catch (e: kotlinx.coroutines.CancellationException) {
                                         throw e
                                     } catch (e: Throwable) {
-                                        duprError = e.readable()
+                                        duprError = if (duprJustConnected) e.readable() else "Couldn’t connect DUPR. ${e.readable()}"
                                     } finally {
                                         duprBusy = false
                                     }

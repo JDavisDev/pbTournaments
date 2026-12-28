@@ -6,7 +6,7 @@ Connecting DUPR is optional for players. They only need it for a division with *
 
 DUPR only allows DUPR IDs that come from its own login: nobody types one in, not players and not directors. So:
 
-- **Profile → DUPR → Connect DUPR** opens DUPR's login in a dialog (an iframe of `uat.dupr.gg/login-external-app/<base64 client key>`, or `dashboard.dupr.com/...` in production). When the player logs in, DUPR posts their tokens to the page.
+- **Profile → DUPR → Connect DUPR** opens DUPR's login in a dialog (an iframe of `uat.dupr.gg/login-external-app/<base64 client key>`, or `dashboard.dupr.com/...` in production). The player logs in, enters the 6-digit code DUPR emails them if it asks for one, and presses **Authorize** to share their DUPR ID, name and ratings; then DUPR posts their tokens to the page. A message at the bottom of the screen says whether it worked, and the server logs it (never the tokens).
 - The page sends them to `/api/dupr/connect`. The server asks DUPR whose token it is (`GET /public/user/info`), fetches their entitlements (`POST /subscription/active`) and official ratings (Partner API `GET /user/v1.0/{duprId}`), and saves them with `dupr_save_link`. Tokens are kept in `private.dupr_tokens`, which only the server reads.
 - The player's connection is `public.dupr_links`. Their ratings show on the profile as **official DUPR ratings**. A rating they enter themselves is their **self rating**, never official.
 - Registration takes DUPR from the connection, never from the form. A division that requires DUPR needs a connection, and DUPR's `BASIC_L1` entitlement (without it DUPR has restricted them from rated play). Directors can't register someone into such a division for them, and adding a player by email checks the same.

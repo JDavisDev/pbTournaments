@@ -8,10 +8,13 @@ import { connectDupr, duprLogin, duprStale, loginTokens, syncMyDupr } from '@/li
 import { useAction, useLoad } from '@/lib/hooks';
 import { reloadProfile } from '@/lib/profile';
 import type { DuprLink } from '@/lib/types';
+import { toast } from './Toaster';
 import { Badge, Button, ErrorText, Modal, Spinner } from './ui';
 
 /** A DUPR rating as DUPR shows it (3.825), or NR for none yet. */
 export const duprRating = (v: string | number | null) => (v === null || v === '' ? 'NR' : Number(v).toFixed(3));
+
+const reason = (err: unknown) => (err as Error).message;
 
 /** Opens DUPR's login; once the player logs in, connects that account. */
 export function ConnectDuprButton({
@@ -26,7 +29,7 @@ export function ConnectDuprButton({
   children?: ReactNode;
 }) {
   const [frame, setFrame] = useState<{ url: string; origin: string } | null>(null);
-  const { busy, error, setError, run } = useAction();
+  const { busy, run } = useAction();
 
   useEffect(() => {
     if (!frame) return;
@@ -36,9 +39,14 @@ export function ConnectDuprButton({
       if (!tokens) return;
       setFrame(null);
       run(async () => {
-        const link = await connectDupr(tokens);
-        await reloadProfile().catch(() => null);
-        onConnected(link);
+        try {
+          const link = await connectDupr(tokens);
+          await reloadProfile().catch(() => null);
+          toast(`DUPR connected. Doubles ${duprRating(link.doubles)}, singles ${duprRating(link.singles)}.`);
+          onConnected(link);
+        } catch (err) {
+          toast(`Couldn’t connect DUPR. ${reason(err)}`, 'error');
+        }
       });
     };
     window.addEventListener('message', onMessage);
@@ -54,17 +62,20 @@ export function ConnectDuprButton({
         disabled={busy}
         onClick={() =>
           run(async () => {
-            const login = await duprLogin();
-            if (!login.available || !login.url || !login.origin) {
-              return setError('Connecting DUPR isn’t available on this site yet.');
+            try {
+              const login = await duprLogin();
+              if (!login.available || !login.url || !login.origin) {
+                return toast('Connecting DUPR isn’t available on this site yet.', 'error');
+              }
+              setFrame({ url: login.url, origin: login.origin });
+            } catch (err) {
+              toast(`Couldn’t open DUPR’s login. ${reason(err)}`, 'error');
             }
-            setFrame({ url: login.url, origin: login.origin });
           })
         }
       >
         {busy ? 'Connecting…' : children}
       </Button>
-      <ErrorText>{error}</ErrorText>
       <Modal open={!!frame} onClose={() => setFrame(null)} title="Connect DUPR">
         {frame && (
           <iframe
@@ -82,17 +93,21 @@ export function ConnectDuprButton({
 /** The profile's DUPR section: the official rating once connected, or a way to connect. */
 export function DuprSection() {
   const link = useLoad(() => getMyDupr(), []);
-  const { busy, error, run } = useAction();
+  const { busy, run } = useAction();
   const [confirming, setConfirming] = useState(false);
   const reload = () => link.reload();
-  // Ratings over a day old: fetch them from DUPR again, once, quietly.
+  // Ratings over a day old: fetch them from DUPR again, once. Only a problem is worth a message.
   const synced = useRef(false);
   useEffect(() => {
     if (!link.data || synced.current || !duprStale(link.data)) return;
     synced.current = true;
     syncMyDupr()
-      .then((fresh) => fresh && (link.reload(), reloadProfile()))
-      .catch(() => null);
+      .then((fresh) => {
+        if (!fresh) return toast('Your DUPR login expired, so your ratings may be out of date. Disconnect DUPR, then connect it again.', 'error');
+        link.reload();
+        return reloadProfile().catch(() => null);
+      })
+      .catch((err) => toast(`Couldn’t update your DUPR ratings. ${reason(err)}`, 'error'));
   }, [link]);
 
   return (
@@ -136,7 +151,6 @@ export function DuprSection() {
               DUPR has restricted your account from rated play, so you can’t enter divisions that require DUPR.
             </p>
           )}
-          <ErrorText>{error}</ErrorText>
           {confirming ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm">Disconnect DUPR from this account?</span>
@@ -144,7 +158,19 @@ export function DuprSection() {
                 size="sm"
                 variant="danger"
                 disabled={busy}
-                onClick={() => run(async () => (await disconnectMyDupr(), await reloadProfile().catch(() => null)), () => (setConfirming(false), reload()))}
+                onClick={() =>
+                  run(async () => {
+                    try {
+                      await disconnectMyDupr();
+                    } catch (err) {
+                      return toast(`Couldn’t disconnect DUPR. ${reason(err)}`, 'error');
+                    }
+                    await reloadProfile().catch(() => null);
+                    toast('DUPR disconnected.');
+                    setConfirming(false);
+                    reload();
+                  })
+                }
               >
                 Disconnect
               </Button>

@@ -27,8 +27,10 @@ export async function POST(request: Request) {
       p_access_token: userToken,
       p_refresh_token: typeof refreshToken === 'string' && refreshToken ? refreshToken : null,
     });
+    console.info(`DUPR connected for account ${user}`);
     return Response.json({ link });
   } catch (err) {
+    console.error(`DUPR connect failed for account ${user}: ${(err as Error).message}`);
     return Response.json({ error: (err as Error).message }, { status: 502 });
   }
 }

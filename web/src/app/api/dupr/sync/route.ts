@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     });
     return Response.json({ link });
   } catch (err) {
+    console.error(`DUPR sync failed for account ${user}: ${(err as Error).message}`);
     if (isExpiredLogin(err)) return Response.json({ reconnect: true });
     return Response.json({ error: (err as Error).message }, { status: 502 });
   }

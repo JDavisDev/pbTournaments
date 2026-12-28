@@ -351,6 +351,14 @@ fun ErrorBanner(text: String) {
     }
 }
 
+/** Something just worked: "DUPR connected". */
+@Composable
+fun SuccessBanner(text: String) {
+    Surface(color = MaterialTheme.colorScheme.liveSoft, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Text(text, color = MaterialTheme.colorScheme.live, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
+    }
+}
+
 /**
  * Runs [load] now and again every [everyMs] while the app is on screen. It stops
  * in the background (battery and data) and loads fresh on coming back.

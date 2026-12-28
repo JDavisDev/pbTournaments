@@ -81,18 +81,29 @@ export async function fetchDuprRatings(duprIds: string[]) {
   const found: DuprRating[] = [];
   const notFound: string[] = [];
   for (let i = 0; i < duprIds.length; i += 100) {
-    const result = await call<{
-      users: { id: string; ratings?: { doubles?: unknown; singles?: unknown } }[];
-      notFound: string[];
-    }>('/user/v1.0/batch', {
+    const ids = duprIds.slice(i, i + 100);
+    const body = await request<
+      Body<{
+        users?: { id: string; ratings?: { doubles?: unknown; singles?: unknown } }[];
+        notFound?: string[];
+      }>
+    >(`${hosts().partner}/user/v1.0/batch`, {
       method: 'POST',
       headers: { authorization: `Bearer ${await token()}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ duprIds: duprIds.slice(i, i + 100) }),
+      body: JSON.stringify({ duprIds: ids }),
     });
-    for (const u of result.users) {
+    if (body?.status !== 'SUCCESS') throw new DuprError(`DUPR: ${body?.message ?? 'request failed'}`, 502);
+    // When none of the IDs are players who connected, DUPR answers
+    // {status: SUCCESS, results: []} with no `result`: all of them not found.
+    const users = body.result?.users ?? [];
+    for (const u of users) {
       found.push({ dupr_id: u.id.toUpperCase(), doubles: rating(u.ratings?.doubles), singles: rating(u.ratings?.singles) });
     }
-    notFound.push(...result.notFound);
+    if (body.result?.notFound) notFound.push(...body.result.notFound);
+    else {
+      const seen = new Set(users.map((u) => u.id.toUpperCase()));
+      notFound.push(...ids.filter((id) => !seen.has(id.toUpperCase())));
+    }
   }
   return { found, notFound };
 }
