@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -123,16 +126,11 @@ fun FindScreen(nav: Navigator) {
                         )
                     }
                     else -> {
-                        // Each group in one panel, like a settings list: easier to scan than a stack of cards.
+                        // The ones to open here get a card each, with their image; the rest are one list.
                         if (ours.isNotEmpty()) {
                             item { SectionTitle("On HyperTournaments", Modifier.padding(top = 14.dp)) }
-                            item {
-                                Panel {
-                                    ours.forEachIndexed { i, t ->
-                                        if (i > 0) RowDivider()
-                                        CourtsideRow(t) { nav.open(Route.Tournament(t.id, t.name)) }
-                                    }
-                                }
+                            items(ours, key = { it.id }) { t ->
+                                CourtsideCard(t) { nav.open(Route.Tournament(t.id, t.name)) }
                             }
                         }
                         if (theirs.isNotEmpty()) {
@@ -140,7 +138,7 @@ fun FindScreen(nav: Navigator) {
                             item {
                                 Panel {
                                     theirs.forEachIndexed { i, l ->
-                                        if (i > 0) RowDivider()
+                                        if (i > 0) RowDivider(start = 80.dp)
                                         ListingRow(l)
                                     }
                                 }
@@ -153,29 +151,33 @@ fun FindScreen(nav: Navigator) {
     }
 }
 
-/** Name, when and where, and whether it's open; tap for its page. */
+/** Its image, the date as a block, the name, where, and whether it's open; tap for its page. */
 @Composable
-private fun CourtsideRow(t: TournamentInfo, onOpen: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(t.name, style = MaterialTheme.typography.titleMedium)
-            Text(
-                listOf(formatDay(t.startsOn), t.place).filter { it.isNotBlank() }.joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Box(Modifier.padding(top = 4.dp)) {
-                when {
-                    t.registrationOpen() -> StatusText("Registration open", Tone.Good)
-                    t.status == "live" -> StatusText("Playing now", Tone.Live)
-                    else -> StatusText("Registration closed")
+private fun CourtsideCard(t: TournamentInfo, onOpen: () -> Unit) {
+    Panel {
+        Column(Modifier.clickable(onClick = onOpen)) {
+            // The panel rounds its corners.
+            t.imageId?.let { TournamentImage(it, Modifier.fillMaxWidth().height(150.dp), RectangleShape) }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 18.dp, bottom = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                DateBlock(t.startsOn)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(t.name, style = MaterialTheme.typography.titleMedium)
+                    if (t.place.isNotBlank()) {
+                        Text(t.place, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    when {
+                        t.status == "live" -> StatusText("Playing now", Tone.Live)
+                        t.registrationOpen() -> StatusText("Registration open", Tone.Good)
+                        else -> StatusText("Registration closed")
+                    }
                 }
+                Icon(Icons.Chevron, contentDescription = "Open", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(22.dp))
             }
         }
-        Icon(Icons.Chevron, contentDescription = "Open", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -187,16 +189,20 @@ private fun ListingRow(l: Listing) {
         Modifier
             .fillMaxWidth()
             .clickable(onClickLabel = "Sign up on their site") { runCatching { uri.openUri(l.signupUrl) } }
-            .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        DateBlock(l.startsOn)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(l.name, style = MaterialTheme.typography.titleMedium)
             Text(
-                listOf(formatDays(l.startsOn, l.endsOn), listOfNotNull(l.city, l.state).filter { it.isNotBlank() }.joinToString(", "))
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
+                // The block shows the first day; the dates are spelled out only for more than one.
+                listOf(
+                    if (l.endsOn.isNullOrBlank() || l.endsOn == l.startsOn) "" else formatDays(l.startsOn, l.endsOn),
+                    listOfNotNull(l.city, l.state).filter { it.isNotBlank() }.joinToString(", "),
+                ).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             l.venue?.takeIf { it.isNotBlank() }?.let {
@@ -214,7 +220,7 @@ private fun ListingRow(l: Listing) {
 }
 
 /** "$50" or "$52.50". */
-private fun formatDollars(cents: Int): String {
+fun formatDollars(cents: Int): String {
     val dollars = "\$" + (cents / 100)
     return if (cents % 100 == 0) dollars else dollars + "." + (cents % 100).toString().padStart(2, '0')
 }

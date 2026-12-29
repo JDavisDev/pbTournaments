@@ -14,6 +14,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -83,6 +84,29 @@ fun isTournamentDay(startsOn: String): Boolean {
     val today = localToday()
     return start <= today && start >= today.minus(7, DateTimeUnit.DAY)
 }
+
+/** Days from today to a date: 0 today, negative once it's past. */
+fun daysUntil(value: String): Int? = localDateOf(value)?.let { localToday().daysUntil(it) }
+
+/** "Today", "Tomorrow", "In 24 days"; null once it's past. */
+fun daysUntilLabel(value: String): String? = when (val days = daysUntil(value)) {
+    null -> null
+    0 -> "Today"
+    1 -> "Tomorrow"
+    else -> if (days > 1) "In $days days" else null
+}
+
+/** "JAN" and "22", for a date shown as a block. */
+fun monthAndDay(value: String): Pair<String, String>? =
+    localDateOf(value)?.let { months[it.month.number - 1].uppercase() to it.day.toString() }
+
+/** Minutes into the day on the phone's clock. */
+@OptIn(ExperimentalTime::class)
+fun localMinuteOfDay(): Int = Clock.System.now().toLocalDateTime(zone).let { it.hour * 60 + it.minute }
+
+/** Now, in ms since the epoch. */
+@OptIn(ExperimentalTime::class)
+fun epochMs(): Long = Clock.System.now().toEpochMilliseconds()
 
 /** A moment (ms since the epoch) as the phone's clock time, to the nearest 5 minutes: "11:15 AM". */
 @OptIn(ExperimentalTime::class)

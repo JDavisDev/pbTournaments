@@ -252,7 +252,7 @@ private fun Tabs(tab: Tab, onTab: (Tab) -> Unit, nav: Navigator) {
                         NavigationBarItem(
                             selected = tab == t,
                             onClick = { onTab(t) },
-                            icon = { Icon(if (t == Tab.Matches) Icons.Matches else Icons.Search, contentDescription = null) },
+                            icon = { Icon(if (t == Tab.Matches) Icons.Matches else Icons.Trophy, contentDescription = null) },
                             label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,

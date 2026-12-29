@@ -177,6 +177,9 @@ data class Match(
     @SerialName("round_key") val roundKey: String? = null,
     @SerialName("pool_letter") val poolLetter: String? = null,
     @SerialName("is_bye") val isBye: Boolean = false,
+    /** A slot no team will fill: the other team goes through without playing. */
+    @SerialName("team1_bye") val team1Bye: Boolean = false,
+    @SerialName("team2_bye") val team2Bye: Boolean = false,
     /** A team match (team events): its games in order, e.g. womens, mens, mixed, mixed. Empty otherwise. */
     @SerialName("team_games") val teamGames: List<String> = emptyList(),
     /** Team matches: the singles tiebreaker's game score when the games are tied. */
@@ -203,9 +206,29 @@ data class TournamentInfo(
     @SerialName("match_slot_minutes") val matchSlotMinutes: Int = 20,
     @SerialName("registration_reopened") val registrationReopened: Boolean = false,
     @SerialName("registration_closes_at") val registrationClosesAt: String? = null,
+    /** Its image (at /api/images/<id>), if it has one. */
+    @SerialName("image_id") val imageId: String? = null,
+    /** The ball used, e.g. "Franklin X-40". */
+    val ball: String? = null,
+    @SerialName("time_zone") val timeZone: String = "",
+    /** The registration fee and the fee per event, after any price schedule. */
+    @SerialName("entry_fee_cents") val entryFeeCents: Int = 0,
+    @SerialName("extra_event_fee_cents") val extraEventFeeCents: Int = 0,
+    @SerialName("first_event_included") val firstEventIncluded: Boolean = false,
+    @SerialName("price_schedule") val priceSchedule: List<PriceStep> = emptyList(),
+    /** Basic tournaments: players check in, as at a full one. */
+    @SerialName("basic_checkin") val basicCheckin: Boolean = false,
 ) {
     val place: String get() = listOfNotNull(location, state).filter { it.isNotBlank() }.joinToString(", ")
 }
+
+/** Prices through a day ("2027-01-01"); the regular ones apply after the last. */
+@Serializable
+data class PriceStep(
+    val through: String,
+    @SerialName("registration_cents") val registrationCents: Int,
+    @SerialName("event_cents") val eventCents: Int,
+)
 
 /** A division (the events table). */
 @Serializable
@@ -224,6 +247,23 @@ data class Division(
     /** The desk's latest alert to the division (send_division_alert). */
     val alert: String? = null,
     @SerialName("alert_at") val alertAt: String? = null,
+    // How it's played and who it's for, put into words in EventInfo.kt.
+    /** round_robin, pools_to_bracket or single_elim. */
+    val format: String = "",
+    /** round_robin or swiss. */
+    @SerialName("pool_play") val poolPlay: String = "round_robin",
+    @SerialName("max_rounds") val maxRounds: Int? = null,
+    @SerialName("round_robin_times") val roundRobinTimes: Int = 1,
+    /** single, double or medal. */
+    @SerialName("bracket_type") val bracketType: String = "single",
+    @SerialName("games_to") val gamesTo: Int = 11,
+    @SerialName("best_of") val bestOf: Int = 1,
+    @SerialName("point_cap") val pointCap: Int? = null,
+    @SerialName("skill_rule") val skillRule: String = "open",
+    @SerialName("skill_level") val skillLevel: Double? = null,
+    @SerialName("skill_level_to") val skillLevelTo: Double? = null,
+    @SerialName("min_age") val minAge: Int? = null,
+    @SerialName("max_age") val maxAge: Int? = null,
 ) {
     /** The alert while it's up: 30 minutes, as on the website. */
     val activeAlert: String?
@@ -303,6 +343,7 @@ data class Listing(
     val state: String = "",
     @SerialName("signup_url") val signupUrl: String,
     @SerialName("price_cents") val priceCents: Int? = null,
+    @SerialName("image_id") val imageId: String? = null,
 )
 
 /** A match waiting for a court (up_next): queue_rank is its place in line. */
@@ -394,6 +435,64 @@ suspend fun divisions(tournamentId: String): List<Division> =
         filter { eq("tournament_id", tournamentId) }
         order("sort_order", Order.ASCENDING)
     }.decodeList()
+
+/** A team in a tournament. checkedInAt: once all its players are in. */
+@Serializable
+data class TeamEntry(
+    val id: String,
+    @SerialName("event_id") val eventId: String,
+    val name: String = "",
+    @SerialName("checked_in_at") val checkedInAt: String? = null,
+)
+
+/** Every team in a tournament that hasn't withdrawn, by name. */
+suspend fun tournamentTeams(tournamentId: String): List<TeamEntry> =
+    if (sampleData) Sample.entered(tournamentId) else supabase.from("teams").select(Columns.list("id", "event_id", "name", "checked_in_at")) {
+        filter {
+            eq("tournament_id", tournamentId)
+            exact("withdrawn_at", null)
+        }
+        order("name", Order.ASCENDING)
+    }.decodeList()
+
+/** Whether each of the player's teams in a tournament is checked in. */
+suspend fun allCheckedIn(teamIds: List<String>): Boolean =
+    if (sampleData) true else supabase.from("teams").select(Columns.list("id", "event_id", "checked_in_at")) {
+        filter { isIn("id", teamIds) }
+    }.decodeList<TeamEntry>().all { it.checkedInAt != null }
+
+@Serializable
+private data class MatchState(@SerialName("event_id") val eventId: String, val status: String)
+
+/** How far along a division is: matches played, of those it will play. */
+data class Progress(val played: Int, val total: Int) {
+    val finished get() = total > 0 && played == total
+}
+
+/** Each division's progress, by division id. Byes and cancelled matches don't count. */
+suspend fun matchProgress(tournamentId: String): Map<String, Progress> {
+    if (sampleData) return Sample.progress(tournamentId)
+    // In pages: a big tournament can pass the server's 1000-row limit.
+    val all = mutableListOf<MatchState>()
+    val page = 1000L
+    while (true) {
+        val from = all.size.toLong()
+        val rows = supabase.from("matches").select(Columns.list("event_id", "status")) {
+            filter {
+                eq("tournament_id", tournamentId)
+                eq("is_bye", false)
+                eq("team1_bye", false)
+                eq("team2_bye", false)
+                neq("status", "cancelled")
+            }
+            order("id", Order.ASCENDING)
+            range(from, from + page - 1)
+        }.decodeList<MatchState>()
+        all += rows
+        if (rows.size < page) break
+    }
+    return all.groupBy { it.eventId }.mapValues { (_, ms) -> Progress(ms.count { it.status == "completed" }, ms.size) }
+}
 
 suspend fun courtBoard(tournamentId: String): List<CourtNow> =
     if (sampleData) Sample.courts(tournamentId) else supabase.from("court_board").select {

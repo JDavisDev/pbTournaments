@@ -4,21 +4,28 @@ package com.rocketventuresllc.courtside
 // screen frames, panels and rows, section titles, status labels and empty states.
 //
 // Layout: screens sit on the page color with 20dp sides; content is grouped
-// in panels (rounded, no border) with rows of at least 64dp, and sections are
+// in panels (rounded, a hairline border) with rows of at least 64dp, and sections are
 // 28dp apart with a quiet title above. Status is colored text, not boxes.
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +46,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,7 +60,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.repeatOnLifecycle
 
 // Icons -----------------------------------------------------------------------
@@ -183,7 +193,9 @@ fun Panel(
     color: Color = MaterialTheme.colorScheme.surface,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(color = color, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
+    // A colored panel (a notice) stands out on its own; a plain one gets an edge.
+    val edge = if (color == MaterialTheme.colorScheme.surface) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+    Surface(color = color, shape = MaterialTheme.shapes.large, border = edge, modifier = modifier.fillMaxWidth()) {
         Column(content = content)
     }
 }
@@ -248,9 +260,87 @@ fun ListRow(
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
-        style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 24.sp),
+        style = MaterialTheme.typography.titleLarge,
         modifier = modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
     )
+}
+
+/** A number worth reading from across the room, and what it counts. */
+class Stat(val value: String, val label: String, val live: Boolean = false)
+
+/** Two or three big numbers side by side, a hairline between them. */
+@Composable
+fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Row(modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        stats.forEachIndexed { i, s ->
+            if (i > 0) VerticalDivider(Modifier.height(44.dp), color = c.outlineVariant)
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                RollingText(s.value, style = MaterialTheme.typography.headlineLarge, color = if (s.live) c.live else c.onSurface, textAlign = TextAlign.Center)
+                Text(s.label, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** How much is done: a thin bar, and the count under it. */
+@Composable
+fun ProgressLine(progress: Progress, modifier: Modifier = Modifier) {
+    if (progress.total == 0) return
+    val c = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c.surfaceContainerHighest)) {
+            Box(Modifier.fillMaxWidth(progress.played.toFloat() / progress.total).fillMaxHeight().background(c.live))
+        }
+        Text("${progress.played} of ${progress.total} matches played", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+    }
+}
+
+/** A fact in a panel: its name on the left, the answer on the right. */
+@Composable
+fun FactRow(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, Modifier.weight(1.4f), style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End)
+    }
+}
+
+/** A date as a block, for the start of a row: JAN over a big 22. */
+@Composable
+fun DateBlock(date: String) {
+    val (month, day) = monthAndDay(date) ?: return
+    Column(Modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(month, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(day, style = MaterialTheme.typography.headlineMedium)
+    }
+}
+
+/** A panel that opens on a tap, for what's worth keeping but not showing. */
+@Composable
+fun ExpandPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Panel {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Close" else "Open") { open = !open }
+                .heightIn(min = 64.dp).padding(start = 20.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Icon(
+                Icons.Chevron,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(22.dp).rotate(if (open) 270f else 90f),
+            )
+        }
+        AnimatedVisibility(open) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), content = content)
+        }
+    }
 }
 
 enum class Tone { Neutral, Good, Live, Warn, Bad }

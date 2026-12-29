@@ -92,9 +92,11 @@ object Sample {
     val tournaments: List<TournamentInfo>
         get() = listOf(
             TournamentInfo(LIVE, "Fall Classic", today.toString(), "live", "Riverside Pickleball Center", "CO",
-                details = "Check-in opens at 7:30. Games to 11, win by 2. Medal rounds best of 3.",
+                details = "Check-in: 7:30 AM\nCheck-in closes: 8:15 AM\nAwards: 11:45 PM\n\nParking\nFree in the north lot. Food trucks from 11.",
                 announcement = "Courts 9–12 open at 10:00. Water and shade by the north fence."),
-            TournamentInfo(WINTER, "Winter Open", day(24), "registration", "Summit Indoor Courts", "CO"),
+            TournamentInfo(WINTER, "Winter Open", day(24), "registration", "Summit Indoor Courts", "CO",
+                details = "Check-in: 8:15 AM\nCheck-in closes: 8:45 AM\nAnnouncements and rules: 8:50 AM\n\nParking\nFree in the garage on Summit Ave.",
+                ball = "Franklin X-40", entryFeeCents = 4000, extraEventFeeCents = 1800),
             TournamentInfo(SPRING, "Spring Fling", day(52), "registration", "Lakeside Park", "UT"),
         )
 
@@ -111,15 +113,26 @@ object Sample {
         val day = tournament(tournamentId).startsOn
         val published = TimesPublished("${day}T00:00:00Z")
         listOf(
-            Division("$tournamentId-a", "Men's 3.5", notBefore = "${day}T15:00:00Z", tournament = published),
-            Division("$tournamentId-b", "Mixed 3.5", notBefore = "${day}T17:30:00Z", tournament = published),
-            Division("$tournamentId-c", "Women's 4.0", notBefore = "${day}T20:00:00Z", tournament = published),
+            Division("$tournamentId-a", "Men's 3.5", notBefore = "${day}T15:00:00Z", tournament = published, format = "pools_to_bracket"),
+            Division("$tournamentId-b", "Mixed 3.5", notBefore = "${day}T17:30:00Z", tournament = published, format = "pools_to_bracket"),
+            Division("$tournamentId-c", "Women's 4.0", notBefore = "${day}T20:00:00Z", tournament = published, format = "round_robin"),
         )
     } else listOf(
         Division(MENS, "Men's 3.5", startedAt = ago(95)),
         Division(MIXED, "Mixed 3.5", startedAt = ago(70)),
         Division(WOMENS, "Women's 4.0", startedAt = ago(40)),
     )
+
+    private val names = listOf(
+        "Brooks/Patel", "Cole/Ruiz", "Kim/Owens", "Lopez/Shaw", "Moreau/Diaz", "Nguyen/Hale", "Okafor/Lind", "Reyes/Fox", "Sato/Grant", "Webb/Ford",
+    )
+
+    fun entered(tournamentId: String): List<TeamEntry> =
+        divisions(tournamentId).flatMap { d -> names.map { TeamEntry("${d.id}-$it", d.id, it) } } +
+            if (tournamentId == LIVE) listOf(TeamEntry(MY_TEAM, MENS, "Rivera/Chen", ago(150))) else emptyList()
+
+    fun progress(tournamentId: String): Map<String, Progress> =
+        if (tournamentId != LIVE) emptyMap() else mapOf(MENS to Progress(18, 28), MIXED to Progress(24, 24), WOMENS to Progress(7, 21))
 
     fun courts(tournamentId: String): List<CourtNow> = if (tournamentId != LIVE) emptyList() else listOf(
         CourtNow("Court 1", matchId = "c1", eventName = "Mixed 3.5", team1Name = "Kim/Owens", team2Name = "Vega/Stone", startedAt = ago(14)),

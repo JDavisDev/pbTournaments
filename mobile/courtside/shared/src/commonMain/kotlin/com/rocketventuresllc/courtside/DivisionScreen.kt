@@ -1,6 +1,7 @@
 package com.rocketventuresllc.courtside
 
-// One division: standings by pool, and its matches (pool play, then the
+// One division. Before it starts: when, how it's played and who's in it. Once
+// it has started: how far along it is, standings by pool, and its matches (pool play, then the
 // bracket round by round) with scores, courts and who's next. Refreshes every
 // 20 seconds.
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +40,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 
-private class DivisionData(val standings: List<Standing>, val matches: List<Match>)
+/** teams: who's entered, read only until the division starts. */
+private class DivisionData(val standings: List<Standing>, val matches: List<Match>, val teams: List<TeamEntry>)
 
 /** "Semifinal #1" → "Semifinal", as the website titles bracket rounds. */
 private fun roundTitle(label: String) = label.replace(Regex(" #\\d+$"), "").replace(Regex(" \\d+$"), "")
@@ -65,7 +67,8 @@ fun DivisionScreen(tournamentId: String, opened: Division, nav: Navigator) {
                 val s = async { standings(opened.id) }
                 val m = async { divisionMatches(opened.id) }
                 now.await()?.let { division = it }
-                DivisionData(s.await(), m.await())
+                val teams = if (division.startedAt == null) tournamentTeams(tournamentId).filter { it.eventId == opened.id } else emptyList()
+                DivisionData(s.await(), m.await(), teams)
             }
             error = null
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -78,10 +81,6 @@ fun DivisionScreen(tournamentId: String, opened: Division, nav: Navigator) {
     DetailScreen(division.name, onBack = nav::back) { frame ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(frame), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (division.activeAlert != null) item { DivisionAlertCard(division) }
-            division.startLabel?.let { start ->
-                item { Text(start, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-            }
-            item { Segmented(listOf("Standings", "Matches"), view, onSelect = { view = it }, Modifier.padding(bottom = 8.dp)) }
             error?.let { item { ErrorBanner(it) } }
             val d = data
             if (d == null) {
@@ -90,10 +89,20 @@ fun DivisionScreen(tournamentId: String, opened: Division, nav: Navigator) {
                 }
                 return@LazyColumn
             }
-            if (d.matches.isEmpty() && d.standings.isEmpty()) {
-                item { EmptyState("Not started yet", "Schedule and standings appear once it starts.") }
-                return@LazyColumn
+            if (division.startedAt == null) {
+                item { Facts(division, d.teams.size) }
+                // Before the schedule is built, who's in it is what there is to see.
+                if (d.matches.isEmpty()) {
+                    if (d.teams.isNotEmpty()) {
+                        item { SectionTitle(if (division.kind == "singles") "Players" else "Teams", Modifier.padding(top = 14.dp)) }
+                        item { Entered(d.teams) }
+                    }
+                    return@LazyColumn
+                }
+            } else {
+                item { UnderWay(division, d.matches) }
             }
+            item { Segmented(listOf("Standings", "Matches"), view, onSelect = { view = it }, Modifier.padding(vertical = 8.dp)) }
             if (view == 0) {
                 if (d.standings.isEmpty()) {
                     item { EmptyState("No standings", "This division goes straight to a bracket. See Matches.") }
@@ -118,6 +127,52 @@ fun DivisionScreen(tournamentId: String, opened: Division, nav: Navigator) {
                     item { SectionTitle(if (pools.size > 1 && letter.isNotBlank()) "Pool $letter" else "Pool play", Modifier.padding(top = 8.dp)) }
                     item { MatchList(matches.sortedBy { statusOrder[it.status] ?: 9 }, places) }
                 }
+            }
+        }
+    }
+}
+
+/** Before it starts: when, how it's played, and for whom. */
+@Composable
+private fun Facts(d: Division, teams: Int) {
+    val facts = listOfNotNull(
+        d.startLabel?.let { "Starts" to it.removePrefix("Starts ") },
+        if (teams > 0) "Entered" to d.entryCount(teams) else null,
+        if (d.format.isNotBlank()) "Format" to d.formatLabel else null,
+        "Games" to d.gamesLabel,
+        d.levelLabel?.let { "Level" to it },
+    )
+    Panel {
+        facts.forEachIndexed { i, (label, value) ->
+            if (i > 0) RowDivider()
+            FactRow(label, value)
+        }
+    }
+}
+
+@Composable
+private fun Entered(teams: List<TeamEntry>) {
+    Panel {
+        teams.forEachIndexed { i, team ->
+            if (i > 0) RowDivider()
+            Text(team.name, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+/** Once it has started: whether it's still going, how far along it is, and the game format. */
+@Composable
+private fun UnderWay(d: Division, matches: List<Match>) {
+    val playable = matches.filter { !it.isBye && !it.team1Bye && !it.team2Bye && it.status != "cancelled" }
+    val progress = Progress(playable.count { it.status == "completed" }, playable.size)
+    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            d.finalizedAt != null -> StatusText("Final results")
+            progress.finished -> StatusText("Finished")
+            else -> {
+                StatusText("Playing now", Tone.Live)
+                ProgressLine(progress)
+                Text(d.gamesLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

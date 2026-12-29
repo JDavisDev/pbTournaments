@@ -57,6 +57,8 @@ private data class Day(
     val inLine: Map<String, Int>,
     /** Only the desk enters scores there. */
     val deskScores: Boolean = false,
+    /** Tournament day, before their first result: still to check in. */
+    val toCheckIn: Boolean = false,
 )
 
 private val onCourt = setOf("assigned", "in_progress")
@@ -75,7 +77,8 @@ private suspend fun loadDays(): List<Day> = coroutineScope {
                 val matches = async { matchesFor(reg.tournamentId, teams) }
                 val queue = async { upNextOrNone(reg.tournamentId) }
                 val desk = async { deskScores(reg.tournamentId) }
-                Day(reg, teams, matches.await(), queue.await().associate { it.matchId to it.queueRank }, desk.await())
+                val toCheckIn = isTournamentDay(reg.startsOn) && matches.await().none { it.status == "completed" } && !allCheckedIn(teams)
+                Day(reg, teams, matches.await(), queue.await().associate { it.matchId to it.queueRank }, desk.await(), toCheckIn)
             }
         }
         .awaitAll()
@@ -198,8 +201,8 @@ private fun DayCard(day: Day, onOpen: () -> Unit, onScore: (Match) -> Unit, onCh
             }
             Icon(Icons.Chevron, contentDescription = "Open", tint = MaterialTheme.colorScheme.outline)
         }
-        // Tournament day, before they've played: check in with the desk's QR code.
-        if (reg.status == "paid" && day.teamIds.isNotEmpty() && isTournamentDay(reg.startsOn) && day.matches.none { it.status == "completed" }) {
+        // Tournament day, until they're checked in: the desk's QR code.
+        if (day.toCheckIn) {
             androidx.compose.material3.FilledTonalButton(
                 onClick = onCheckIn,
                 shape = PillShape,
@@ -213,7 +216,12 @@ private fun DayCard(day: Day, onOpen: () -> Unit, onScore: (Match) -> Unit, onCh
             reg.status == "pending" -> Note("Not paid yet", "Finish your registration on the website.", Tone.Warn)
             reg.status == "waitlisted" -> Note("On the waitlist", "We’ll email you if a spot opens.", Tone.Neutral)
             day.teamIds.isEmpty() -> Note("No team yet", "It’s set once your partner registers, or the desk pairs you.", Tone.Neutral)
-            day.matches.isEmpty() -> Note("Registered", "Your schedule shows up here when your division starts.", Tone.Good)
+            day.matches.isEmpty() -> Note(
+                if (isTournamentDay(reg.startsOn)) { if (day.toCheckIn) "Today" else "You’re checked in" }
+                else listOfNotNull("Registered", daysUntilLabel(reg.startsOn)?.lowercase()).joinToString(" · "),
+                "Your matches show up here when your division starts.",
+                Tone.Good,
+            )
             else -> Matches(day, onScore)
         }
     }
