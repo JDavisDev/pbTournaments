@@ -58,6 +58,13 @@ export async function syncMyDupr() {
 /** DUPR lets partners keep entitlements a day; older than that, fetch them again. */
 export const duprStale = (link: DuprLink) => Date.now() - new Date(link.checked_at).getTime() > 23 * 3_600_000;
 
-/** Staff: sends a final division's matches to DUPR (new ones, and corrected scores). */
+/** Staff: sends a final division's matches to DUPR (new ones, corrected scores, and any that no longer count). */
 export const sendDivisionToDupr = (tournamentId: string, eventId: string) =>
   postJson<DuprSendResult>('/api/dupr/matches', { tournamentId, eventId }, { signedIn: true });
+
+/** Staff: takes one match out of DUPR and keeps it out, or lets it be sent again. */
+export const holdFromDupr = (tournamentId: string, matchId: string, out: boolean) =>
+  postJson<{ ok: true }>('/api/dupr/matches', { tournamentId, matchId, action: out ? 'remove' : 'allow' }, { signedIn: true });
+
+/** Stops DUPR's rating updates; disconnectMyDupr then forgets the connection. */
+export const stopDuprUpdates = () => postJson<{ ok: true }>('/api/dupr/disconnect', undefined, { signedIn: true });

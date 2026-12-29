@@ -1,9 +1,8 @@
 // Refreshing a tournament's ratings: from DUPR when the site has partner keys,
-// with made-up ratings on a demo site so the warnings can be tried.
+// with made-up ratings in a practice tournament so the warnings can be tried.
 import { getDuprRefreshList, importDuprRatings } from './api';
-import { isDemoMode, isLocalMode } from './config';
 import { postJson } from './http';
-import type { RatingsImport } from './types';
+import type { RatingsImport, Tournament } from './types';
 
 export interface RatingRefresh {
   /** No DUPR connection: nothing was refreshed. */
@@ -32,9 +31,10 @@ async function simulate(tournamentId: string): Promise<RatingRefresh> {
   return { ...empty, connected: true, simulated: true, result };
 }
 
-export async function refreshDuprRatings(tournamentId: string): Promise<RatingRefresh> {
-  if (isLocalMode) return simulate(tournamentId);
+/** DUPR's ratings for everyone connected; made-up ones for a practice tournament. */
+export async function refreshDuprRatings({ id: tournamentId, is_demo }: Pick<Tournament, 'id' | 'is_demo'>): Promise<RatingRefresh> {
+  if (is_demo) return simulate(tournamentId);
   const body = await postJson<Omit<RatingRefresh, 'simulated'>>('/api/dupr/refresh', { tournamentId }, { signedIn: true });
-  if (!body.connected) return isDemoMode ? simulate(tournamentId) : { ...empty, connected: false, simulated: false };
+  if (!body.connected) return { ...empty, connected: false, simulated: false };
   return { simulated: false, ...body };
 }

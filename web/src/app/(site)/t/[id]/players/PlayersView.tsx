@@ -6,6 +6,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { use, useState } from 'react';
+import { duprRating } from '@/components/ConnectDupr';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { Icon } from '@/components/Icon';
 import { MessageComposer } from '@/components/MessageComposer';
@@ -624,10 +625,7 @@ function PlayerProfile({ tournamentId, player, onDone }: { tournamentId: string;
     phone: player.phone ?? '',
     email: player.email ?? '',
     sms_opt_in: player.sms_opt_in,
-    dupr_id: player.dupr_id ?? '',
-    dupr_doubles: player.dupr_doubles != null ? String(Number(player.dupr_doubles)) : '',
-    dupr_singles: player.dupr_singles != null ? String(Number(player.dupr_singles)) : '',
-    confirmed: !!player.rating_checked_at,
+    self_rating: player.self_rating != null ? String(Number(player.self_rating)) : '',
   });
   const { busy, error, run } = useAction();
 
@@ -648,43 +646,24 @@ function PlayerProfile({ tournamentId, player, onDone }: { tournamentId: string;
           <Field label="Email">
             <Input type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />
           </Field>
-          <Field label="DUPR ID">
-            <Input
-              className="font-mono"
-              autoCapitalize="characters"
-              placeholder="e.g. 7K2QXW"
-              value={edit.dupr_id}
-              onChange={(e) => setEdit({ ...edit, dupr_id: e.target.value.toUpperCase() })}
-            />
-          </Field>
-          <Field label="DUPR doubles">
+          <Field label="Self rating" hint="Not official. Used when there’s no DUPR rating.">
             <Input
               type="number"
-              step="0.001"
+              step="any"
+              min="1"
+              max="8"
               inputMode="decimal"
-              value={edit.dupr_doubles}
-              onChange={(e) => setEdit({ ...edit, dupr_doubles: e.target.value, confirmed: true })}
-            />
-          </Field>
-          <Field label="DUPR singles">
-            <Input
-              type="number"
-              step="0.001"
-              inputMode="decimal"
-              value={edit.dupr_singles}
-              onChange={(e) => setEdit({ ...edit, dupr_singles: e.target.value, confirmed: true })}
+              value={edit.self_rating}
+              onChange={(e) => setEdit({ ...edit, self_rating: e.target.value })}
             />
           </Field>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="h-5 w-5 accent-[var(--accent)]"
-            checked={edit.confirmed}
-            onChange={(e) => setEdit({ ...edit, confirmed: e.target.checked })}
-          />
-          I checked these ratings on DUPR
-        </label>
+        <p className="text-sm text-muted">
+          {player.dupr_id
+            ? `DUPR ${player.dupr_id} · doubles ${duprRating(player.dupr_doubles)} · singles ${duprRating(player.dupr_singles)}. `
+            : 'No DUPR connected. '}
+          DUPR IDs and ratings come from the player’s own DUPR login, on their profile.
+        </p>
         {textingAvailable && (
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -707,10 +686,7 @@ function PlayerProfile({ tournamentId, player, onDone }: { tournamentId: string;
                   sms_opt_in: edit.sms_opt_in,
                   phone: edit.phone || null,
                   email: edit.email || null,
-                  dupr_id: edit.dupr_id.trim() || null,
-                  dupr_doubles: edit.dupr_doubles === '' ? null : Number(edit.dupr_doubles),
-                  dupr_singles: edit.dupr_singles === '' ? null : Number(edit.dupr_singles),
-                  rating_checked_at: edit.confirmed ? (player.rating_checked_at ?? new Date().toISOString()) : null,
+                  self_rating: edit.self_rating === '' ? null : Number(edit.self_rating),
                 }),
               onDone,
             )

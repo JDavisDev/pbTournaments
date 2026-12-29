@@ -62,6 +62,7 @@ const EVENT_COLUMNS = [
   'rating_tolerance',
   'play_up_limit',
   'require_dupr_id',
+  'dupr_plus',
   'dupr_rated',
   'included_in_registration',
   'player_notes',
@@ -358,10 +359,7 @@ const ops: Record<string, Op> = {
       'phone',
       'email',
       'sms_opt_in',
-      'dupr_id',
-      'dupr_doubles',
-      'dupr_singles',
-      'rating_checked_at',
+      'self_rating',
     ]).then(() => null),
   offerWaitlistSpot: async (tx, reg: string, event: string) =>
     (await one<{ r: unknown }>(tx, 'select public.offer_waitlist_spot($1, $2) as r', [reg, event])).r,
@@ -501,6 +499,12 @@ const ops: Record<string, Op> = {
   moveTeam: async (tx, team: string, to: string) =>
     (await one<{ r: unknown }>(tx, 'select public.move_team($1, $2) as r', [team, to])).r,
   getDuprResults: (tx, id: string) => all(tx, 'select * from public.dupr_results($1)', [id]),
+  reportWrongScore: (tx, id: string, reason: string) =>
+    tx.query('select public.report_wrong_score($1, $2)', [id, reason]).then(() => null),
+  getMyScoreReports: async (tx, id: string) => (await one<{ r: unknown }>(tx, 'select public.my_score_reports($1) as r', [id])).r,
+  getOpenDisputes: (tx, id: string) => all(tx, 'select * from public.open_disputes($1)', [id]),
+  closeDispute: (tx, id: string, note: string) =>
+    tx.query('select public.close_dispute($1, $2)', [id, note || null]).then(() => null),
   markDuprExported: async (tx, id: string, matchIds: string[], exported = true) =>
     (await one<{ n: number }>(tx, 'select public.mark_dupr_exported($1, $2::uuid[], $3) as n', [id, matchIds, exported])).n,
   sendMessage: async (tx, tournamentId: string, scope: string, target: string | null, body: string, via: string[], subject?: string) =>

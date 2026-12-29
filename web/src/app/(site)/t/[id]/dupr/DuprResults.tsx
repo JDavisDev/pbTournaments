@@ -1,20 +1,18 @@
 'use client';
 
 // Results to DUPR, division by division: each one goes once a director has
-// reviewed its results and made them final (on the division's page). Also
-// takes a pasted list of confirmed ratings.
+// reviewed its results and made them final (on the division's page).
 import Link from 'next/link';
-import { use, useState } from 'react';
+import { use } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { DivisionDupr } from '@/components/DivisionDupr';
 import { DivisionStatus, divisionState } from '@/components/DivisionStatus';
 import { Icon } from '@/components/Icon';
-import { Button, Card, Empty, ErrorText, Spinner, Textarea } from '@/components/ui';
-import type { RatingsImport } from '@/lib/types';
-import { getDuprResults, getEvents, getMatches, getTournament, importDuprRatings } from '@/lib/api';
-import { parseRatings } from '@/lib/dupr';
-import { formatDate } from '@/lib/format';
-import { useAction, useLiveTournament, useStaffAccess } from '@/lib/hooks';
+import { ReportedScores } from '@/components/WrongScore';
+import { Card, Empty, Spinner } from '@/components/ui';
+import { BRAND } from '@/lib/brand';
+import { getDuprResults, getEvents, getMatches, getTournament } from '@/lib/api';
+import { useLiveTournament, useStaffAccess } from '@/lib/hooks';
 
 async function load(id: string) {
   const [tournament, events, matches, results] = await Promise.all([
@@ -47,18 +45,19 @@ export function DuprResults({ params }: { params: Promise<{ id: string }> }) {
         <div>
           <h2 className="text-4xl">Results to DUPR</h2>
           <p className="mt-1 max-w-prose text-muted">
-            A division’s results can go to DUPR once you’ve reviewed them and made them final on its page. Download the file, then
-            upload it in your DUPR club: <b>Matches</b> → <b>Add Matches</b> → <b>Import Matches via CSV</b>. Forfeits and byes
-            are left out.
+            Review a division’s results, make them final on its page, then send them to DUPR. If a score changes later, finalize
+            again and send corrections. Forfeits and byes are left out.
           </p>
         </div>
+
+        <ReportedScores tournamentId={id} />
 
         <ol className="grid gap-2 sm:grid-cols-3">
           <Step n={1} done={rated.length > 0 && final.length === rated.length} title="Divisions final">
             {final.length} of {rated.length}
           </Step>
-          <Step n={2} done={missing.length === 0} title="Every player has a DUPR ID">
-            {missing.length ? `${missing.length} missing` : 'All set'}
+          <Step n={2} done={missing.length === 0} title="Every player connected DUPR">
+            {missing.length ? `${missing.length} haven’t` : 'All set'}
           </Step>
           <Step n={3} done={!!t.location} title="Venue and scoring set">
             {t.location ? (
@@ -115,15 +114,30 @@ export function DuprResults({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <aside className="flex flex-col gap-4">
-        <RatingsImport tournamentId={id} onDone={reload} />
-        <Card className="p-5 text-sm">
-          <h2 className="mb-2 text-xl">About the file</h2>
+        <Card className="flex flex-col gap-2 p-5 text-sm">
+          <h2 className="text-xl">Who can go to DUPR</h2>
           <p className="text-muted">
-            It follows DUPR’s club import template: one row per match, team A is the first team listed, up to five games. Event
-            name: “{t.name} - division”. Date: the day each match finished ({formatDate(t.starts_on)}).
+            Every player in a match needs their own DUPR account connected, on their profile. Someone who connects after the
+            tournament counts too: send again and their matches go.
           </p>
-          <p className="mt-2 text-muted">
-            If DUPR changes its template, download a fresh one from the import screen and compare the column names.
+          <p className="text-muted">
+            DUPR won’t take a match with a player it has restricted, or a game won with fewer than 6 points.
+          </p>
+        </Card>
+        <Card className="flex flex-col gap-2 p-5 text-sm">
+          <h2 className="text-xl">Problems</h2>
+          <p className="text-muted">
+            <b className="text-text">A wrong score:</b> players report it on the match’s page, and it shows here. It isn’t sent
+            until you fix it or say it’s right.
+          </p>
+          <p className="text-muted">
+            <b className="text-text">Sending to DUPR, or connecting an account:</b>{' '}
+            <a href={`mailto:${BRAND.contactEmail}`} className="font-medium text-text underline">
+              {BRAND.contactEmail}
+            </a>
+          </p>
+          <p className="text-muted">
+            <b className="text-text">A player’s rating, login or restriction:</b> the player contacts DUPR.
           </p>
         </Card>
       </aside>
@@ -147,49 +161,5 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: s
         <span className="text-sm text-muted">{children}</span>
       </span>
     </li>
-  );
-}
-
-/** Paste confirmed ratings (e.g. copied from DUPR) to update players by DUPR ID. */
-function RatingsImport({ tournamentId, onDone }: { tournamentId: string; onDone: () => void }) {
-  const [text, setText] = useState('');
-  const [result, setResult] = useState<RatingsImport | null>(null);
-  const { busy, error, run } = useAction();
-  const rows = parseRatings(text);
-  return (
-    <Card className="flex flex-col gap-3 p-5">
-      <h2 className="text-xl">Update ratings</h2>
-      <p className="text-sm text-muted">
-        Paste DUPR IDs with current ratings, one player per line: <span className="font-mono">7K2QXW 3.82 3.60</span> (doubles,
-        then singles). Players are matched by DUPR ID and their ratings marked as checked.
-      </p>
-      <Textarea
-        rows={6}
-        className="font-mono text-sm"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={'7K2QXW 3.82 3.60\nAB12CD 4.05'}
-      />
-      <Button
-        disabled={busy || rows.length === 0}
-        onClick={() =>
-          run(async () => {
-            setResult(await importDuprRatings(tournamentId, rows));
-            setText('');
-          }, onDone)
-        }
-      >
-        Update {rows.length || ''} rating{rows.length === 1 ? '' : 's'}
-      </Button>
-      {result && (
-        <p className="text-sm">
-          Updated {result.updated} player{result.updated === 1 ? '' : 's'}.
-          {result.unknown.length > 0 && (
-            <span className="text-called"> Not in this tournament: {result.unknown.join(', ')}.</span>
-          )}
-        </p>
-      )}
-      <ErrorText>{error}</ErrorText>
-    </Card>
   );
 }

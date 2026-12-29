@@ -1,14 +1,16 @@
 'use client';
 
 // One division's results for DUPR: Send to DUPR (its API, on a site with DUPR
-// keys) or the file for DUPR's club CSV import, and who's missing a DUPR ID.
+// keys) or the file for DUPR's club CSV import, what's holding matches back,
+// and taking a match out of DUPR.
 // Only final divisions have results here.
 import Link from 'next/link';
 import { useState } from 'react';
+import { toast } from '@/components/Toaster';
 import { Badge, Button, Card, ErrorText } from '@/components/ui';
 import { markDuprExported } from '@/lib/api';
 import { downloadText, duprCsv } from '@/lib/dupr';
-import { duprLogin, sendDivisionToDupr } from '@/lib/duprLink';
+import { duprLogin, holdFromDupr, sendDivisionToDupr } from '@/lib/duprLink';
 import type { DuprSendResult } from '@/lib/duprUpload';
 import { useAction, useLoad } from '@/lib/hooks';
 import type { DuprResultRow, Tournament, TournamentEvent } from '@/lib/types';
@@ -30,13 +32,18 @@ export function DivisionDupr({
   onChanged: () => void;
 }) {
   const action = useAction();
-  // Send to DUPR needs the site's DUPR keys; without them, the file.
-  const api = useLoad(() => duprLogin().then((l) => l.available).catch(() => false), []);
+  // Send to DUPR needs the site's DUPR keys; without them, the file. Practice results never go.
+  const api = useLoad(() => (t.is_demo ? Promise.resolve(false) : duprLogin().then((l) => l.available).catch(() => false)), [t.is_demo]);
   const [result, setResult] = useState<DuprSendResult | null>(null);
-  const ready = rows.filter((r) => r.missing_ids.length === 0);
-  const toSend = ready.filter((r) => !r.exported_at);
-  const sent = rows.filter((r) => r.exported_at).length;
-  const missing = [...new Set(rows.flatMap((r) => r.missing_ids))].sort();
+  const [listing, setListing] = useState(false);
+  const waiting = rows.filter((r) => !r.exported_at);
+  const ready = waiting.filter((r) => !r.missing_ids.length && !r.restricted.length && !r.disputed && !r.hold);
+  const changed = rows.filter((r) => r.changed).length;
+  const sent = rows.length - waiting.length;
+  const people = (pick: (r: DuprResultRow) => string[]) => [...new Set(waiting.flatMap(pick))].sort().join(', ');
+  const missing = people((r) => r.missing_ids);
+  const restricted = people((r) => r.restricted);
+  const disputed = rows.filter((r) => r.disputed).length;
 
   async function download(list: DuprResultRow[]) {
     if (list.length === 0) return;
@@ -52,6 +59,12 @@ export function DivisionDupr({
       setResult(await sendDivisionToDupr(t.id, event.id));
     }, onChanged);
 
+  const hold = (r: DuprResultRow, out: boolean) =>
+    action.run(async () => {
+      await holdFromDupr(t.id, r.match_id, out);
+      toast(out ? 'Taken out of DUPR.' : 'It goes to DUPR next time you send.');
+    }, onChanged);
+
   return (
     <Card className="flex flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -60,27 +73,42 @@ export function DivisionDupr({
           <p className="text-sm text-muted">
             {rows.length === 0
               ? 'No matches to send (forfeits and byes are left out).'
-              : `${rows.length} played · ${sent} sent${missing.length ? ` · ${rows.length - ready.length} waiting on DUPR IDs` : ''}`}
+              : [
+                  `${rows.length} played`,
+                  `${sent} sent`,
+                  changed && `${changed} to correct`,
+                  waiting.length > ready.length && `${waiting.length - ready.length} held back`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
           </p>
         </div>
-        {rows.length > 0 && (
+        {(rows.length > 0 || api.data) && (
           <div className="flex items-center gap-2">
-            {api.data && sent === rows.length ? (
+            {api.data ? (
               <>
-                <Badge tone="live">All sent</Badge>
-                <Button variant="ghost" size="sm" disabled={action.busy} onClick={send}>
-                  Send corrections
+                {rows.length > 0 && sent === rows.length && !changed && <Badge tone="live">All sent</Badge>}
+                {/* Always there: it also takes out matches that no longer count. */}
+                <Button
+                  variant={ready.length || changed ? 'primary' : 'ghost'}
+                  size={ready.length || changed ? 'md' : 'sm'}
+                  disabled={action.busy}
+                  onClick={send}
+                >
+                  {action.busy
+                    ? 'Sending…'
+                    : ready.length
+                      ? `Send ${ready.length} to DUPR`
+                      : changed
+                        ? `Send ${changed} correction${changed === 1 ? '' : 's'}`
+                        : 'Check again'}
                 </Button>
               </>
-            ) : api.data ? (
-              <Button variant="primary" disabled={action.busy} onClick={send}>
-                {action.busy ? 'Sending…' : toSend.length ? `Send ${toSend.length} to DUPR` : 'Send to DUPR'}
-              </Button>
             ) : sent === rows.length ? (
               <Badge tone="live">All sent</Badge>
             ) : (
-              <Button variant="primary" disabled={action.busy || toSend.length === 0} onClick={() => download(toSend)}>
-                Download {toSend.length} for DUPR
+              <Button variant="primary" disabled={action.busy || ready.length === 0} onClick={() => download(ready)}>
+                Download {ready.length} for DUPR
               </Button>
             )}
             {api.data === false && sent > 0 && (
@@ -100,20 +128,22 @@ export function DivisionDupr({
         )}
       </div>
       {result && <SendSummary result={result} />}
-      {missing.length > 0 &&
-        (api.data ? (
-          <p className="rounded-lg bg-called-soft px-3 py-2 text-sm text-called">
-            No DUPR ID: {missing.join(', ')}. Their matches can’t go to DUPR until they connect DUPR on their profile.
-          </p>
-        ) : (
-          <p className="rounded-lg bg-called-soft px-3 py-2 text-sm text-called">
-            No DUPR ID: {missing.join(', ')}. Add them on the{' '}
-            <Link href={`/t/${t.id}/players`} className="font-semibold underline">
-              Players
-            </Link>{' '}
-            page.
-          </p>
-        ))}
+      {(missing || restricted || disputed > 0) && (
+        <div className="flex flex-col gap-1 rounded-lg bg-called-soft px-3 py-2 text-sm text-called">
+          {missing && <p>No DUPR connected: {missing}. Their matches wait until they connect DUPR on their profile.</p>}
+          {restricted && <p>Restricted by DUPR from rated play: {restricted}. DUPR won’t take their matches.</p>}
+          {disputed > 0 && (
+            <p>
+              {disputed} score{disputed === 1 ? '' : 's'} reported as wrong. Fix {disputed === 1 ? 'it' : 'them'} or say{' '}
+              {disputed === 1 ? 'it’s' : 'they’re'} right on the{' '}
+              <Link href={`/t/${t.id}/dupr`} className="font-semibold underline">
+                DUPR page
+              </Link>
+              .
+            </p>
+          )}
+        </div>
+      )}
       {!t.location && (
         <p className="text-sm text-muted">
           DUPR needs the venue:{' '}
@@ -124,15 +154,54 @@ export function DivisionDupr({
         </p>
       )}
       <ErrorText>{action.error}</ErrorText>
-      {api.data && toSend.length > 0 && (
-        <button
-          type="button"
-          className="self-start text-sm text-muted underline underline-offset-4"
-          disabled={action.busy}
-          onClick={() => download(toSend)}
-        >
-          Or download the file for DUPR’s club import
-        </button>
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
+        {api.data && rows.some((r) => r.in_dupr || r.hold) && (
+          <button type="button" className="text-sm text-muted underline underline-offset-4" onClick={() => setListing(!listing)}>
+            {listing ? 'Hide matches' : 'Take a match out of DUPR'}
+          </button>
+        )}
+        {api.data && ready.length > 0 && (
+          <button
+            type="button"
+            className="text-sm text-muted underline underline-offset-4"
+            disabled={action.busy}
+            onClick={() => download(ready)}
+          >
+            Or download the file for DUPR’s club import
+          </button>
+        )}
+      </div>
+      {listing && (
+        <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+          {rows
+            .filter((r) => r.in_dupr || r.hold)
+            .map((r) => (
+              <li key={r.match_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <span className="font-medium">
+                    {[r.player_a1, r.player_a2].filter(Boolean).join(' / ')} v {[r.player_b1, r.player_b2].filter(Boolean).join(' / ')}
+                  </span>{' '}
+                  <span className="tnum text-muted">
+                    {r.games.map(([a, b]) => `${a}–${b}`).join(', ')} · {r.label}
+                  </span>
+                </span>
+                {r.hold ? (
+                  <Button size="sm" disabled={action.busy} onClick={() => hold(r, false)}>
+                    Send it again
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={action.busy}
+                    onClick={() => confirm('Take this match out of DUPR? It no longer counts toward the players’ ratings.') && hold(r, true)}
+                  >
+                    Take out
+                  </Button>
+                )}
+              </li>
+            ))}
+        </ul>
       )}
     </Card>
   );
@@ -143,6 +212,7 @@ function SendSummary({ result: r }: { result: DuprSendResult }) {
   const done = [
     r.sent && `${r.sent} sent`,
     r.updated && `${r.updated} corrected`,
+    r.removed && `${r.removed} taken out`,
     r.unchanged && `${r.unchanged} already in DUPR`,
   ].filter(Boolean);
   return (

@@ -1,6 +1,6 @@
 // A team match at a glance: games won by each team, then each game with who
 // played it and its score, the game being played now marked. Used on the
-// match's page and the team page.
+// match's page and the team page. MatchScore is an ordinary match's.
 import { currentTeamGame, lineupText, teamGameLabel, teamTally } from '@/lib/teamPlay';
 import type { MatchDetails } from '@/lib/types';
 import { Badge } from './ui';
@@ -85,6 +85,34 @@ export function TeamMatchBoard({ match: m, names }: { match: MatchDetails; names
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+/** An ordinary match: both teams and their points in each game. */
+export function MatchScore({ match: m }: { match: MatchDetails }) {
+  const done = m.status === 'completed';
+  const teams: [string, string | null, 0 | 1][] = [
+    [m.team1_name, m.team1_id, 0],
+    [m.team2_name, m.team2_id, 1],
+  ];
+  return (
+    <div className="divide-y divide-border rounded-2xl border border-border bg-surface">
+      {teams.map(([name, id, side]) => {
+        const won = done && !!id && m.winner_team_id === id;
+        return (
+          <div key={side} className="flex items-center gap-4 px-4 py-4 sm:px-6">
+            <p className={`min-w-0 flex-1 font-display text-2xl leading-tight font-bold break-words uppercase ${done && !won ? 'text-muted' : ''}`}>
+              {name} {won && <Badge tone="live">{m.forfeit ? 'Won by forfeit' : 'Won'}</Badge>}
+            </p>
+            {m.games?.map((g, i) => (
+              <span key={i} className={`tnum w-9 text-right font-display text-3xl font-extrabold ${g[side] < g[side ? 0 : 1] ? 'text-muted' : ''}`}>
+                {g[side]}
+              </span>
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }

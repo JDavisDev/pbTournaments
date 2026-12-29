@@ -1,15 +1,16 @@
 'use client';
 
-// One team match: the score game by game, who plays each game, and for staff
-// the lineups and scores. Other matches have everything on their row, so this
-// page is for team events.
+// One match: the score game by game, and for its players, reporting a wrong
+// one. A team match also has who plays each game, and for staff the lineups
+// and scores.
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { ConnectNotice } from '@/components/ConnectNotice';
 import { LineupDialog } from '@/components/LineupDialog';
 import { MatchActionsDialog, QueuedMatchDialog } from '@/components/desk/MatchActionsDialog';
 import { ScoreDialog, correctionTarget, type ScoreTarget } from '@/components/desk/ScoreDialog';
-import { TeamMatchBoard } from '@/components/TeamMatchBoard';
+import { MatchScore, TeamMatchBoard } from '@/components/TeamMatchBoard';
+import { ReportWrongScore } from '@/components/WrongScore';
 import { WatchChip } from '@/components/StreamEmbed';
 import { Button, Empty, Spinner } from '@/components/ui';
 import { getCourtBoard, getEvents, getMatches, getTeamRosters, getTournament } from '@/lib/api';
@@ -95,7 +96,7 @@ export function MatchView({ params }: { params: Promise<{ id: string; matchId: s
         )}
       </div>
 
-      {isTeamMatch(m) ? <TeamMatchBoard match={m} names={names} /> : <Empty>This isn’t a team match.</Empty>}
+      {isTeamMatch(m) ? <TeamMatchBoard match={m} names={names} /> : <MatchScore match={m} />}
 
       {isTeamMatch(m) && canEdit && (
         <div className="flex flex-wrap gap-2">
@@ -122,6 +123,22 @@ export function MatchView({ params }: { params: Promise<{ id: string; matchId: s
           )}
         </div>
       )}
+      {!isTeamMatch(m) && staff.data && canEdit && m.status === 'completed' && (
+        event?.finalized_at ? (
+          <p className="text-sm text-muted">
+            {event.name} is final.{' '}
+            <Link href={`/t/${id}/events/${event.id}`} className="font-medium text-text underline">
+              Reopen the division
+            </Link>{' '}
+            to change this score.
+          </p>
+        ) : (
+          <Button className="self-start" onClick={() => setScore(correctionTarget(m, data.matches))}>
+            Correct score
+          </Button>
+        )
+      )}
+      {m.status === 'completed' && !m.is_bye && <ReportWrongScore match={m} />}
       {isTeamMatch(m) && canEdit && live && (
         <p className="text-sm text-muted">
           Save each game as it finishes and everyone following along sees it. Once the games decide the match, it finishes and the

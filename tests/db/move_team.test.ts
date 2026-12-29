@@ -102,6 +102,8 @@ describe('moving a team', () => {
 describe('refreshing ratings', () => {
   it('reports what changed and flags whoever no longer fits', async () => {
     const { tournamentId, low } = await divisions();
+    // Made-up ratings are for practice tournaments; DUPR's are in dupr_gating.test.ts.
+    await db.query('update public.tournaments set is_demo = true where id = $1', [tournamentId]);
     const team = await addPair(db, low, ['A', 'B']);
     await rate(team, 3.6);
     expect(await problems(tournamentId, team)).toEqual([]);

@@ -54,6 +54,7 @@ const sections = [
   ['alerts', 'Match alerts'],
   ['texts', 'Texts and emails'],
   ['account', 'Your account'],
+  ['dupr', 'DUPR'],
   ['text-size', 'Bigger text'],
   ['keys', 'Keyboard shortcuts'],
   ['directors', 'Running a tournament'],
@@ -106,7 +107,7 @@ export function HelpContent() {
             ['Find your matches', 'On the tournament’s page, type your last name under Find your matches, then tap your team.'],
             ['Check in', 'At the desk when you arrive. If there’s a QR code, scan it with your phone’s camera and tap Confirm. Partners each check in.'],
             ['Your court', 'When your match is called you get an alert or a text with the court and your opponent. Your team’s page shows it too.'],
-            ['Report your score', 'Right after the match, tap the link in your alert or text and enter the games. A wrong score? Tell the desk; directors can fix it.'],
+            ['Report your score', 'Right after the match, tap the link in your alert or text and enter the games. A wrong score? Tell the desk, or open the match from your team’s page and tap Report a wrong score.'],
             ['Watching', 'Anyone can follow along on the tournament’s page, or open More → TV board for every court on a big screen.'],
           ]}
         />
@@ -212,6 +213,32 @@ export function HelpContent() {
           </li>
           {isDemoMode && <li>On this demo site, Sign in uses a shared guest account to look around. Sign up for your own to test alerts.</li>}
         </ul>
+      </Section>
+
+      <Section id="dupr">
+        <Answers
+          items={[
+            [
+              'Connecting',
+              'On your profile, tap Connect DUPR and log in to DUPR. You only need it for divisions that ask for it. Your rating then updates here whenever it changes on DUPR.',
+            ],
+            [
+              'DUPR+ divisions',
+              'Only DUPR+ members can enter these. If you just joined DUPR+, tap Check again on the registration page.',
+            ],
+            [
+              'A wrong score',
+              'Open the match from your team’s page and tap Report a wrong score. The directors fix it or tell you it stands. It doesn’t go to DUPR until they do, and if DUPR already has it, they send the correction.',
+            ],
+            [
+              'Who to contact',
+              <>
+                About connecting, or a match we sent: <a href={`mailto:${BRAND.contactEmail}`} className="font-medium text-text underline">{BRAND.contactEmail}</a>.
+                About your rating, DUPR login, DUPR+ or a restriction: DUPR.
+              </>,
+            ],
+          ]}
+        />
       </Section>
 
       <Section id="text-size">

@@ -113,6 +113,7 @@ function Form({
   const session = useSession();
   // The signed-in player's DUPR connection. Directors registering someone else don't use theirs.
   const signedIn = !!session && !isGuest(session);
+  const checkPlus = useAction();
   const dupr = useLoad(() => (signedIn && !isStaff ? getMyDupr() : Promise.resolve(null)), [signedIn, isStaff, session?.id]);
   const [chosen, setChosen] = useState<Record<string, Choice>>(() =>
     linkedEvent ? { [linkedEvent]: { partner_name: '', partner_email: '', pay_for_partner: false, list_me: false } } : {},
@@ -194,6 +195,8 @@ function Form({
     dupr_id: linked?.dupr_id ?? '',
     dupr_doubles: linked?.doubles ?? '',
     dupr_singles: linked?.singles ?? '',
+    dupr_plus: !!linked?.premium,
+    dupr_restricted: !!linked && !linked.rated_play,
   };
   // A started division has its schedule: players can't join it; a director adds an alternate.
   const problems = Object.fromEntries(
@@ -204,6 +207,8 @@ function Form({
   const needsRating = events.some((e) => e.skill_rule !== 'open');
   const needsGender = events.some((e) => e.gender !== 'open');
   const needsDupr = events.some((e) => e.require_dupr_id);
+  const hasPlus = events.some((e) => e.dupr_plus);
+  const hasRated = events.some((e) => e.dupr_rated);
   const linkedRated = !!linked && (linked.doubles !== null || linked.singles !== null);
   // With everything on file, the details fold away to a line. They open again
   // if a chosen event needs something more, like a rating.
@@ -399,14 +404,25 @@ function Form({
             <Badge tone="live">Connected</Badge>
           </div>
         )}
-        {linked && needsDupr && !linked.rated_play && (
+        {linked && hasRated && !linked.rated_play && (
           <p className="rounded-lg bg-late-soft px-3 py-2 text-sm text-late">
-            DUPR has restricted your account from rated play, so you can’t enter divisions that require DUPR.
+            DUPR has restricted your account from rated play, so you can’t enter divisions whose results go to DUPR. Contact DUPR
+            about your account.
           </p>
+        )}
+        {linked && hasPlus && linked.rated_play && !linked.premium && (
+          <div className="flex flex-col items-start gap-2 rounded-xl bg-surface p-4">
+            <p className="font-medium">Some divisions here are for DUPR+ members</p>
+            <p className="text-sm text-muted">Your DUPR account doesn’t have DUPR+. Joined just now? Check again.</p>
+            <Button type="button" size="sm" disabled={checkPlus.busy} onClick={() => checkPlus.run(syncMyDupr, () => dupr.reload())}>
+              {checkPlus.busy ? 'Checking…' : 'Check again'}
+            </Button>
+            <ErrorText>{checkPlus.error}</ErrorText>
+          </div>
         )}
         {!linked && needsDupr && (
           <div className="flex flex-col items-start gap-2 rounded-xl bg-surface p-4">
-            <p className="font-medium">Some divisions here require DUPR</p>
+            <p className="font-medium">Some divisions here require DUPR{hasPlus ? ' or DUPR+' : ''}</p>
             {director ? (
               <p className="text-sm text-muted">
                 For those, the player connects their own DUPR account and registers themselves. DUPR doesn’t allow entering

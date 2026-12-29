@@ -10,6 +10,10 @@ export interface PlayerFacts {
   dupr_singles: string;
   self_rating: string;
   dupr_id: string;
+  /** DUPR+ member. */
+  dupr_plus?: boolean;
+  /** DUPR doesn't allow them rated play. */
+  dupr_restricted?: boolean;
 }
 
 type Division = Pick<
@@ -26,7 +30,7 @@ type Division = Pick<
   | 'allow_play_up'
   | 'max_teams'
 > &
-  Partial<Pick<TournamentEvent, 'rating_tolerance' | 'play_up_limit' | 'require_dupr_id' | 'team_rating_max' | 'team_age_min'>>;
+  Partial<Pick<TournamentEvent, 'rating_tolerance' | 'play_up_limit' | 'require_dupr_id' | 'dupr_plus' | 'dupr_rated' | 'team_rating_max' | 'team_age_min'>>;
 
 const num = (v: string | number | null | undefined) => (v === '' || v === null || v === undefined ? null : Number(v));
 
@@ -91,7 +95,9 @@ export function entryProblem(e: Division, startsOn: string, p: PlayerFacts): str
     if (age < (e.min_age ?? 0) || age > (e.max_age ?? 200)) return `is for ages ${ageText(e)}`;
   }
 
-  if (e.require_dupr_id && !p.dupr_id.trim()) return 'needs a connected DUPR account';
+  if (e.require_dupr_id && !p.dupr_id.trim()) return e.dupr_plus ? 'needs a connected DUPR+ account' : 'needs a connected DUPR account';
+  if ((e.require_dupr_id || e.dupr_rated) && p.dupr_id.trim() && p.dupr_restricted) return 'isn’t open to you: DUPR has restricted your account from rated play';
+  if (e.dupr_plus && !p.dupr_plus) return 'is for DUPR+ members';
 
   if (e.skill_rule !== 'open') {
     let rating = num(e.kind === 'singles' ? p.dupr_singles : p.dupr_doubles);
@@ -160,7 +166,7 @@ export function suggestEventName(e: Division) {
 }
 
 /** "Men's doubles · 3.5 (DUPR) · ages 50+ · up to 16 teams"; without the type when a heading shows it. */
-export function describeDivision(e: Division & { dupr_rated?: boolean }, { withType = true } = {}) {
+export function describeDivision(e: Division, { withType = true } = {}) {
   const skill = skillText(e);
   return [
     withType ? `${genderText[e.gender] ? `${genderText[e.gender]} ` : ''}${e.kind === 'singles' ? 'singles' : 'doubles'}` : '',
@@ -168,7 +174,7 @@ export function describeDivision(e: Division & { dupr_rated?: boolean }, { withT
     ageText(e) ? `ages ${ageText(e)}${e.age_basis === 'year_end' ? ' by Dec 31' : ''}` : '',
     e.team_rating_max ? `team rating under ${Number(e.team_rating_max).toFixed(1)}` : '',
     e.team_age_min ? `combined age ${e.team_age_min}+` : '',
-    e.dupr_rated === false ? 'not DUPR rated' : '',
+    e.dupr_rated === false ? 'not DUPR rated' : e.dupr_plus ? 'DUPR+ members only' : '',
     e.max_teams ? `up to ${e.max_teams} ${e.kind === 'singles' ? 'players' : 'teams'}` : '',
   ]
     .filter(Boolean)

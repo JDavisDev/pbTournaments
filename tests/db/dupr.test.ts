@@ -105,8 +105,10 @@ describe('division eligibility', () => {
     expect(problems[young][0]).toMatch(/^Combined age \d+ is under 110$/);
   });
 
-  it('imports confirmed ratings by DUPR ID', async () => {
+  it('takes made-up ratings only in a practice tournament', async () => {
     const { tournamentId } = await createLiveTournament(db, { courts: 1, start: START });
+    await expect(db.query(`select public.import_dupr_ratings($1, '[]')`, [tournamentId])).rejects.toThrow(/come from DUPR/);
+    await db.query('update public.tournaments set is_demo = true where id = $1', [tournamentId]);
     const eventId = await addEvent(db, tournamentId, 'Open');
     const team = await addPair(db, eventId, ['Able', 'Baker']);
     const [able] = await playersOf(team);
@@ -137,7 +139,13 @@ describe('DUPR results', () => {
     let n = 0;
     for (const team of [a, b]) {
       for (const p of await playersOf(team)) {
-        if (++n < 4) await db.query(`update public.players set dupr_id = $2 where id = $1`, [p.id, `ID000${n}`]);
+        // A typed ID (the fourth) doesn't count: only a DUPR login does.
+        await db.query(`update public.players set dupr_id = $2, email = $3 where id = $1`, [p.id, `ID000${++n}`, `p${n}@x.test`]);
+        if (n < 4) {
+          const director = (await one(db, 'select auth.uid() as id')).id;
+          await connectDupr(db, await signInAs(db, `p${n}@x.test`), `ID000${n}`);
+          await actAs(db, director);
+        }
       }
       await checkIn(db, team);
     }
@@ -156,6 +164,9 @@ describe('DUPR results', () => {
       score_type: 'SIDEOUT',
       games: [[11, 7]],
       missing_ids: ['Sam Dunn'],
+      restricted: [],
+      disputed: false,
+      in_dupr: false,
     });
     expect([r.player_a1, r.player_a2, r.player_b1, r.player_b2].sort()).toEqual(['Pat Able', 'Pat Cole', 'Sam Baker', 'Sam Dunn']);
 

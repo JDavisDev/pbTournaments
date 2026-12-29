@@ -13,25 +13,26 @@ DUPR only allows DUPR IDs that come from its own login: nobody types one in, not
 - Registrations made while connected have `players.dupr_verified_at` set.
 - `/api/dupr/sync` fetches ratings and entitlements again (refreshing DUPR's token when it has expired). Registration calls it when the entitlements are over a day old, as DUPR asks.
 
-Not done yet: DUPR's rating webhooks (keeping ratings current) and DUPR+ (premium) divisions. Directors can still type DUPR IDs and ratings on the Players page and paste a list on the DUPR page, which DUPR's review won't accept.
+- **DUPR+ members only** (`events.dupr_plus`) limits a division to players with `PREMIUM_L1`. It's checked at registration, when a director substitutes a player or moves a team in, and when the division starts. A connected player without `BASIC_L1` can't enter any division whose results go to DUPR.
+- **Rating webhook:** connecting registers `/api/dupr/webhook/<key>` with DUPR and subscribes the player (`dupr_links.subscribed_at`). The key comes from the client secret; DUPR doesn't sign its messages, so the server fetches the rating from DUPR rather than trust the message. It updates the connection and the profile, not a tournament's copy (that's Refresh DUPR ratings). Only on an https site address, so not in local mode. Players who connected before this are subscribed at their next sync.
+
+DUPR's review: [dupr-review.md](dupr-review.md) says how each requirement is met and how to try it.
 
 ## Ratings and division rules
 
 Ratings come from:
 
-1. the player's DUPR connection (official), or the self rating they enter,
-2. ratings a director types on the Players page ("I checked these ratings on DUPR"),
-3. a pasted list on the **DUPR** page, e.g. `7K2QXW 3.82 3.60` per line (ID, doubles, singles), matched by DUPR ID, and
-4. **Refresh DUPR ratings** on the Players page.
+1. the player's DUPR connection (official), or
+2. a self rating, which the player enters or a director sets on the Players page.
 
-Confirmed ratings show a check mark.
+Nobody can type or paste a DUPR ID or DUPR rating. IDs typed before this stay on old player rows but are never used for sending. Ratings refreshed from DUPR show a check mark.
 
 ### Refresh DUPR ratings
 
 The button shows who changed and by how much, and lists anyone it couldn't check. Anyone now outside their division's rules shows up under **Division rules** on the Players page, with a warning on the Overview, and a team can be moved from there.
 
-- **Demo sites and local mode without keys:** ratings are made up, and the result says so.
-- **Live site without keys:** nothing changes; the result points to the pasted list.
+- **Practice tournaments:** ratings are made up, and the result says so.
+- **Without keys:** nothing changes, and the result says so.
 - **With keys:** `/api/dupr/refresh` calls DUPR's Partner API (`POST /auth/v1.0/token`, `POST /user/v1.0/batch`). DUPR only returns players who connected through its login.
 
 ### Connecting to DUPR
@@ -61,11 +62,17 @@ Sign-up checks each player against the player rules. The **Players** page checks
 Once a DUPR-rated division is final, its DUPR card (on the division page and on **DUPR**) has **Send N to DUPR**. It's manual for now: nothing goes to DUPR until a director presses it.
 
 - `/api/dupr/matches` checks the caller is staff, reads the division with `dupr_upload_list` and creates the matches with DUPR's Partner API (`POST /match/v1.0/batch`, as `matchSource: PARTNER`, `matchPlayType: TOURNAMENT`). What DUPR said is saved with `dupr_record_sent`: its match code, our identifier and the scores sent.
-- Pressing it again sends only what's new. A match whose final score changed (the division was reopened and corrected) is deleted in DUPR (`DELETE /match/v1.0/delete`) and created again, because DUPR's update needs its own numeric match ID, which creating a match doesn't return. **Send corrections** shows once everything is sent.
-- Held back, with the reason shown: a player without a DUPR ID, a tied game, the same DUPR ID twice. Forfeits and byes are left out, as in the file.
+- Pressing it again sends only what's new. A match whose final score changed (the division was reopened and corrected) is updated in DUPR under the same identifier (`POST /match/v1.0/update`, with the match code as `matchId`). A sent match that no longer counts, such as one changed to a forfeit, is deleted.
+- **Take a match out of DUPR** deletes one match and keeps it out (`matches.dupr_hold`) until **Send it again**.
+- Players are matched by their DUPR connection at the time of sending, by account or confirmed email, so someone who connects after the tournament counts. Entitlements over 24 hours old are fetched again first.
+- Held back, with the reason shown: a player without DUPR connected or restricted by DUPR, a score reported as wrong, a game won with fewer than 6 points, a tied game, the same DUPR account twice. Forfeits and byes are left out, as in the file. Practice tournaments never send.
 - A match marked sent by file is never sent again by the API.
 
 Matches go in as the platform's (`PARTNER`), not under a DUPR club: the site isn't tied to a club, so directors don't need one. Not yet: sending automatically.
+
+### Scores reported as wrong
+
+A player in a finished match can press **Report a wrong score** on its page (`match_disputes`). Directors see open reports on the Overview and the DUPR page. Changing the score closes its reports; **The score is right** closes one with an optional note. The player sees what came of it on the match page. Nobody is alerted: directors see it when they open those pages.
 
 ### The club import file
 
@@ -73,7 +80,7 @@ The file stays as a backup (**Or download the file for DUPR's club import**), an
 
 After play, open **DUPR** (directors):
 
-1. Make sure every player has a DUPR ID; the page lists who's missing one. Matches with a missing ID are held back, since DUPR rejects them.
+1. Make sure every player has connected DUPR; the page lists who hasn't. Their matches are held back, since DUPR rejects them.
 2. Set the venue and scoring (side-out or rally) in Setup. Both go in the file.
 3. Download a division's file (or all of them), then in DUPR: your club → **Matches** → **Add Matches** → **Import Matches via CSV** and upload it.
 4. Confirm "Mark these as sent". Next time, only unsent matches are downloaded.

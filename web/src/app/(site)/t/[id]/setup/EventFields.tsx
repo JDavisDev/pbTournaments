@@ -173,8 +173,14 @@ export function DivisionFields({
         <Check
           label="Players must connect a DUPR account to register"
           checked={form.require_dupr_id}
-          onChange={(v) => set('require_dupr_id', v)}
+          onChange={(v) => {
+            set('require_dupr_id', v);
+            if (!v) set('dupr_plus', false);
+          }}
         />
+      )}
+      {form.dupr_rated && form.require_dupr_id && (
+        <Check label="DUPR+ members only" checked={form.dupr_plus} onChange={(v) => set('dupr_plus', v)} />
       )}
       {firstEventIncluded && (
         <Check

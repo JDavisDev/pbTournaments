@@ -199,7 +199,7 @@ export function TeamView({ params }: { params: Promise<{ id: string; teamId: str
         ) : (
           <div className="-mx-1 divide-y divide-border">
             {mine.map((m) =>
-              m.team_games.length > 0 ? (
+              m.team_games.length > 0 || (m.status === 'completed' && !m.is_bye) ? (
                 <Link key={m.id} href={`/t/${id}/matches/${m.id}`} className="block hover:bg-surface-2">
                   <MatchRow match={m} queueRow={queueById.get(m.id)} timeZone={tz} perspectiveTeamId={teamId} showStream={false} />
                 </Link>

@@ -10,7 +10,8 @@ import type { RosterPlayer } from './teamRosters';
 import type {
   AdminTournament,
   ArchivedTournament,
-  PayoutBalance,
+  CancelledTournament,
+  CardRefundPlan,
   ChampionshipHold,
   CheckinPlayer,
   CodeMatch,
@@ -18,60 +19,61 @@ import type {
   DemoText,
   DiscountCode,
   DivisionCheckin,
-  DuprResultRow,
+  DuprLink,
   DuprRefreshPlayer,
+  DuprResultRow,
   EligibilityRow,
   EntryEligibilityRow,
-  RatingsImport,
-  TeamMoveOption,
+  EventMerge,
   LedgerEntry,
+  Lineups,
   ListingFields,
   MatchDetails,
   MessageScope,
+  MyRegistration,
+  MyScoreReports,
+  MyTournament,
+  NotificationSettings,
+  OpenDispute,
   Organization,
-  PaymentMethod,
-  PlatformPricing,
-  PlayerBalance,
-  QueueRow,
-  RegistrationAnswer,
-  PlayerAccountMatch,
   PartnerAskForm,
   PartnerPost,
   PartnerPostForm,
   PartnerPostManage,
+  PaymentMethod,
+  PaymentsStatus,
+  PayoutBalance,
+  PlatformPricing,
+  PlayerAccountMatch,
+  PlayerBalance,
+  PlayerProfile,
+  QueueRow,
+  RatingsImport,
+  RefundDue,
+  RegistrationAnswer,
   RegistrationForm,
   RegistrationQuestion,
   RegistrationRow,
   RegistrationView,
-  StaffMember,
-  EventMerge,
-  MyTournament,
-  NotificationSettings,
-  CancelledTournament,
-  RefundDue,
-  TournamentRemoval,
+  RosterEntry,
   SelfCheckinPlayer,
-  PlayerProfile,
+  StaffMember,
   StaffRole,
   StandingRow,
   StartedEvent,
+  StripeNotice,
   Team,
-  Lineups,
-  RosterEntry,
+  TeamMoveOption,
   TeamRosterRow,
   TextLogRow,
   Tournament,
   TournamentEvent,
   TournamentFees,
-  PaymentsStatus,
   TournamentFinance,
-  CardRefundPlan,
-  MyRegistration,
-  StripeNotice,
   TournamentListing,
+  TournamentRemoval,
   TournamentStatus,
   WithdrawalRow,
-  DuprLink,
 } from './types';
 
 function toError(error: { message: string }) {
@@ -740,10 +742,7 @@ export async function updatePlayer(
     phone?: string | null;
     email?: string | null;
     sms_opt_in?: boolean;
-    dupr_id?: string | null;
-    dupr_doubles?: number | null;
-    dupr_singles?: number | null;
-    rating_checked_at?: string | null;
+    self_rating?: number | null;
   },
 ) {
   await select(supabase().from('players').update(changes).eq('id', playerId).select('id'));
@@ -762,7 +761,7 @@ export const getDemoInbox = (teamId: string) => rpc<DemoText[]>('demo_inbox', { 
 
 export const getDivisionEligibility = (tournamentId: string) =>
   rpcAll<EligibilityRow>('division_eligibility', { p_tournament: tournamentId });
-/** Confirmed ratings from a pasted list, matched by DUPR ID. */
+/** Made-up ratings, for practice tournaments. Real ones come from DUPR (refreshDuprRatings). */
 export const importDuprRatings = (
   tournamentId: string,
   list: { dupr_id?: string; player_id?: string; doubles?: number; singles?: number }[],
@@ -776,6 +775,15 @@ export const getTeamMoveOptions = (teamId: string) => rpcAll<TeamMoveOption>('te
 export const moveTeam = (teamId: string, toEventId: string) =>
   rpc<{ problems: string[]; cleared: string[] }>('move_team', { p_team: teamId, p_to_event: toEventId });
 export const getDuprResults = (tournamentId: string) => rpcAll<DuprResultRow>('dupr_results', { p_tournament: tournamentId });
+/** Players: this finished match's score is wrong. The directors look at it. */
+export const reportWrongScore = (matchId: string, reason: string) =>
+  rpc<null>('report_wrong_score', { p_match: matchId, p_reason: reason });
+export const getMyScoreReports = (matchId: string) => rpc<MyScoreReports>('my_score_reports', { p_match: matchId });
+/** Staff: scores players reported as wrong, still to look at. */
+export const getOpenDisputes = (tournamentId: string) => rpcAll<OpenDispute>('open_disputes', { p_tournament: tournamentId });
+/** Staff: the score was right. Changing the score closes its reports by itself. */
+export const closeDispute = (disputeId: string, note: string) =>
+  rpc<null>('close_dispute', { p_dispute: disputeId, p_note: note || null });
 export const markDuprExported = (tournamentId: string, matchIds: string[], exported = true) =>
   rpc<number>('mark_dupr_exported', { p_tournament: tournamentId, p_matches: matchIds, p_exported: exported });
 

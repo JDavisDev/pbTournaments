@@ -2,7 +2,6 @@
 
 // Who's outside their division's rules, refreshing ratings to find out, and
 // moving a team that no longer fits.
-import Link from 'next/link';
 import { useState } from 'react';
 import { Badge, Button, Card, ErrorText, Modal } from '@/components/ui';
 import { refreshDuprRatings, type RatingRefresh } from '@/lib/duprRefresh';
@@ -61,12 +60,12 @@ export function DivisionCheck({
           </h2>
           <p className="text-sm text-muted">{refreshed ? `Ratings last refreshed ${refreshed}` : 'Ratings haven’t been refreshed yet'}</p>
         </div>
-        <Button disabled={busy} onClick={() => run(async () => setRefresh(await refreshDuprRatings(tournament.id)), onChanged)}>
+        <Button disabled={busy} onClick={() => run(async () => setRefresh(await refreshDuprRatings(tournament)), onChanged)}>
           {busy ? 'Refreshing…' : 'Refresh DUPR ratings'}
         </Button>
       </div>
       <ErrorText>{error}</ErrorText>
-      {refresh && <RefreshResult tournamentId={tournament.id} refresh={refresh} />}
+      {refresh && <RefreshResult refresh={refresh} />}
 
       {count > 0 && (
         <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
@@ -127,27 +126,23 @@ export function DivisionCheck({
   );
 }
 
-function RefreshResult({ tournamentId, refresh }: { tournamentId: string; refresh: RatingRefresh }) {
+function RefreshResult({ refresh }: { refresh: RatingRefresh }) {
   if (!refresh.connected) {
     return (
       <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm">
-        DUPR isn’t connected to this site yet, so nothing was refreshed. You can paste current ratings on the{' '}
-        <Link href={`/t/${tournamentId}/dupr`} className="font-medium underline">
-          DUPR page
-        </Link>
-        .
+        DUPR isn’t connected to this site, so nothing was refreshed.
       </p>
     );
   }
   const changes = refresh.result?.changes ?? [];
   const notes: [string, string[]][] = [
-    ['No DUPR ID', refresh.noDuprId],
-    ['Haven’t connected their DUPR account', refresh.notFound],
+    ['No DUPR connected', refresh.noDuprId],
+    ['DUPR didn’t return a rating', refresh.notFound],
     ['No rating on DUPR yet', refresh.noRating],
   ];
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm">
-      {refresh.simulated && <p className="font-semibold">Test mode: these ratings are made up, not from DUPR.</p>}
+      {refresh.simulated && <p className="font-semibold">Practice tournament: these ratings are made up, not from DUPR.</p>}
       <p>
         Checked {refresh.result?.updated ?? 0} player{refresh.result?.updated === 1 ? '' : 's'}.{' '}
         {changes.length ? `${changes.length} changed:` : 'No ratings changed.'}

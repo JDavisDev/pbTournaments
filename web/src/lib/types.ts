@@ -719,7 +719,7 @@ export interface RosterPlayer {
   dupr_doubles: number | null;
   dupr_singles: number | null;
   self_rating: number | null;
-  /** Set when a director confirmed the ratings (by hand or from a DUPR list). */
+  /** Set when the ratings came from DUPR (Refresh DUPR ratings). */
   rating_checked_at: string | null;
 }
 
@@ -803,8 +803,45 @@ export interface DuprResultRow {
   games: [number, number][];
   location: string | null;
   score_type: 'SIDEOUT' | 'RALLY';
+  /** Players with no DUPR connected. */
   missing_ids: string[];
   exported_at: string | null;
+  /** Players DUPR has restricted from rated play. */
+  restricted: string[];
+  /** A player reported the score as wrong, and nobody has looked yet. */
+  disputed: boolean;
+  /** A director took it out of DUPR. */
+  hold: boolean;
+  /** Sent through DUPR's API, so it can be changed or taken out there. */
+  in_dupr: boolean;
+  /** The score changed since it was sent. */
+  changed: boolean;
+  /** Why DUPR turned it down last time. */
+  error: string | null;
+}
+
+/** open_disputes(): a finished match a player says has the wrong score. */
+export interface OpenDispute {
+  id: string;
+  match_id: string;
+  event_id: string;
+  event_name: string;
+  label: string;
+  team1_name: string | null;
+  team2_name: string | null;
+  games: [number, number][] | null;
+  player_name: string;
+  reason: string;
+  created_at: string;
+  in_dupr: boolean;
+  /** The division's results are final: reopen it to change the score. */
+  final: boolean;
+}
+
+/** my_score_reports(): whether I played in this match, and the scores I reported as wrong. */
+export interface MyScoreReports {
+  plays: boolean;
+  reports: { id: string; reason: string; created_at: string; outcome: 'corrected' | 'stands' | null; note: string | null }[];
 }
 
 /** team_roster view */
@@ -917,6 +954,8 @@ export interface TournamentEvent {
   rating_tolerance: number;
   play_up_limit: number | null;
   require_dupr_id: boolean;
+  /** Only DUPR+ members may enter (and so must connect DUPR). */
+  dupr_plus: boolean;
   /** Results go to DUPR (Results to DUPR leaves the rest out). */
   dupr_rated: boolean;
   /** Can be the event the registration fee covers (when the tournament includes one). */

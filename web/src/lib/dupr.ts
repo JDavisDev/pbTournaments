@@ -45,20 +45,3 @@ export function downloadText(filename: string, text: string) {
   a.remove();
   URL.revokeObjectURL(url);
 }
-
-/**
- * "7K2QXW 3.82 3.6" or "7K2QXW, 3.82" per line (doubles, then singles) into
- * rows for import_dupr_ratings. Lines without an ID and a rating (headers) are skipped.
- */
-export function parseRatings(text: string) {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim().split(/[\s,;\t]+/).filter(Boolean))
-    .filter((parts) => parts.length >= 2 && /^[A-Za-z0-9]{4,12}$/.test(parts[0]))
-    .map(([id, doubles, singles]) => ({
-      dupr_id: id.toUpperCase(),
-      doubles: Number.isFinite(Number(doubles)) ? Number(doubles) : undefined,
-      singles: singles !== undefined && Number.isFinite(Number(singles)) ? Number(singles) : undefined,
-    }))
-    .filter((r) => r.doubles !== undefined || r.singles !== undefined);
-}

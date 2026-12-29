@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DUPR_COLUMNS, duprCsv, parseRatings } from '../../web/src/lib/dupr';
+import { DUPR_COLUMNS, duprCsv } from '../../web/src/lib/dupr';
 import type { DuprResultRow } from '../../web/src/lib/types';
 
 const row: DuprResultRow = {
@@ -28,6 +28,12 @@ const row: DuprResultRow = {
   score_type: 'SIDEOUT',
   missing_ids: [],
   exported_at: null,
+  restricted: [],
+  disputed: false,
+  hold: false,
+  in_dupr: false,
+  changed: false,
+  error: null,
 };
 
 describe('DUPR file', () => {
@@ -41,10 +47,4 @@ describe('DUPR file', () => {
     );
   });
 
-  it('reads pasted ratings in any common separator', () => {
-    expect(parseRatings('7k2qxw 3.82 3.6\nAB12CD,4.05\n\nname rating\nbad!! 3')).toEqual([
-      { dupr_id: '7K2QXW', doubles: 3.82, singles: 3.6 },
-      { dupr_id: 'AB12CD', doubles: 4.05, singles: undefined },
-    ]);
-  });
 });

@@ -3,6 +3,7 @@
 // and their entitlements). DUPR only answers for players who connected their
 // account through its login (the SSO iframe).
 // https://dupr.gitbook.io/dupr-raas
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { DuprMatchBody } from '@/lib/duprUpload';
 
 const clientKey = () => process.env.DUPR_CLIENT_KEY;
@@ -195,11 +196,70 @@ export async function createDuprMatches(matches: DuprMatchBody[]): Promise<Map<s
   return results;
 }
 
+/**
+ * Changes a match we created in DUPR (a corrected score), keeping its
+ * identifier. DUPR's update wants the match code as a number.
+ */
+export async function updateDuprMatch(matchCode: string, body: DuprMatchBody) {
+  const matchId = Number(matchCode);
+  if (!/^\d+$/.test(matchCode) || !Number.isSafeInteger(matchId)) throw new DuprError(`DUPR: can’t change match ${matchCode}`, 400);
+  await acknowledge('/match/v1.0/update', 'POST', { ...body, matchId });
+}
+
 /** Deletes a match we created in DUPR. */
 export async function deleteDuprMatch(identifier: string, matchCode: string) {
-  await call<object>('/match/v1.0/delete', {
-    method: 'DELETE',
-    headers: { authorization: `Bearer ${await token()}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ identifier, matchCode }),
-  });
+  await acknowledge('/match/v1.0/delete', 'DELETE', { identifier, matchCode });
 }
+
+// Rating webhook -----------------------------------------------------------------
+
+// DUPR doesn't sign its webhook, so its address carries a key only we could
+// have made, and a rating is fetched from DUPR rather than read off the message.
+const webhookKey = () => createHmac('sha256', clientSecret()!).update('dupr-rating-webhook').digest('hex').slice(0, 40);
+
+export function isWebhookKey(key: string) {
+  const ours = Buffer.from(webhookKey());
+  const theirs = Buffer.from(key);
+  return theirs.length === ours.length && timingSafeEqual(theirs, ours);
+}
+
+/** For calls whose answer can come without a result: only the status counts. */
+async function acknowledge(path: string, method: 'POST' | 'DELETE', body: unknown) {
+  const answer = await request<Body<unknown>>(`${hosts().partner}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${await token()}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (answer?.status !== 'SUCCESS') throw new DuprError(`DUPR: ${answer?.message ?? 'request failed'}`, 502);
+}
+
+let registered: Promise<void> | null = null;
+
+/** Tells DUPR where to send rating changes. Once per server start: DUPR keeps one address per partner. */
+function registerWebhook(siteUrl: string) {
+  registered ??= acknowledge('/v1.0/webhook', 'POST', {
+    webhookUrl: `${siteUrl}/api/dupr/webhook/${webhookKey()}`,
+    topics: ['RATING'],
+  }).catch((err) => {
+    registered = null;
+    throw err;
+  });
+  return registered;
+}
+
+/** Turns on rating updates for a connected player. DUPR answers with their rating now, and again when it changes. */
+export async function subscribeToRating(duprId: string, siteUrl: string) {
+  const subscribe = () => acknowledge('/user/v1.0/subscribe/webhook-event', 'POST', { duprIds: [duprId], topic: 'RATING' });
+  await registerWebhook(siteUrl);
+  try {
+    await subscribe();
+  } catch {
+    // DUPR may have dropped our address since: give it again, once.
+    registered = null;
+    await registerWebhook(siteUrl);
+    await subscribe();
+  }
+}
+
+export const unsubscribeFromRating = (duprId: string) =>
+  acknowledge('/user/v1.0/subscribe/webhook-event', 'DELETE', { duprIds: [duprId], topic: 'RATING' });

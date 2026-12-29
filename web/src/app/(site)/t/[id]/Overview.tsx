@@ -10,6 +10,7 @@ import { CourtStatus } from '@/components/desk/CourtCard';
 import { DivisionGroups } from '@/components/DivisionGroups';
 import { DivisionStatus, dayHeading, divisionDay, divisionState } from '@/components/DivisionStatus';
 import { Expandable } from '@/components/Expandable';
+import { ReportedScores } from '@/components/WrongScore';
 import { Icon } from '@/components/Icon';
 import { useMyTeam } from '@/components/MatchDay';
 import { Button, Empty, Input, LinkButton, Select, Spinner } from '@/components/ui';
@@ -84,6 +85,7 @@ export function Overview({ params }: { params: Promise<{ id: string }> }) {
       <div className="flex min-w-0 flex-col gap-10">
         {tournament.status === 'cancelled' && staff.data && !tournament.simple && <RefundsDue tournament={tournament} />}
         {!tournament.simple && tournament.status !== 'cancelled' && <EligibilityAlert tournamentId={id} />}
+        {tournament.status !== 'cancelled' && <ReportedScores tournamentId={id} />}
         {tournament.image_id && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={imageUrl(tournament.image_id)!} alt="" decoding="async" className="max-h-72 w-full rounded-2xl object-cover" />

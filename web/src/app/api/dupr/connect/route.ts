@@ -1,5 +1,6 @@
 import { signedInUser } from '@/server/caller';
 import { duprConnected, duprEntitlements, duprIdForToken, fetchDuprRating } from '@/server/dupr';
+import { followRating } from '@/server/duprAccount';
 import { serverRpc } from '@/server/serverRpc';
 import type { DuprLink } from '@/lib/types';
 
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
       p_access_token: userToken,
       p_refresh_token: typeof refreshToken === 'string' && refreshToken ? refreshToken : null,
     });
+    await followRating(user, link.dupr_id);
     console.info(`DUPR connected for account ${user}`);
     return Response.json({ link });
   } catch (err) {

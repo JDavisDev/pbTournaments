@@ -48,3 +48,23 @@ describe('rating fine-tuning', () => {
     expect(problem({}, '3.4')).toBe('is for players rated 3.5 and up');
   });
 });
+
+describe('DUPR rules', () => {
+  const facts = (over: Partial<PlayerFacts>): PlayerFacts => ({ ...rated('3.6'), ...over });
+  const check = (over: Record<string, unknown>, p: Partial<PlayerFacts>) =>
+    entryProblem(division({ skill_rule: 'open', dupr_rated: true, ...over }), '2026-11-07', facts(p));
+
+  it('asks for DUPR+ only where the division does', () => {
+    const plus = { require_dupr_id: true, dupr_plus: true };
+    expect(check(plus, {})).toBe('needs a connected DUPR+ account');
+    expect(check(plus, { dupr_id: 'PAT001' })).toBe('is for DUPR+ members');
+    expect(check(plus, { dupr_id: 'PAT001', dupr_plus: true })).toBeNull();
+    expect(check({ require_dupr_id: true }, { dupr_id: 'PAT001' })).toBeNull();
+    expect(check({}, {})).toBeNull();
+  });
+
+  it('keeps out a player DUPR has restricted', () => {
+    expect(check({}, { dupr_id: 'PAT001', dupr_restricted: true })).toMatch(/DUPR has restricted your account/);
+    expect(check({ dupr_rated: false }, { dupr_id: 'PAT001', dupr_restricted: true })).toBeNull();
+  });
+});

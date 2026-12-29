@@ -4,7 +4,8 @@
 // official: DUPR doesn't allow typed DUPR IDs.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { disconnectMyDupr, getMyDupr } from '@/lib/api';
-import { connectDupr, duprLogin, duprStale, loginTokens, syncMyDupr } from '@/lib/duprLink';
+import { BRAND } from '@/lib/brand';
+import { connectDupr, duprLogin, duprStale, loginTokens, stopDuprUpdates, syncMyDupr } from '@/lib/duprLink';
 import { useAction, useLoad } from '@/lib/hooks';
 import { reloadProfile } from '@/lib/profile';
 import type { DuprLink } from '@/lib/types';
@@ -148,7 +149,7 @@ export function DuprSection() {
           <p className="text-sm text-muted">Official DUPR ratings, updated {new Date(link.data.checked_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.</p>
           {!link.data.rated_play && (
             <p className="rounded-lg bg-late-soft px-3 py-2 text-sm text-late">
-              DUPR has restricted your account from rated play, so you can’t enter divisions that require DUPR.
+              DUPR has restricted your account from rated play, so you can’t enter divisions whose results go to DUPR.
             </p>
           )}
           {confirming ? (
@@ -161,6 +162,8 @@ export function DuprSection() {
                 onClick={() =>
                   run(async () => {
                     try {
+                      // DUPR stops sending rating changes; not a reason to stay connected.
+                      await stopDuprUpdates().catch(() => null);
                       await disconnectMyDupr();
                     } catch (err) {
                       return toast(`Couldn’t disconnect DUPR. ${reason(err)}`, 'error');
@@ -185,6 +188,13 @@ export function DuprSection() {
           )}
         </div>
       )}
+      <p className="text-sm text-muted">
+        Trouble connecting? Email{' '}
+        <a href={`mailto:${BRAND.contactEmail}`} className="font-medium text-text underline">
+          {BRAND.contactEmail}
+        </a>
+        . For your rating, DUPR login or DUPR+, contact DUPR.
+      </p>
     </section>
   );
 }
